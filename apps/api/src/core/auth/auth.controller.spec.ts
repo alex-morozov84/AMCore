@@ -273,8 +273,7 @@ describe('AuthController', () => {
     })
 
     it('passes the negotiated Accept-Language locale to the service', async () => {
-      // A locale this build serves, so the test holds for every build setting.
-      const served = SERVED_LOCALES[0]
+      const served = SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
       const localedRequest = {
         headers: { 'user-agent': 'test-agent', 'accept-language': `${served};q=0.9` },
         ip: '127.0.0.1',
@@ -291,7 +290,7 @@ describe('AuthController', () => {
 
       expect(authService.register).toHaveBeenCalledWith(
         registerDto,
-        expect.objectContaining({ acceptedLocale: SERVED_LOCALES[0] })
+        expect.objectContaining({ acceptedLocale: served })
       )
     })
   })
@@ -637,7 +636,7 @@ describe('AuthController', () => {
     it('negotiates a supported Accept-Language header into the session locale', async () => {
       sessionService.getUserSessions.mockResolvedValue(mockEnvelope)
 
-      const locale = SERVED_LOCALES.at(-1) ?? DEFAULT_LOCALE
+      const locale = SERVED_LOCALES.find((value) => value !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
       await controller.sessions(mockUser.id, mockRequest, defaultPagination, locale)
 
       expect(sessionService.getUserSessions).toHaveBeenCalledWith(
