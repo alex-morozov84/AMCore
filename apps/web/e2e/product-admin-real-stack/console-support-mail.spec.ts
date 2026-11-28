@@ -9,7 +9,7 @@ import { expectNoAxeViolations } from '../shared/axe'
 import { completeMfaSignIn, completeMfaStepUp } from '../shared/mfa-login'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
 import { proveSetupMailbox, SETUP_PASSWORD, setupCommand } from '../support/organization-setup'
-import { openSecretMail } from '../support/secret-mail'
+import { openSecretMail, SecretMailError } from '../support/secret-mail'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
@@ -147,11 +147,11 @@ test('operator recovery and verification use real localized website mail with sa
     const recipientPage = await recipientContext.newPage()
     recipientPage.setDefaultTimeout(15000)
     recipientPage.setDefaultNavigationTimeout(20000)
-    await openSecretMail(recipientPage, recipient, 'verify-email')
+    const verificationPath = new URL(localizedFrontendUrl(product, recipientLocale, 'verify-email'))
+      .pathname
+    await openSecretMail(recipientPage, recipient, 'verify-email', product, verificationPath)
     recipientStage = 'verify the verification link language'
-    expect(await recipientPage.evaluate(() => location.pathname)).toBe(
-      new URL(localizedFrontendUrl(product, recipientLocale, 'verify-email')).pathname
-    )
+    expect(await recipientPage.evaluate(() => location.pathname)).toBe(verificationPath)
     await expect(
       recipientPage.getByText(recipientCopy.auth.verifyEmailSuccess, { exact: true })
     ).toBeVisible()
@@ -199,11 +199,11 @@ test('operator recovery and verification use real localized website mail with sa
     expect(observed.posts).toBe(1)
     expect(observed.reads).toBeGreaterThan(0)
     recipientStage = 'open recovery mail'
-    await openSecretMail(recipientPage, recipient, 'reset-password')
+    const recoveryPath = new URL(localizedFrontendUrl(product, recipientLocale, 'reset-password'))
+      .pathname
+    await openSecretMail(recipientPage, recipient, 'reset-password', product, recoveryPath)
     recipientStage = 'verify the recovery link language'
-    expect(await recipientPage.evaluate(() => location.pathname)).toBe(
-      new URL(localizedFrontendUrl(product, recipientLocale, 'reset-password')).pathname
-    )
+    expect(await recipientPage.evaluate(() => location.pathname)).toBe(recoveryPath)
     recipientStage = 'submit new password'
     await recipientPage
       .getByLabel(recipientCopy.auth.newPassword, { exact: true })
@@ -229,9 +229,9 @@ test('operator recovery and verification use real localized website mail with sa
       .fill('RecipientChanged123!')
     await recipientPage.getByRole('button', { name: recipientCopy.auth.login, exact: true }).click()
     await recipientPage.waitForURL((url) => !url.pathname.endsWith('/login'))
-  } catch {
+  } catch (error) {
     throw new Error(
-      `Recipient mail completion failed at ${recipientStage}; secret diagnostics discarded`
+      `Recipient mail completion failed at ${recipientStage}; ${error instanceof SecretMailError ? error.message : 'secret diagnostics discarded'}`
     )
   } finally {
     await recipientContext.close().catch(() => undefined)
