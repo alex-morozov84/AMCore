@@ -13,7 +13,7 @@ export async function openSecretMail(
   email: string,
   route: 'invite/accept' | 'verify-email' | 'reset-password',
   selectedOrigin?: string,
-  expectedPath?: string
+  expected?: { pathname: string; phrase?: string }
 ) {
   const m = activeTarget()
   const origin = selectedOrigin ?? m.origins.product
@@ -45,7 +45,7 @@ export async function openSecretMail(
             )
             const value = JSON.parse(raw)
             content = `${value.text}\n${value.html}`
-            return true
+            return !expected?.phrase || content.includes(expected.phrase)
           } catch {
             return false
           }
@@ -57,18 +57,19 @@ export async function openSecretMail(
     throw new SecretMailError('Rendered fixture mail unavailable')
   }
   const urls = content.match(/https?:\/\/[^\s<>"']+/g) ?? []
-  const url = urls
+  const links = urls
     .map((candidate) => URL.parse(candidate.replaceAll('&amp;', '&')))
-    .find(
-      (candidate) =>
+    .filter(
+      (candidate): candidate is URL =>
         candidate?.origin === origin &&
         candidate.pathname.endsWith(`/${route}`) &&
         candidate.searchParams.size === 1 &&
         candidate.searchParams.has('token')
     )
-  if (!url) throw new SecretMailError('Owned action link missing from rendered fixture mail')
-  if (expectedPath && url.pathname !== expectedPath)
-    throw new SecretMailError('Rendered fixture mail uses the wrong action path')
+  if (links.length === 0)
+    throw new SecretMailError('Owned action link missing from rendered fixture mail')
+  const url = expected ? links.find((link) => link.pathname === expected.pathname) : links[0]
+  if (!url) throw new SecretMailError('Rendered fixture mail uses the wrong action path')
   try {
     await page.goto(url.href, { waitUntil: 'domcontentloaded' })
   } catch {

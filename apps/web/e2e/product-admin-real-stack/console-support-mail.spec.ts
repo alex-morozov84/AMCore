@@ -149,7 +149,9 @@ test('operator recovery and verification use real localized website mail with sa
     recipientPage.setDefaultNavigationTimeout(20000)
     const verificationPath = new URL(localizedFrontendUrl(product, recipientLocale, 'verify-email'))
       .pathname
-    await openSecretMail(recipientPage, recipient, 'verify-email', product, verificationPath)
+    await openSecretMail(recipientPage, recipient, 'verify-email', product, {
+      pathname: verificationPath,
+    })
     recipientStage = 'verify the verification link language'
     expect(await recipientPage.evaluate(() => location.pathname)).toBe(verificationPath)
     await expect(
@@ -201,7 +203,9 @@ test('operator recovery and verification use real localized website mail with sa
     recipientStage = 'open recovery mail'
     const recoveryPath = new URL(localizedFrontendUrl(product, recipientLocale, 'reset-password'))
       .pathname
-    await openSecretMail(recipientPage, recipient, 'reset-password', product, recoveryPath)
+    await openSecretMail(recipientPage, recipient, 'reset-password', product, {
+      pathname: recoveryPath,
+    })
     recipientStage = 'verify the recovery link language'
     expect(await recipientPage.evaluate(() => location.pathname)).toBe(recoveryPath)
     recipientStage = 'submit new password'
