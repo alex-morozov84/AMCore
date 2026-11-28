@@ -652,16 +652,15 @@ describe('OAuth (e2e)', () => {
     })
 
     it('should keep link flow redirect unchanged', async () => {
+      const accountLocale =
+        SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
       const user = await prisma.user.create({
         data: {
           email: 'link-flow@example.com',
           emailCanonical: 'link-flow@example.com',
           emailVerified: true,
           name: 'Link Flow User',
-          // Pinned to a non-default locale on purpose. An `/(en|ru)/` pattern
-          // would still pass against a hardcoded `/en`, so the redirect has to
-          // be tied to the account's actual stored locale.
-          locale: 'ru',
+          locale: accountLocale,
         },
       })
 
@@ -679,7 +678,7 @@ describe('OAuth (e2e)', () => {
         .expect(302)
 
       expect(res.headers.location).toContain(
-        `${localePathPrefix('ru')}/settings/linked-accounts?linked=google`
+        `${localePathPrefix(accountLocale)}/settings/linked-accounts?linked=google`
       )
       expect(res.headers.location).not.toContain('ticket=')
       expect(res.headers.location).not.toContain('token=')
@@ -851,12 +850,15 @@ describe('OAuth (e2e)', () => {
     })
 
     it('should link Apple via form_post without creating a session or overwriting the name', async () => {
+      const accountLocale =
+        SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
       const user = await prisma.user.create({
         data: {
           email: 'apple-link@example.com',
           emailCanonical: 'apple-link@example.com',
           emailVerified: true,
           name: 'Existing Name',
+          locale: accountLocale,
         },
       })
 
@@ -877,7 +879,7 @@ describe('OAuth (e2e)', () => {
         .expect(302)
 
       expect(res.headers.location).toContain(
-        `${localePathPrefix(DEFAULT_LOCALE)}/settings/linked-accounts?linked=apple`
+        `${localePathPrefix(accountLocale)}/settings/linked-accounts?linked=apple`
       )
       expect(res.headers.location).not.toContain('ticket=')
 
