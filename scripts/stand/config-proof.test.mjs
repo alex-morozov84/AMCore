@@ -377,3 +377,34 @@ test('preview Watch uses checkout inputs and preserves MFA replacements', async 
     await rm(directory(id), { recursive: true, force: true })
   }
 })
+
+test('mobile preview renders stable HTTPS origins without publishing Docker ports to Wi-Fi', async () => {
+  const id = `mobile-config-${randomUUID()}`
+  try {
+    const m = await create(
+      id,
+      'preview',
+      'host',
+      false,
+      'product-admin-three-host',
+      undefined,
+      'variant',
+      true
+    )
+    await configuration(m)
+    assert.match(m.origins.product, /^https:\/\/app-[a-f0-9]{16}\.local:\d+$/)
+    assert.equal(m.origins.staff, m.origins.product.replace('https://', 'https://staff.'))
+    assert.equal(m.model.services.caddy.ports[0].host_ip, '127.0.0.1')
+    assert.equal(m.model.services.web.environment.FRONTEND_URL, m.origins.product)
+    assert.deepEqual(m.model.services.web.environment.AMCORE_PREVIEW_DEV_HOSTS.split(','), [
+      m.hostnames.product,
+      m.hostnames.console,
+      m.hostnames.staff,
+    ])
+    const changed = globalThis.structuredClone(m)
+    changed.hostnames.product = 'foreign.local'
+    assert.throws(() => validateModel(changed), /Foreign stand hostname/)
+  } finally {
+    await rm(directory(id), { recursive: true, force: true })
+  }
+})

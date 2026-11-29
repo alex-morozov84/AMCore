@@ -1,5 +1,5 @@
 /**
- * ADR-034 guardrail — two complementary checks:
+ * ADR-034 guardrail — credential checks plus scoped organization context coverage:
  *
  * 1. **Every HTTP handler under `apps/api/src/core/**` declares
  *    `@Auth(...)` explicitly** (handler- or class-level). This is the
@@ -64,6 +64,8 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants'
 
 import { AuthType } from '@amcore/shared'
 
+import { scopedContextRoutes } from '../../../../test/context-policy-coverage'
+
 import { ADR_034_APIKEY_ALLOWLIST, type HandlerAllowlistEntry } from './adr-034-api-key-allowlist'
 import { AUTH_TYPE_KEY } from './auth.decorator'
 
@@ -121,8 +123,8 @@ interface UnlistedApiKeyHandler {
   resolvedAuthTypes: AuthType[]
 }
 
-describe('Core controllers — @Auth coverage and ADR-034 allowlist (OA-11 guardrail)', () => {
-  it('every HTTP handler under apps/api/src/core/** declares explicit @Auth, and every ApiKey opt-in is in the ADR-034 allowlist', async () => {
+describe('Core controllers — credential and organization context coverage', () => {
+  it('every HTTP handler under apps/api/src/core/** declares explicit @Auth, uses the ADR-034 allowlist for ApiKey opt-ins, and pairs context metadata', async () => {
     const files = await findControllerFiles(CORE_DIR)
 
     // Sanity: the project actually has controllers in core/**. If this
@@ -132,7 +134,7 @@ describe('Core controllers — @Auth coverage and ADR-034 allowlist (OA-11 guard
 
     const missingExplicit: MissingExplicitAuth[] = []
     const unlistedApiKey: UnlistedApiKeyHandler[] = []
-    const inspectedControllers: string[] = []
+    const inspectedControllers: Function[] = []
 
     for (const file of files) {
       const mod: Record<string, unknown> = await import(file)
@@ -146,9 +148,8 @@ describe('Core controllers — @Auth coverage and ADR-034 allowlist (OA-11 guard
         if (rawClassPath === undefined) continue
         const classPath = normalizePath(rawClassPath)
 
-        inspectedControllers.push(exportName)
-
         const cls = exported as Function
+        inspectedControllers.push(cls)
         const proto = cls.prototype as Record<string, unknown> | undefined
         if (!proto) continue
 
@@ -212,6 +213,7 @@ describe('Core controllers — @Auth coverage and ADR-034 allowlist (OA-11 guard
     // no controllers at all, the loop above did not actually exercise
     // anything. Keep the guardrail honest.
     expect(inspectedControllers.length).toBeGreaterThan(0)
+    scopedContextRoutes(inspectedControllers)
 
     const errors: string[] = []
 

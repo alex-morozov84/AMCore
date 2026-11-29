@@ -63,7 +63,9 @@ support the candidate.
 
 Use this route for new user journeys, access rules, shared contracts,
 architecture or data changes. The owner appoints an author and an independent
-reviewer. An independent agent session can fill the reviewer role.
+reviewer. If the owner has not chosen a reviewer, ask before involving anyone.
+Offer an independent agent or a separate session provided by the owner.
+For a separate session, give the owner a neutral brief ready to forward.
 
 1. Give both a neutral brief. The author investigates existing behavior and
    options. Before implementation, find a working example for each new or
@@ -78,8 +80,8 @@ reviewer. An independent agent session can fill the reviewer role.
    part for agreement and continue independent authorized work.
 3. The author implements, checks and updates documentation. For consequential
    UI changes, agree the journey and presentation before implementation.
-   Prepare a working preview with its URL, role, safe fixture data, action
-   and expected result. Check affected normal, empty and failure states,
+   [Prepare the owner preview](#prepare-the-owner-preview) with its URL, role,
+   safe fixture data, action and expected result. Check affected normal, empty and failure states,
    accessibility, viewports and languages. Record what the owner accepted.
    Before final review, record acceptance of the preview or the owner's explicit
    decision to skip it.
@@ -89,6 +91,28 @@ reviewer. An independent agent session can fill the reviewer role.
    review the affected behavior and interactions on the new revision.
 
 See the [plan and review example](examples/plan-and-review.md).
+
+### Prepare the owner preview
+
+Use this step for review in the starter and in products that use the included
+process. Follow the product's selected team process for approval and handoff.
+
+1. The author starts the [managed preview](../operations/local-stands.md#what-an-agent-gives-the-reviewer)
+   for the task. Use separate stand IDs for parallel tasks. Verify the intended
+   role and scenario before sending the preview.
+2. For HTTPS, the author checks the exact URL in an ordinary browser. On macOS,
+   the command can reuse the common preview CA. If the owner approves a trust
+   change, the author prepares it and the owner confirms any operating system
+   prompt. Use the [platform instructions](../operations/local-stands.md#open-an-https-preview-on-the-mac).
+3. When review requires a phone, the author prepares the
+   [private Wi-Fi portal](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
+   Reuse trust from earlier previews on the same Mac. On a new phone, provide
+   the public certificate or profile and the exact steps the owner needs.
+   Ask the owner to confirm the browser result when the author cannot verify it.
+4. Send the checked URL, role, test credentials, source hash and steps in the
+   handoff. State which device and role were checked. For a new build of the
+   same preview, keep the worktree, stand ID and data. Tell the owner when
+   the saved link or installed icon is ready again.
 
 ### Check the operation in review
 
@@ -107,10 +131,18 @@ a separate checkout. Avoid touching another task's Git index or services.
 
 Overlapping migrations or API semantics can require ordering even when files
 differ. Put the dependency in the queue. When the first change lands,
-synchronize the second task and retest affected interactions. To transfer work,
-give the next contributor the task, authority, checkout, branch, base/head,
+synchronize the second task and retest affected interactions. When a transfer
+involves parallel branches or a shared stand, give the next contributor the task, authority, checkout, branch, base/head,
 observed checks, stand ownership, limits and next action. The new contributor
 uses that record to continue.
+
+For a routine handoff, use a current task card, accessible materials and a
+clear next action. Check that the recipient can reach the agreed plan and
+design from their own checkout. If they need the prototype, link its exact
+version and say how to open it. Otherwise record the agreed design and how to
+check it. Before asking the owner to choose a design, check that they can open
+each option you present. If publication is deferred, use an authorized way to
+share the materials locally.
 
 ## Verify the result and the instructions
 

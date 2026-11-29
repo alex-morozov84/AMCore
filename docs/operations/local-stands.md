@@ -302,6 +302,133 @@ as user `node`, against the same admitted local database. Its image participates
 in the stand's build-intent, identity and cleanup inventory. The service has no
 published ports or source mounts. It is absent from production Compose.
 
+## Open an HTTPS preview on the Mac
+
+Managed HTTPS previews on macOS use the same local preview CA across projects.
+The preview command first checks that the server is reachable and presents
+a certificate for the exact name signed by the expected CA. It then checks
+macOS trust before sign-in. A network or certificate mismatch stops the
+command before any trust change. On first use,
+rerun the HTTPS preview with `--install-preview-ca` after the reviewer approves
+the trust change. The reviewer confirms any macOS prompt in their own account.
+Use ordinary Chrome to verify the portal and the selected administration
+surfaces. The CA key stays in the user's Application Support directory. Caddy
+receives only the certificates and keys for that stand.
+
+## Review a preview from a phone on the same Wi-Fi
+
+On macOS, use OpenSSL and a private Wi-Fi network for phone reviews. Replace the
+example with the Mac's Wi-Fi IPv4 address. Use a separate stand ID per task.
+This example starts the HTTPS rehearsal with the ordinary test user.
+
+```sh
+pnpm stand preview --id mobile-review --lane console-real-stack --profile user --mobile-ip 192.168.1.59
+```
+
+This example is a rehearsal. To use the project's actual locales and panel
+placement, keep the default lane and add `--settings-policy preserve`.
+
+```sh
+pnpm stand preview --id mobile-review --profile user --settings-policy preserve --mobile-ip 192.168.1.59
+```
+
+Preserved settings support phone access when the product already has HTTPS
+host transport. If both panels use path mode or are disabled and the project
+has only HTTP transport, use the ordinary local preview for the actual
+configuration. Use a distinct stand ID for a mobile HTTPS rehearsal and
+report the settings it changes.
+
+If you already have an ordinary preview, start the phone preview with a new
+ID. It has its own address, data and sign-in session. Keep the ordinary preview
+running if the owner still needs it. After preparing a phone preview, reuse
+that phone preview's ID and settings for updates.
+
+The phone command requires `--profile user`. For panel review on the Mac,
+use a separate ordinary preview with its own ID and no `--mobile-ip`. For a
+fork's actual settings, pass `--settings-policy preserve` on that command too.
+Give the owner the checked panel links from the ordinary preview and the
+portal link from the phone preview. They have separate data and sessions.
+
+The command starts the portal's HTTPS listener and advertises its local name.
+It checks the exact HTTPS address through the selected interface. Give the
+reviewer the printed **Mobile portal** URL, test credentials and steps only
+after the command reports readiness. Keep that terminal open during review.
+On a Mac that has never used this CA, add `--install-preview-ca` with the
+reviewer's approval. The command checks current trust first. If macOS requests
+confirmation, the reviewer confirms the SSL trust change in their login keychain.
+Later runs reuse that trust.
+
+Ctrl+C closes the mobile listener and its name announcement. Use the normal
+stand stop command if you also need to stop its containers.
+
+The Mac retains the same preview certificate authority (CA) in the user's
+Application Support directory across worktrees and forks. For a new device,
+provide the printed **Android CA** file or **iPhone CA profile**, along with
+the SHA-256 fingerprint. Keep the CA private key on the Mac. If the device
+already trusts this CA, open the link directly. The paths printed by the command are
+local to the Mac. Attach only the matching public file through a transfer
+channel the owner can open on the phone. For Android, you can also copy it
+over USB to Downloads. For iPhone, have the owner open a download link in Safari. If another app
+only saves the file to Files and no profile appears in Settings, reopen the
+download link in Safari. Send the fingerprint
+and source Mac in the same handoff. Keep the private key and the stand
+directory on the Mac.
+
+- On Android, import the public CA file through the device's certificate
+  installation settings. Select **CA certificate** and confirm the prompt.
+- On iPhone, open the profile in Safari. Install it under **Settings → General
+  → VPN & Device Management**. Then enable full trust under **Settings →
+  General → About → Certificate Trust Settings**.
+
+Confirm that the exact portal URL opens without a certificate warning and
+that sign-in works on the phone.
+
+The Wi-Fi listener serves the portal. Requests to the configured panel
+paths and dedicated panel handlers return HTTP 404 through the Wi-Fi address.
+Use the local preview for panel review. Docker service ports and other web
+hostnames stay local. Keep the same worktree and stand ID for updates. Stop the
+preview command, then run the same command again. This keeps the address, stored data and
+session state. The address can be temporarily unavailable during restart. Wait
+until the agent confirms readiness before opening a saved link or home-screen
+icon. Use a separate stand ID and link for fresh data. If an installed icon fails after readiness, open its saved URL directly in
+Chrome or Safari. Check Wi-Fi, name resolution and the exact address before
+changing certificate trust. If the browser works but the icon fails, capture
+the address and error so the agent can diagnose the installed app.
+
+### Open an HTTPS preview in Windows Chrome
+
+**Unverified on a real Windows computer.** Use this procedure with an agent for
+an HTTPS preview that Windows can already reach. The Wi-Fi launch command above
+runs on macOS.
+
+1. Ask the agent for the exact HTTPS URL, its public root certificate as a DER
+   `.cer` file, and the expected SHA-256 fingerprint. For a managed macOS preview,
+   use the **Android CA** file. For a local Caddy preview, use that stand's root.
+2. In Windows PowerShell under the account that runs Chrome, check the saved
+   file. Replace the example path with your file path.
+
+   ```powershell
+   $previewRoot = 'C:\Users\me\Downloads\amcore-preview-ca.cer'
+   Get-FileHash -Algorithm SHA256 -LiteralPath $previewRoot
+   ```
+
+3. Compare the hash with the agent's fingerprint, ignoring case and colons.
+   Check **Trusted Root Certification Authorities → Certificates** in
+   `certmgr.msc`. If the verified root is missing, import it into the current
+   user's store. Confirm the Windows prompt if one appears.
+
+   ```powershell
+   Import-Certificate -FilePath $previewRoot -CertStoreLocation 'Cert:\CurrentUser\Root'
+   ```
+
+4. Open the exact URL in ordinary Chrome. Confirm that it opens without an
+   HTTPS warning, then sign in. If it fails, have the agent check name resolution,
+   the certificate name and the Windows account.
+
+To remove trust, delete only the verified preview root in `certmgr.msc`. This
+also removes trust for other previews signed by that root.
+[Microsoft Import-Certificate reference](https://learn.microsoft.com/en-us/powershell/module/pki/import-certificate)
+
 ## What an agent gives the reviewer
 
 Manual preview always uses `demo.user@preview.amcore.test` (USER) and

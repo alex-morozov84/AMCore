@@ -98,8 +98,22 @@ normalize repeated slashes or backslashes before Route Handler dispatch, returni
 authority, vault, refresh or API work for all seven methods. This exception does
 not allow another origin or a permissive canonical destination.
 
-Coverage tests enumerate registered opted-in controllers and actual aliases and
-check family closure. This is a scoped contract, not a global API registry. An
+### Check a new controller
+
+From the repository root, run this after installing dependencies, generating
+the Prisma client and building the shared package.
+
+```sh
+pnpm --filter api test --runInBand --runTestsByPath src/core/auth/decorators/auth-decorator-coverage.spec.ts
+```
+
+The test reads controller metadata under `apps/api/src/core/**` without
+starting the app or Docker. If a handler declares a policy without a controller
+boundary, the test reports the controller and method. Check both declarations
+when you see that error.
+
+The API E2E test enumerates registered opted-in controllers and actual aliases
+and checks family closure. This is a scoped contract, not a global API registry. An
 unmarked tenant module, an omitted business check, or an unsafe external rewrite
 is outside that guarantee. Keep credential coverage and domain tests, including
 a real write outside `/organizations`, tenant isolation and rollback.
