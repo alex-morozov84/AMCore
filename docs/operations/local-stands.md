@@ -302,6 +302,90 @@ as user `node`, against the same admitted local database. Its image participates
 in the stand's build-intent, identity and cleanup inventory. The service has no
 published ports or source mounts. It is absent from production Compose.
 
+## Open an HTTPS preview on the Mac
+
+Managed HTTPS previews on macOS use the same local preview CA across projects.
+The preview command checks macOS trust before it checks sign-in. On first use,
+rerun the HTTPS preview with `--install-preview-ca` after the reviewer approves
+the trust change. The reviewer confirms any macOS prompt in their own account.
+Use ordinary Chrome to verify the portal and the selected administration
+surfaces. The CA key stays in the user's Application Support directory. Caddy
+receives only the certificates and keys for that stand.
+
+## Review a preview from a phone on the same Wi-Fi
+
+On macOS, prepare a portal preview on a private Wi-Fi network with OpenSSL available. Use the Mac's
+Wi-Fi IPv4 address and a separate stand ID for each task. This example selects the
+HTTPS rehearsal and the ordinary test user.
+
+```sh
+pnpm stand preview --id mobile-review --lane console-real-stack --profile user --mobile-ip 192.168.1.59
+```
+
+The command starts the portal's HTTPS listener and advertises its local name.
+It checks the exact HTTPS address through the selected interface. Give the
+reviewer the printed **Mobile portal** URL, test credentials and steps only
+after the command reports readiness. Keep that terminal open during review.
+On a Mac that has never used this CA, add `--install-preview-ca` with the
+reviewer's approval. The command checks current trust first. If macOS requests
+confirmation, the reviewer confirms the SSL trust change in their login keychain.
+Later runs reuse that trust.
+
+Ctrl+C closes the mobile listener and its name announcement. Use the normal
+stand stop command if you also need to stop its containers.
+
+The Mac retains the same preview certificate authority (CA) in the user's
+Application Support directory across worktrees and forks. For a new device,
+provide the printed **Android CA** file or **iPhone CA profile**, along with
+the SHA-256 fingerprint. Keep the CA private key on the Mac. On Android the owner imports
+the public certificate as a CA certificate. On iPhone provide an installation
+profile containing only that public certificate. The owner installs the profile
+and enables full trust in Settings. If the device already trusts this CA,
+the owner opens the link directly. Confirm the result on the phone.
+
+The Wi-Fi listener serves the portal. Docker service ports and other web
+hostnames stay local. Keep the same worktree and stand ID when updating a preview. Stop the preview
+terminal, then rerun the same command. This keeps the address, stored data and
+session state. The address can be temporarily unavailable during restart. Wait
+until the agent confirms readiness before opening a saved link or home-screen
+icon. To prepare a preview with fresh data, use a separate stand ID and link. If the phone
+cannot open the link after readiness, check the phone's Wi-Fi and exact URL
+before changing certificate trust.
+
+### Open an HTTPS preview in Windows Chrome
+
+**Unverified on a real Windows computer.** Use this procedure with an agent for
+an HTTPS preview that Windows can already reach. The Wi-Fi launch command above
+runs on macOS.
+
+1. Ask the agent for the exact HTTPS URL, its public root certificate as a DER
+   `.cer` file, and the expected SHA-256 fingerprint. For a managed macOS preview,
+   use the **Android CA** file. For a local Caddy preview, use that stand's root.
+2. In Windows PowerShell under the account that runs Chrome, check the saved
+   file. Replace the example path with your file path.
+
+   ```powershell
+   $previewRoot = 'C:\Users\me\Downloads\amcore-preview-ca.cer'
+   Get-FileHash -Algorithm SHA256 -LiteralPath $previewRoot
+   ```
+
+3. Compare the hash with the agent's fingerprint, ignoring case and colons.
+   Check **Trusted Root Certification Authorities → Certificates** in
+   `certmgr.msc`. If the verified root is missing, import it into the current
+   user's store. Confirm the Windows prompt if one appears.
+
+   ```powershell
+   Import-Certificate -FilePath $previewRoot -CertStoreLocation 'Cert:\CurrentUser\Root'
+   ```
+
+4. Open the exact URL in ordinary Chrome. Confirm that it opens without an
+   HTTPS warning, then sign in. If it fails, have the agent check name resolution,
+   the certificate name and the Windows account.
+
+To remove trust, delete only the verified preview root in `certmgr.msc`. This
+also removes trust for other previews signed by that root.
+[Microsoft Import-Certificate reference](https://learn.microsoft.com/en-us/powershell/module/pki/import-certificate)
+
 ## What an agent gives the reviewer
 
 Manual preview always uses `demo.user@preview.amcore.test` (USER) and

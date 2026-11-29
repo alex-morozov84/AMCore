@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { root, directory, save } from './state.mjs'
 import { snapshot } from './snapshot.mjs'
 import { allocate } from './ports.mjs'
+import { standHostnames } from './hostnames.mjs'
 import { engine } from './docker.mjs'
 import {
   assertOrganizationSetupFixture,
@@ -25,7 +26,8 @@ export async function create(
   mocked = false,
   fixtureProfile,
   onAllocated,
-  settingsPolicy = 'variant'
+  settingsPolicy = 'variant',
+  mobileNames = false
 ) {
   const choices = await projectChoices(root)
   assertPreserveRequest(settingsPolicy, fixtureProfile, topology, choices)
@@ -62,17 +64,15 @@ export async function create(
   const uuid = randomUUID()
   const attempt = randomUUID()
   const suffix = uuid.replaceAll('-', '').slice(0, 12)
-  const hostnames = {
-    product: `app-${suffix}.localhost`,
-    console: `console-${suffix}.localhost`,
-    api: `api-${suffix}.localhost`,
-  }
-  if (productAdminHost) {
-    // Separate host-only cookies, with the same site relationship as manage.shop.example.
-    hostnames.staff = `staff.${hostnames.product}`
-    hostnames.console = `console.${hostnames.product}`
-    hostnames.api = `api.${hostnames.product}`
-  }
+  if (mobileNames && (purpose !== 'preview' || topology !== 'host' || mocked))
+    throw new Error('Mobile hostnames require an HTTPS preview')
+  const hostnames = standHostnames({
+    uuid,
+    worktree: root,
+    id,
+    productAdminHost,
+    mobileNames,
+  })
   if (
     consoleSummary &&
     (purpose !== 'e2e' || mocked || topology !== 'path' || !choices.consoleEnabled)
@@ -129,6 +129,7 @@ export async function create(
       ? { mailCaptureKey: randomBytes(32).toString('hex') }
       : {}),
     mocked,
+    ...(mobileNames && { mobileNames }),
     ...(mockTls ? { mockTls } : {}),
     id,
     uuid,

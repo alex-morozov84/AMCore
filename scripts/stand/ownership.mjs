@@ -1,3 +1,4 @@
+import { isDesktopTlsMount } from './desktop-preview-tls.mjs'
 import { psqlArguments } from './local-sql.mjs'
 export { invocationSql as sql } from './invocation.mjs'
 import { resourceCensus } from './resource-census.mjs'
@@ -39,7 +40,12 @@ export function owned(m, resource, kind) {
         mount.Type === 'bind' &&
         ![m.snapshot, ...(m.approvedSnapshots ?? [])].some((path) =>
           mount.Source.startsWith(`${path}/docker/`)
-        )
+        ) &&
+        !isDesktopTlsMount(m, tags['com.docker.compose.service'], {
+          source: mount.Source,
+          target: mount.Destination,
+          read_only: mount.RW === false,
+        })
       )
         throw new Error('Unapproved mount')
       if (mount.Type === 'volume' && !mount.Name.startsWith(`${m.project}_`))

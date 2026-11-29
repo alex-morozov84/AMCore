@@ -32,7 +32,14 @@ if (
   )
 }
 
+const previewDevHosts = (process.env.AMCORE_PREVIEW_DEV_HOSTS ?? '')
+  .split(',')
+  .filter((hostname) =>
+    /^(?:staff\.|console\.)?(?:app|console)-[a-f0-9]{16}\.local$/.test(hostname)
+  )
+
 const nextConfig: NextConfig = {
+  ...(previewDevHosts.length > 0 && { allowedDevOrigins: previewDevHosts }),
   // Next uses this application-only config in dev/build/typegen; full typecheck retains tests.
   typescript: { tsconfigPath: 'tsconfig.build.json' },
   deploymentId: deploymentVersion,

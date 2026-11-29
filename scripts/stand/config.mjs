@@ -1,3 +1,5 @@
+import { desktopTlsDirectory, isDesktopTlsMount } from './desktop-preview-tls.mjs'
+import { standHostnames } from './hostnames.mjs'
 import { watchDefinition } from './watch.mjs'
 import { managedReadiness } from '../runner-disk/policy.mjs'
 import { mfaE2EEnvironment } from './mfa-e2e.mjs'
@@ -124,6 +126,12 @@ export async function configuration(m) {
       ADMIN_CONSOLE_LOGS_GRAFANA_URL: process.env.AMCORE_STAND_CONSOLE_LOGS_GRAFANA_URL ?? '',
     },
   }
+  if (m.mobileNames) {
+    environments.web.AMCORE_PREVIEW_DEV_HOSTS = Object.entries(m.origins)
+      .filter(([surface]) => ['product', 'staff', 'console'].includes(surface))
+      .map(([, origin]) => new URL(origin).hostname)
+      .join(',')
+  }
   if (m.fixtureProfile === 'client-ip' && m.clientIpPeer) {
     environments.api.TRUSTED_WEB_PEERS = m.clientIpPeer
     environments.web.WEB_TRUSTED_CLIENT_IP_HEADER = 'x-real-ip'
@@ -206,6 +214,11 @@ export async function configuration(m) {
     if (service === 'web' && m.fixtureProfile === 'client-ip' && m.clientIpPeer)
       yaml += `    networks:\n      default:\n        ipv4_address: ${m.clientIpPeer}\n`
     if (ports[service]) yaml += `    ports: ${overridden(ports[service])}\n`
+    if (service === 'caddy' && m.desktopTls) {
+      const folder = desktopTlsDirectory(m)
+      yaml += `    volumes:\n      - ${JSON.stringify(`${join(folder, 'Caddyfile')}:/etc/caddy/Caddyfile:ro`)}\n`
+      yaml += `      - ${JSON.stringify(`${folder}:/run/amcore-preview-tls:ro`)}\n`
+    }
     if (service === 'api' && usesOAuthFixture(m))
       yaml += `    volumes:\n      - ${JSON.stringify(`${m.snapshot}/docker/testing/apple-oidc.mjs:/app/fixtures/apple-oidc.mjs:ro`)}\n`
   }
@@ -299,28 +312,16 @@ export function validateModel(m) {
     ports.some((p) => !Number.isInteger(p) || p < 20000 || p > 44999)
   )
     throw new Error('Invalid managed ports')
-  const suffix = m.uuid.replaceAll('-', '').slice(0, 12)
-  const expectedNames = [
-    'api',
-    'console',
-    'product',
-    ...(m.productAdminHost ? ['staff'] : []),
-  ].sort()
-  if (Object.keys(m.hostnames).sort().join(',') !== expectedNames.join(','))
+  if (
+    m.mobileNames !== undefined &&
+    (m.mobileNames !== true || m.purpose !== 'preview' || m.topology !== 'host')
+  )
+    throw new Error('Invalid mobile hostname configuration')
+  const expectedNames = standHostnames(m)
+  if (Object.keys(m.hostnames).sort().join(',') !== Object.keys(expectedNames).sort().join(','))
     throw new Error('Foreign stand hostname inventory')
-  for (const [key, prefix] of [
-    ['product', 'app'],
-    ['console', 'console'],
-    ['api', 'api'],
-  ]) {
-    const expected =
-      m.productAdminHost && key !== 'product'
-        ? `${prefix}.${m.hostnames.product}`
-        : `${prefix}-${suffix}.localhost`
+  for (const [key, expected] of Object.entries(expectedNames))
     if (m.hostnames[key] !== expected) throw new Error('Foreign stand hostname')
-  }
-  if (m.productAdminHost && m.hostnames.staff !== `staff.${m.hostnames.product}`)
-    throw new Error('Foreign staff hostname')
   const wantedOrigins =
     m.topology === 'host'
       ? Object.fromEntries(
@@ -359,7 +360,11 @@ export function validateModel(m) {
       if (port.host_ip !== '127.0.0.1') throw new Error('Non-loopback publication')
     if (name === 'postgres' && s.ports?.length) throw new Error('Postgres publication refused')
     for (const mount of s.volumes ?? [])
-      if (mount.type === 'bind' && !mount.source.startsWith(`${m.snapshot}/docker/`))
+      if (
+        mount.type === 'bind' &&
+        !mount.source.startsWith(`${m.snapshot}/docker/`) &&
+        !isDesktopTlsMount(m, name, mount)
+      )
         throw new Error('Foreign bind mount')
     if (s.build?.context && s.build.context !== m.snapshot) throw new Error('Foreign build root')
     const watch =

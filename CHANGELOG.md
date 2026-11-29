@@ -14,6 +14,8 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- Open a managed HTTPS portal preview on a private Wi-Fi network from macOS.
+
 - Select additional registered site languages and edit their metadata in the product setup wizard.
 
 ### Fixed
