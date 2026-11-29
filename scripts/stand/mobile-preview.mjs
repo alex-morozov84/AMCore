@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer, request as httpsRequest } from 'node:https'
 import { networkInterfaces } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
+import { mobilePortalPaths } from './mobile-portal-paths.mjs'
 import { ensurePreviewAuthority, issuePreviewCertificate } from './preview-ca.mjs'
 
 export function assertMobileInterface(address, interfaces = networkInterfaces()) {
@@ -41,13 +42,17 @@ function upstreamRequest(origin, { port, root }, request, upgrading) {
   })
 }
 
-function relayRequest(origin, target, request, response) {
+function relayRequest(origin, target, allowed, request, response) {
   if (
     request.headers.host !== origin.host ||
     !request.url?.startsWith('/') ||
     request.url.startsWith('//')
   ) {
     response.writeHead(421).end()
+    return
+  }
+  if (!allowed(request.url)) {
+    response.writeHead(404).end()
     return
   }
   const upstream = upstreamRequest(origin, target, request, false)
@@ -125,7 +130,10 @@ export async function startMobilePreview(stand, address) {
     throw new Error('Mobile portal requires its own managed HTTPS stand')
   const target = { port: stand.ports.tls, root: await readFile(stand.caFile) }
   const credentials = await issuePreviewCertificate(authority, origin.hostname)
-  const edge = createServer(credentials, (req, res) => relayRequest(origin, target, req, res))
+  const allowed = mobilePortalPaths(stand.exercisedSettings)
+  const edge = createServer(credentials, (req, res) =>
+    relayRequest(origin, target, allowed, req, res)
+  )
   const sockets = new Set()
   edge.on('connection', (socket) => {
     sockets.add(socket)
