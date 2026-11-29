@@ -37,5 +37,12 @@ actor. For example, the reviewer checks the fixed revision and gives separate
 product and documentation verdicts. After a correction, the author supplies the
 new commit and its affected checks. Local review does not publish the work.
 
+For a handoff after plan approval, the card at revision `a1b2c3d` links
+to `plan.md` and `editor-prototype.html` in that same revision. Open the
+HTML file in a browser. The owner agreed to the invite and accept sequence.
+Visual styling remains open. The next author can implement the agreed
+sequence locally and check that a pending invite grants no edit access.
+Before transfer, confirm the recipient can open both files from their copy.
+
 At closeout, record the delivered revision and keep bulk invitations as a
 separate deferred item. See the [queue example](task.md#filled-queue-and-card).
