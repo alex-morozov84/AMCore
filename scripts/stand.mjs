@@ -1,4 +1,5 @@
 import { engine } from './stand/docker.mjs'
+import { assertMobileInterface, startMobilePreview } from './stand/mobile-preview.mjs'
 import { watchStand } from './stand/watch.mjs'
 import { localWatchStatus } from './stand/local-watch-status.mjs'
 import { localSummary } from './stand/local-summary.mjs'
@@ -12,7 +13,7 @@ import { snapshot } from './stand/snapshot.mjs'
 import { refresh } from './stand/refresh.mjs'
 import { randomUUID } from 'node:crypto'
 import { create } from './stand/create.mjs'
-import { root, load, lease } from './stand/state.mjs'
+import { root, directory, load, lease } from './stand/state.mjs'
 import { boot } from './stand/boot.mjs'
 import { cleanup, dataAdmission } from './stand/ownership.mjs'
 import { test } from './stand/playwright.mjs'
@@ -31,6 +32,17 @@ const group = value('--ci-group')
 const fixture = value('--fixture')
 const settingsPolicy = value('--settings-policy', 'variant')
 if (!['preserve', 'variant'].includes(settingsPolicy)) throw new Error('Invalid settings policy')
+const mobileIp = value('--mobile-ip')
+const installPreviewCa = args.includes('--install-preview-ca')
+if (installPreviewCa && (action !== 'preview' || process.platform !== 'darwin'))
+  throw new Error('--install-preview-ca requires a macOS preview')
+const mobileNames = Boolean(mobileIp)
+if (mobileNames && action !== 'preview') throw new Error('Mobile access requires preview')
+if (args.includes('--mobile-ip')) assertMobileInterface(mobileIp)
+if (mobileIp && value('--profile', 'default') !== 'user')
+  throw new Error('Phone access requires --profile user. Use a separate local preview for panels.')
+if (mobileIp && process.platform !== 'darwin')
+  throw new Error('Managed Wi-Fi access requires macOS')
 const auditOnly = args.includes('--audit-only')
 const reuseAudit = args.includes('--reuse-audit')
 if (reuseAudit && (!auditOnly || process.env.CI === 'true'))
@@ -101,7 +113,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
 async function execute() {
   if (action === 'help') {
     console.log(
-      `pnpm stand up|preview|e2e|status|list|down|recover|closeout [--id ID] [--purge] [--accept-unresolved-build "<reason>"]\ne2e --lane ${lanes.join('|')}\nManaged local stands; never owner .env. Manual host package commands are outside these guards.`
+      `pnpm stand up|preview|e2e|status|list|down|recover|closeout [--id ID] [--purge] [--accept-unresolved-build "<reason>"]\npreview --mobile-ip <Mac Wi-Fi IPv4> --lane console-real-stack --profile user\ne2e --lane ${lanes.join('|')}\nManaged local stands; never owner .env. Manual host package commands are outside these guards.`
     )
     return
   }
@@ -158,7 +170,7 @@ async function execute() {
     })
   })
   setJournal(`${root}/.amcore/stands/${id}/lease/children.json`)
-  let m
+  let m, mobile
   try {
     if (action === 'down') {
       m = await load(id, args.includes('--orphan'))
@@ -169,6 +181,8 @@ async function execute() {
       if (e.code !== 'ENOENT') throw e
     })
     if (existing) {
+      if (mobileNames && !existing.mobileNames)
+        throw new Error('Mobile hostnames require a fresh stand ID')
       if (fixture) throw new Error('Organization setup fixture requires a fresh stand ID')
       if (Boolean(existing.mocked) !== (lane === 'mocked'))
         throw new Error('Cannot switch a recorded stand between mocked and Docker lanes')
@@ -203,7 +217,8 @@ async function execute() {
         (allocated) => {
           m = allocated
         },
-        settingsPolicy
+        settingsPolicy,
+        mobileNames
       )
     if (watch !== Boolean(m.watchExpected)) delete m.images
     m.watchExpected = watch
@@ -236,11 +251,39 @@ async function execute() {
       if (!handled) await test(m, lane, held.token, extra, group, auditOnly)
     } else if (action === 'preview') {
       const { preview } = await import('./stand/preview.mjs')
+      if (installPreviewCa && !m.desktopTls && !mobileIp)
+        throw new Error('--install-preview-ca requires an HTTPS preview')
+      if (m.desktopTls) {
+        const { checkMacPreviewTrust } = await import('./stand/preview-trust.mjs')
+        await checkMacPreviewTrust({
+          url: m.origins.product,
+          root: m.caFile,
+          install: installPreviewCa,
+        })
+      }
+      if (mobileIp) mobile = await startMobilePreview(m, mobileIp)
       await preview(m, value('--profile', 'default'))
+      if (mobile) {
+        await mobile.verify()
+        const { checkMacPreviewTrust } = await import('./stand/preview-trust.mjs')
+        await checkMacPreviewTrust({
+          url: m.origins.product,
+          root: mobile.authority.root,
+          install: installPreviewCa,
+        })
+        console.log(`Mobile portal: ${m.origins.product}${m.localePrefix}`)
+        console.log(`Preview CA: ${mobile.authority.root}`)
+        console.log(`Preview CA SHA-256: ${mobile.authority.fingerprint}`)
+        const { writeDeviceSetup } = await import('./stand/preview-device-setup.mjs')
+        const setup = await writeDeviceSetup(mobile.authority, directory(m.id))
+        console.log(`Android CA: ${setup.android}`)
+        console.log(`iPhone CA profile: ${setup.iphone}`)
+      }
     } else if (watch) console.log(localSummary(m))
     else console.log(`Stand ${id}: ${m.origins.product}`)
-    if (watch) await watchStand(m)
+    if (watch) await Promise.race([watchStand(m), ...(mobile ? [mobile.failed] : [])])
   } finally {
+    mobile?.close()
     await stopChildren()
     allowCleanup()
     if (epoch !== undefined)

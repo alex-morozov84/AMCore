@@ -1,6 +1,6 @@
 # Contributing to AMCore
 
-[Managed local stands and browser tests](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews.
+[Managed local stands and browser tests](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews. For reviewer access, see [HTTPS and phone previews](docs/operations/local-stands.md#open-an-https-preview-on-the-mac).
 
 Thanks for your interest in contributing. This document explains how to set up the project and submit changes.
 

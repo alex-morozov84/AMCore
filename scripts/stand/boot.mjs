@@ -35,7 +35,8 @@ export async function boot(m, fresh, steps = defaults) {
         m.mocked,
         m.fixtureProfile,
         (allocated) => adoptAllocation(m, allocated),
-        m.settingsPolicy
+        m.settingsPolicy,
+        m.mobileNames
       )
       if (hash !== next.sourceHash)
         throw new Error('Source changed during bind recovery; start a fresh review iteration')

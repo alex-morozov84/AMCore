@@ -1,3 +1,4 @@
+import { prepareDesktopPreviewTls } from './desktop-preview-tls.mjs'
 import { assertSettings } from './settings-policy.mjs'
 import { isOrganizationMailFixture } from './organization-setup-fixture.mjs'
 import { initializeMarker } from './bootstrap-marker.mjs'
@@ -28,6 +29,12 @@ export async function start(m) {
   // A changed source rebuild must not admit previous application image IDs.
   // Preserve only the already-owned volumes, then recreate the local services.
   if (!m.images && m.resources?.container?.length) await cleanup(m, false)
+  m.desktopTls =
+    process.platform === 'darwin' &&
+    m.purpose === 'preview' &&
+    m.topology === 'host' &&
+    !m.mobileNames
+  if (m.desktopTls) await prepareDesktopPreviewTls(m)
   await configuration(m)
   m.state = 'configured'
   await save(m)
@@ -81,7 +88,7 @@ export async function start(m) {
     throw error
   }
   await dataAdmission(m)
-  if (m.topology === 'host') {
+  if (m.topology === 'host' && !m.desktopTls) {
     for (const id of m.resources.container) {
       const c = await inspect(m, 'container', id)
       if (c.Config.Labels['com.docker.compose.service'] !== 'caddy') continue
