@@ -2,6 +2,11 @@
 
 [Agent development, owner previews and Playwright](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews.
 API e2e uses its own isolated Testcontainers as described in that guide.
+For owner review in the starter or a fork, follow
+[Prepare the owner preview](docs/contributing/team-workflow.md#prepare-the-owner-preview)
+and the checkout's selected team process. The agent prepares and verifies HTTPS
+and requested phone access, then gives the owner the checked link, test
+credentials and scenario. The owner confirms any required device prompts.
 
 Guidance for AI coding agents (and humans) working in this repository. Any agent
 should read this first — it is the cross-tool standard ([agents.md](https://agents.md)).

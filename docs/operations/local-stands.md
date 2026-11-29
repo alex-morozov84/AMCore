@@ -314,9 +314,9 @@ receives only the certificates and keys for that stand.
 
 ## Review a preview from a phone on the same Wi-Fi
 
-On macOS, prepare a portal preview on a private Wi-Fi network with OpenSSL available. Use the Mac's
-Wi-Fi IPv4 address and a separate stand ID for each task. This example selects the
-HTTPS rehearsal and the ordinary test user.
+On macOS, use OpenSSL and a private Wi-Fi network for phone reviews. Replace the
+example with the Mac's Wi-Fi IPv4 address. Use a separate stand ID per task.
+This example starts the HTTPS rehearsal with the ordinary test user.
 
 ```sh
 pnpm stand preview --id mobile-review --lane console-real-stack --profile user --mobile-ip 192.168.1.59
@@ -337,20 +337,26 @@ stand stop command if you also need to stop its containers.
 The Mac retains the same preview certificate authority (CA) in the user's
 Application Support directory across worktrees and forks. For a new device,
 provide the printed **Android CA** file or **iPhone CA profile**, along with
-the SHA-256 fingerprint. Keep the CA private key on the Mac. On Android the owner imports
-the public certificate as a CA certificate. On iPhone provide an installation
-profile containing only that public certificate. The owner installs the profile
-and enables full trust in Settings. If the device already trusts this CA,
-the owner opens the link directly. Confirm the result on the phone.
+the SHA-256 fingerprint. Keep the CA private key on the Mac. If the device
+already trusts this CA, open the link directly.
+
+- On Android, import the public CA file through the device's certificate
+  installation settings. Select **CA certificate** and confirm the prompt.
+- On iPhone, open the profile in Safari. Install it under **Settings → General
+  → VPN & Device Management**. Then enable full trust under **Settings →
+  General → About → Certificate Trust Settings**.
+
+Confirm that the exact portal URL opens without a certificate warning and
+that sign-in works on the phone.
 
 The Wi-Fi listener serves the portal. Docker service ports and other web
-hostnames stay local. Keep the same worktree and stand ID when updating a preview. Stop the preview
-terminal, then rerun the same command. This keeps the address, stored data and
+hostnames stay local. Keep the same worktree and stand ID for updates. Stop the
+preview command, then run the same command again. This keeps the address, stored data and
 session state. The address can be temporarily unavailable during restart. Wait
 until the agent confirms readiness before opening a saved link or home-screen
-icon. To prepare a preview with fresh data, use a separate stand ID and link. If the phone
-cannot open the link after readiness, check the phone's Wi-Fi and exact URL
-before changing certificate trust.
+icon. Use a separate stand ID and link for fresh data. If the phone cannot
+open the link after readiness, check its Wi-Fi and exact URL before changing
+certificate trust.
 
 ### Open an HTTPS preview in Windows Chrome
 

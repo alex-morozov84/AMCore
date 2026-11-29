@@ -73,8 +73,8 @@ reviewer. An independent agent session can fill the reviewer role.
    part for agreement and continue independent authorized work.
 3. The author implements, checks and updates documentation. For consequential
    UI changes, agree the journey and presentation before implementation.
-   Prepare a working preview with its URL, role, safe fixture data, action
-   and expected result. Check affected normal, empty and failure states,
+   [Prepare the owner preview](#prepare-the-owner-preview) with its URL, role,
+   safe fixture data, action and expected result. Check affected normal, empty and failure states,
    accessibility, viewports and languages. Record what the owner accepted.
    Before final review, record acceptance of the preview or the owner's explicit
    decision to skip it.
@@ -83,6 +83,28 @@ reviewer. An independent agent session can fill the reviewer role.
    review the affected behavior and interactions on the new revision.
 
 See the [plan and review example](examples/plan-and-review.md).
+
+### Prepare the owner preview
+
+Use this step for review in the starter and in products that use the included
+process. Follow the product's selected team process for approval and handoff.
+
+1. The author starts the [managed preview](../operations/local-stands.md#what-an-agent-gives-the-reviewer)
+   for the task. Use separate stand IDs for parallel tasks. Verify the intended
+   role and scenario before sending the preview.
+2. For HTTPS, the author checks the exact URL in an ordinary browser. On macOS,
+   the command can reuse the common preview CA. If the owner approves a trust
+   change, the author prepares it and the owner confirms any operating system
+   prompt. Use the [platform instructions](../operations/local-stands.md#open-an-https-preview-on-the-mac).
+3. When review requires a phone, the author prepares the
+   [private Wi-Fi portal](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
+   Reuse trust from earlier previews on the same Mac. On a new phone, provide
+   the public certificate or profile and the exact steps the owner needs.
+   Ask the owner to confirm the browser result when the author cannot verify it.
+4. Send the checked URL, role, test credentials, source hash and steps in the
+   handoff. State which device and role were checked. For a new build of the
+   same preview, keep the worktree, stand ID and data. Tell the owner when
+   the saved link or installed icon is ready again.
 
 ### Run two pairs in parallel
 
