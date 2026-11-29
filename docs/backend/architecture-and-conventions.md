@@ -259,6 +259,8 @@ capability out of the starter access truth tables.
 
 Organization handlers additionally opt into the scoped
 [context boundary and own-method policy](../auth/organization-context.md#authorization-freshness-and-extension).
+Run the [quick controller check](../auth/organization-context.md#check-a-new-controller)
+before starting the app.
 Resolve the target after credential/current-privilege admission and before the
 single ability build. Keep business record/field/tenant checks in the domain;
 context metadata does not replace them. Other public/personal handlers do not
