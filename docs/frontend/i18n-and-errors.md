@@ -337,8 +337,11 @@ flow to request a new link.
    for the site switcher and `console.organizationSetup.languages.<code>` for
    organization setup.
 6. Register the calendar translation in `apps/web/src/shared/lib/calendar-locales.ts`.
-7. Run `pnpm --filter web test:run` and `pnpm --filter api test` — the
-   parity and coverage guards will name anything missing.
+7. Rebuild shared with `pnpm --filter shared build`. Run `pnpm --filter web typecheck`
+   and `pnpm --filter api typecheck` to catch incomplete typed locale maps,
+   including the calendar map.
+8. Run `pnpm --filter web test:run` and `pnpm --filter api test` to check catalogue
+   parity and rendering.
 
 No routing change is needed: routes, the switcher, and `generateStaticParams`
 all read the served list. Repeat the edge-generation and build steps in

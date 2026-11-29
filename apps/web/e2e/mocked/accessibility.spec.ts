@@ -57,9 +57,9 @@ const createdAccount = {
   correlationId: 'test-correlation-id',
 }
 
-for (const locale of SERVED_LOCALES) {
+for (const [index, locale] of SERVED_LOCALES.entries()) {
   const auth = messagesForLocale(locale).auth
-  const size = locale === 'ru' ? { width: 360, height: 780 } : { width: 1280, height: 800 }
+  const size = index === 0 ? { width: 360, height: 780 } : { width: 1280, height: 800 }
   test(`register page keeps one focused notice and has no axe violations after a created account (${locale}, ${size.width}px)`, async ({
     page,
   }) => {
