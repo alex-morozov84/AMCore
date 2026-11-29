@@ -69,6 +69,10 @@ test('register form rejects a weak password without calling the BFF', async ({ p
 
   await page.goto(productPath('/register'))
 
+  await page.getByRole('button', { name: authCopy.common.showPassword, exact: true }).click()
+  await expect(page.locator('input[name="password"]')).toHaveAttribute('type', 'text')
+  await page.getByRole('button', { name: authCopy.common.hidePassword, exact: true }).click()
+
   const input = await expectPasswordHint(page, DEFAULT_LOCALE)
 
   await page
