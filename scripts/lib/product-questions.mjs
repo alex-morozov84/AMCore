@@ -43,12 +43,15 @@ function prompts(answers, language) {
         })
         return !validateValue &&
           value === initialValue &&
-          !['productName', 'nameEn', 'nameRu', 'workflowReference', 'packageName'].includes(key)
+          !['productName', 'workflowReference', 'packageName'].includes(key) &&
+          !key.startsWith('name:')
           ? ''
           : typeof value === 'string' && key === 'packageName'
             ? value.trim()
             : value
       }),
+    multiselect: (key, message, options, initialValues) =>
+      answer(key, message, () => clack.multiselect({ message, options, initialValues })),
     select: (key, message, options, initialValue) =>
       answer(key, message, () =>
         clack.select({
@@ -65,18 +68,22 @@ async function languages(root, a, p) {
   const { tr, select, note, info } = p
   const current = readLocaleSettings(root)
   const options = [
-    [LOCALE_CATALOGUES.join(','), 'Both languages', 'Английский и русский'],
-    ...LOCALE_CATALOGUES.map((code) => [
-      code,
-      code === 'en' ? 'English only' : 'Russian only',
-      code === 'en' ? 'Только английский' : 'Только русский',
-    ]),
+    [LOCALE_CATALOGUES.join(','), 'All available languages', 'Все доступные языки'],
+    ...LOCALE_CATALOGUES.map((code) => [code, code, code]),
+    ['subset', 'Choose a subset', 'Выбрать несколько языков'],
     ['help', 'Need another language?', 'Нужен другой язык?'],
   ]
+  if (!options.some(([value]) => value === current.enabled.join(','))) {
+    options.unshift([
+      current.enabled.join(','),
+      current.enabled.join(', '),
+      current.enabled.join(', '),
+    ])
+  }
   while (a.locales === undefined) {
     note(
-      'With one language, URLs have no language prefix. Example: /login.\nWith two languages, URLs start with /en or /ru.\nExamples: /en/login and /ru/login.\nYou can change the site languages later.',
-      'Если включить один язык, в адресах страниц не будет кода языка. Пример: /login.\nЕсли включить оба, адреса начнутся с /en или /ru.\nПримеры: /en/login и /ru/login.\nЯзыки сайта можно изменить позже.'
+      'With one language, URLs have no language prefix. Example: /login.\nWith multiple languages, URLs start with the language code.\nYou can change the site languages later.',
+      'Если включить один язык, в адресах страниц не будет кода языка. Пример: /login.\nЕсли включить несколько языков, адрес начнётся с кода языка.\nЯзыки сайта можно изменить позже.'
     )
     const choice = await select(
       'locales',
@@ -84,6 +91,17 @@ async function languages(root, a, p) {
       options,
       current.enabled.join(',')
     )
+    if (choice === 'subset') {
+      const selected = await p.multiselect(
+        'localeSelection',
+        tr('Choose site languages', 'Выберите языки сайта'),
+        LOCALE_CATALOGUES.map((value) => ({ value, label: value })),
+        current.enabled
+      )
+      a.locales = selected.join(',')
+      delete a.localeSelection
+      break
+    }
     if (choice !== 'help') break
     delete a.locales
     info(
@@ -100,11 +118,8 @@ async function languages(root, a, p) {
         'Default site language (also used for install metadata)',
         'Язык сайта по умолчанию (также для имени и описания при установке)'
       ),
-      [
-        ['en', 'English', 'Английский'],
-        ['ru', 'Russian', 'Русский'],
-      ],
-      current.default
+      enabled.map((code) => [code, code, code]),
+      enabled.includes(current.default) ? current.default : enabled[0]
     )
   return enabled
 }
@@ -117,8 +132,9 @@ async function identity(root, a, p, enabled) {
     JSON.parse(readFileSync(join(root, `apps/web/messages/${locale}.json`), 'utf8')).meta
   const bilingual = enabled.length > 1
   const explicitTranslations = a.nameEn || a.nameRu || a.descriptionEn || a.descriptionRu
-  const hasDifferentMetadata =
-    meta('en').title !== meta('ru').title || meta('en').description !== meta('ru').description
+  const hasDifferentMetadata = enabled.some((locale) =>
+    ['title', 'description'].some((field) => meta(locale)[field] !== meta(enabled[0])[field])
+  )
   let separate = Boolean(bilingual && explicitTranslations)
   if (bilingual && !explicitTranslations) {
     note(
@@ -129,8 +145,8 @@ async function identity(root, a, p, enabled) {
       (await select(
         'metadataPolicy',
         tr(
-          'Use the same name and description for both languages?',
-          'Использовать общие название и описание для обоих языков?'
+          'Use the same name and description for all selected languages?',
+          'Использовать общие название и описание для всех выбранных языков?'
         ),
         [
           ['shared', 'Enter the name and description once', 'Ввести название и описание один раз'],
@@ -148,16 +164,19 @@ async function identity(root, a, p, enabled) {
     'Название продукта появится во вкладке браузера (<title>), например «Вход | Лавка у дома». При установке сайта используется название на языке по умолчанию. Названия можно поменять позже.'
   )
   if (separate) {
-    await text(
-      'nameRu',
-      tr('Product name in Russian', 'Название продукта на русском'),
-      fresh ? undefined : meta('ru').title
-    )
-    await text(
-      'nameEn',
-      tr('Product name in English', 'Название продукта на английском'),
-      fresh ? undefined : meta('en').title
-    )
+    a.localizedNames = {}
+    for (const locale of enabled) {
+      const key = `name:${locale}`
+      const value =
+        { en: a.nameEn, ru: a.nameRu }[locale] ??
+        (await text(
+          key,
+          tr(`Product name (${locale})`, `Название продукта (${locale})`),
+          fresh ? undefined : meta(locale).title
+        ))
+      if (value) a.localizedNames[locale] = value
+      delete a[key]
+    }
   } else
     await text(
       'productName',
@@ -178,21 +197,25 @@ async function identity(root, a, p, enabled) {
         'This description also goes into the install manifest and package.json.',
         'Это описание также попадёт в манифест приложения и package.json.'
       )
-    const description = await text(
-      locale === 'ru' ? 'descriptionRu' : 'descriptionEn',
-      shared
-        ? tr('Description for both languages', 'Описание для обоих языков')
-        : locale === 'ru'
-          ? tr('Russian description', 'Описание на русском')
-          : tr('English description', 'Описание на английском'),
-      fresh ? undefined : meta(locale).description
-    )
-    if (shared) {
-      const common = description || (fresh ? a.productName : meta(locale).description)
-      if (common) a.descriptionEn = a.descriptionRu = common
+    const key = `description:${locale}`
+    const description =
+      { en: a.descriptionEn, ru: a.descriptionRu }[locale] ??
+      (await text(
+        key,
+        shared
+          ? tr('Description for all selected languages', 'Описание для всех выбранных языков')
+          : tr(`Description (${locale})`, `Описание (${locale})`),
+        fresh ? undefined : meta(locale).description
+      ))
+    delete a[key]
+    const value = description || (shared && (fresh ? a.productName : meta(locale).description))
+    if (value) {
+      a.localizedDescriptions ??= {}
+      for (const code of shared ? enabled : [locale]) a.localizedDescriptions[code] = value
     }
   }
-  const name = a[a.defaultLocale === 'ru' ? 'nameRu' : 'nameEn'] ?? a.productName
+  const legacyName = { en: a.nameEn, ru: a.nameRu }
+  const name = legacyName[a.defaultLocale] ?? a.localizedNames?.[a.defaultLocale] ?? a.productName
   const suggestion = name
     ?.toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')

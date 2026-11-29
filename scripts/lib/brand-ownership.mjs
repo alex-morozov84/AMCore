@@ -1,4 +1,7 @@
+import { LOCALE_CATALOGUES } from './settings-files.mjs'
 import { defineOwnershipManifest } from './ownership-manifest.mjs'
+
+export const brandMessagePath = (locale) => `apps/web/messages/${locale}.json`
 
 export const BRAND_PATHS = Object.freeze({
   context: 'PROJECT_CONTEXT.md',
@@ -46,8 +49,9 @@ export const BRAND_SEAMS = Object.freeze([
     'brand.set-manifest-fields',
     3
   ),
-  fieldSeam('brand.messages.en.meta', BRAND_PATHS.enMessages, { jsonPath: ['meta'] }),
-  fieldSeam('brand.messages.ru.title', BRAND_PATHS.ruMessages, { jsonPath: ['meta', 'title'] }),
+  ...LOCALE_CATALOGUES.map((locale) =>
+    fieldSeam(`brand.messages.${locale}.meta`, brandMessagePath(locale), { jsonPath: ['meta'] })
+  ),
   fieldSeam(
     'brand.theme.default',
     BRAND_PATHS.theme,

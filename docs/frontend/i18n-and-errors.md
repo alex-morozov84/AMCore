@@ -330,8 +330,11 @@ flow to request a new link.
 2. Copy `messages/en.json` to `messages/<locale>.json` and translate it. Keep
    every key; add the CLDR plural categories that language requires.
 3. Add a message block for it in `apps/api/src/infrastructure/email/messages.ts`.
-4. Add the locale's display name under `locale.<code>` in every catalogue.
-5. Run `pnpm --filter web test:run` and `pnpm --filter api test` — the
+4. Add the locale's notification copy in
+   `apps/api/src/core/notifications/definitions/account-notification-copy.ts` and
+   `apps/api/src/core/notifications/channels/telegram/telegram-messages.ts`.
+5. Add the locale's display name under `locale.<code>` in every web catalogue.
+6. Run `pnpm --filter web test:run` and `pnpm --filter api test` — the
    parity and coverage guards will name anything missing.
 
 No routing change is needed: routes, the switcher, and `generateStaticParams`

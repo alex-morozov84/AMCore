@@ -12,18 +12,12 @@ import type {
   RenderedNotificationContent,
 } from '../notification-definition.types.js'
 
+import { backupCodeUsedCopy } from './account-notification-copy.js'
+
 const payloadSchema = z.object({ usedAt: z.iso.datetime() }).strict()
 type Payload = z.infer<typeof payloadSchema>
 function content(locale: CatalogueLocale): RenderedNotificationContent {
-  return locale === 'en'
-    ? {
-        title: 'A backup code was used',
-        body: 'A backup code was used to confirm your identity. If this was not you, reset your password and contact your deployment operator.',
-      }
-    : {
-        title: 'Использован резервный код',
-        body: 'Резервный код использован для подтверждения вашей личности. Если это были не вы, сбросьте пароль и обратитесь к администратору вашей системы.',
-      }
+  return backupCodeUsedCopy[locale]
 }
 
 /** Only the event time is durable; no code, factor seed, token or session credential. */

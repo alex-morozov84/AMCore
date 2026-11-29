@@ -9,6 +9,8 @@ import {
 } from '../notification.constants.js'
 import type { NotificationDefinition } from '../notification-definition.types.js'
 
+import { passwordChangedCopy, passwordChangedEmailCopy } from './account-notification-copy.js'
+
 /**
  * Starter security notification: the account password was changed (Arc B — the first
  * definition with an external channel and a mandatory delivery). Emitted after a
@@ -25,7 +27,7 @@ const payloadSchema = z.object({ changedAt: z.iso.datetime() })
 type Payload = z.infer<typeof payloadSchema>
 
 function formatChangedAt(changedAt: string, locale: CatalogueLocale): string {
-  return new Date(changedAt).toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU', {
+  return new Date(changedAt).toLocaleString(locale, {
     dateStyle: 'long',
     timeStyle: 'short',
   })
@@ -62,10 +64,7 @@ export const accountPasswordChangedDefinition: NotificationDefinition<Payload> =
   // First-party action only: the feed/email CTA routes to the in-app security screen.
   // The email deliverer maps any action to FRONTEND_URL, never an arbitrary URL.
   action: (): NotificationAction => ({ route: 'account.security' }),
-  renderInApp: (_payload, locale) =>
-    locale === 'en'
-      ? { title: 'Password changed', body: 'Your account password was changed.' }
-      : { title: 'Пароль изменён', body: 'Пароль вашего аккаунта был изменён.' },
+  renderInApp: (_payload, locale) => passwordChangedCopy[locale],
   // The allowlisted projection: only the change time crosses to the email channel.
   projectExternal: (_channel, payload) => ({ changedAt: payload.changedAt }),
   renderExternal: {
@@ -74,15 +73,7 @@ export const accountPasswordChangedDefinition: NotificationDefinition<Payload> =
         typeof projection.changedAt === 'string'
           ? formatChangedAt(projection.changedAt, locale)
           : ''
-      return locale === 'en'
-        ? {
-            title: 'Your password was changed',
-            body: `Your account password was successfully changed on ${changedAt}. For your security, all active sessions were signed out. If you did not make this change, reset your password immediately and contact support.`,
-          }
-        : {
-            title: 'Ваш пароль был изменён',
-            body: `Пароль вашего аккаунта был успешно изменён ${changedAt}. В целях безопасности все активные сессии завершены. Если это были не вы, немедленно смените пароль и свяжитесь с поддержкой.`,
-          }
+      return passwordChangedEmailCopy(changedAt)[locale]
     },
   },
 }

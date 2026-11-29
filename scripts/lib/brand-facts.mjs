@@ -6,7 +6,7 @@ import { buildBrandAssetFacts } from './brand-asset-facts.mjs'
 import { productMetadata } from './product-metadata.mjs'
 import { TEAM_PROCESS_FIELD } from './team-process.mjs'
 import { LOCALE_CATALOGUES } from './settings-files.mjs'
-import { BRAND_PATHS } from './brand-ownership.mjs'
+import { BRAND_PATHS, brandMessagePath } from './brand-ownership.mjs'
 
 const content = (path, operationKey, params) => ({
   kind: 'content',
@@ -98,20 +98,14 @@ function semanticFacts(root, input, metadata) {
     const name = metadata ? metadata.names[locale] : answers.productName
     const description = metadata
       ? metadata.descriptions[locale]
-      : locale === 'en'
+      : locale === LOCALE_CATALOGUES[0]
         ? answers.productDescription
         : undefined
     const fields = {}
     if (name) fields['meta.title'] = name
     if (description) fields['meta.description'] = description
     if (Object.keys(fields).length)
-      facts.push(
-        content(
-          locale === 'en' ? BRAND_PATHS.enMessages : BRAND_PATHS.ruMessages,
-          `brand.messages-${locale}-meta`,
-          fields
-        )
-      )
+      facts.push(content(brandMessagePath(locale), `brand.messages-${locale}-meta`, fields))
   }
   if (answers.themeMode)
     facts.push(content(BRAND_PATHS.theme, 'brand.set-theme-default', { theme: answers.themeMode }))

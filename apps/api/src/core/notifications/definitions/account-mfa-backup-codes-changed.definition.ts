@@ -12,18 +12,12 @@ import type {
   RenderedNotificationContent,
 } from '../notification-definition.types.js'
 
+import { backupCodesChangedCopy } from './account-notification-copy.js'
+
 const payloadSchema = z.object({ changedAt: z.iso.datetime() }).strict()
 type Payload = z.infer<typeof payloadSchema>
 function content(locale: CatalogueLocale): RenderedNotificationContent {
-  return locale === 'en'
-    ? {
-        title: 'New backup codes generated',
-        body: 'New backup codes were generated. Previous unused codes no longer work. If this was not you, reset your password and contact your deployment operator.',
-      }
-    : {
-        title: 'Создан новый набор резервных кодов',
-        body: 'Создан новый набор резервных кодов. Старые неиспользованные коды больше не работают. Если это были не вы, сбросьте пароль и обратитесь к администратору вашей системы.',
-      }
+  return backupCodesChangedCopy[locale]
 }
 
 /** Only the event time is durable; no code, factor seed, token or session credential. */

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import lighthouse from 'lighthouse'
 import { ReportGenerator } from 'lighthouse/report/generator/report-generator.js'
-import { activeTarget } from '../../apps/web/e2e/support/managed-target.mjs'
+import { activeTarget, browserLocaleOptions } from '../../apps/web/e2e/support/managed-target.mjs'
 import { auditCatalogue, auditChoices, invariant, digest } from '../lib/lighthouse-plan.mjs'
 import { evaluateResult } from '../lib/lighthouse-policy.mjs'
 import { writePair } from '../lib/lighthouse-reports.mjs'
@@ -43,6 +43,7 @@ try {
       ? { storageState: join(acceptanceDirectory, 'state.json') }
       : {}),
     proxy: { server: m.relay },
+    ...browserLocaleOptions(m),
     baseURL: saved ? new URL(saved.url).origin : m.origins.product,
     ignoreHTTPSErrors: m.topology === 'host',
     serviceWorkers: 'block',

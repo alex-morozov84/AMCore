@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
+import { type CatalogueLocale, DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 import { expect, type Page, test } from '@playwright/test'
 
 import { saveContextDiagnostics } from '../support/context-read-diagnostics'
@@ -10,7 +10,7 @@ import { messagesForLocale, productPath } from './product-settings'
 export async function verifyUrlOnlyLocale(
   page: Page,
   path: string,
-  ready: { en: string; ru: string; title: { en: string; ru: string } },
+  ready: (locale: CatalogueLocale) => string,
   origin = ''
 ) {
   let profileCalls = 0
@@ -39,12 +39,12 @@ export async function verifyUrlOnlyLocale(
     const first = DEFAULT_LOCALE
     const second = SERVED_LOCALES.find((locale) => locale !== first)
     await page.goto(`${origin}${productPath(path, first)}?tag=a&tag=b#locale`)
-    await expect(page.getByRole('main').getByText(ready[first], { exact: true })).toBeVisible()
+    await expect(page.getByRole('main').getByText(ready(first), { exact: true })).toBeVisible()
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
     await expect(page.locator('html')).toHaveAttribute('lang', first)
-    await capture(`ready-ui-${first}`, ready.title[first])
-    await expectDocumentTitle(page, ready.title[first])
-    await capture(`before-axe-${first}`, ready.title[first])
+    await capture(`ready-ui-${first}`, messagesForLocale(first).meta.title)
+    await expectDocumentTitle(page, messagesForLocale(first).meta.title)
+    await capture(`before-axe-${first}`, messagesForLocale(first).meta.title)
     await expectNoAxeViolations(page)
     expect(profileCalls).toBe(0)
     if (!second) {
@@ -57,15 +57,15 @@ export async function verifyUrlOnlyLocale(
       await expect(page).toHaveURL(
         `${new URL(page.url()).origin}${productPath(path, second)}?tag=a&tag=b#locale`
       )
-      await expect(page.getByRole('main').getByText(ready[second], { exact: true })).toBeVisible()
+      await expect(page.getByRole('main').getByText(ready(second), { exact: true })).toBeVisible()
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
       await expect(page.locator('html')).toHaveAttribute('lang', second)
       await expect(
         page.getByRole('combobox', { name: messagesForLocale(second).locale.label, exact: true })
       ).toBeEnabled()
-      await capture(`ready-ui-${second}`, ready.title[second])
-      await expectDocumentTitle(page, ready.title[second])
-      await capture(`before-axe-${second}`, ready.title[second])
+      await capture(`ready-ui-${second}`, messagesForLocale(second).meta.title)
+      await expectDocumentTitle(page, messagesForLocale(second).meta.title)
+      await capture(`before-axe-${second}`, messagesForLocale(second).meta.title)
       await expectNoAxeViolations(page)
       expect(profileCalls).toBe(0)
     }

@@ -102,6 +102,41 @@ describe('init-product (end-to-end against a disposable fixture)', () => {
     )
   })
 
+  test('locale-specific flags retain disabled metadata through dry-run and apply', () => {
+    fixture = createFixtureRepo()
+    const setup = runInitProduct(fixture.root, [
+      ...BASE_FLAGS,
+      '--name-en=English product',
+      '--name-ru=Russian product',
+      '--description-ru=Russian description',
+      '--default-locale=ru',
+    ])
+    assert.equal(setup.status, 0, setup.stderr)
+    const russian = readFixtureFile(fixture.root, 'apps/web/messages/ru.json')
+    assert.equal(JSON.parse(russian).meta.description, 'Russian description')
+    assert.equal(
+      JSON.parse(readFixtureFile(fixture.root, 'package.json')).description,
+      'Russian description'
+    )
+    commit(fixture.root, 'setup bilingual product')
+    const flags = [
+      '--yes',
+      '--locales=en',
+      '--default-locale=en',
+      '--description-en=Updated English',
+    ]
+    const preview = runInitProduct(fixture.root, ['--dry-run', ...flags])
+    assert.equal(preview.status, 0, preview.stderr)
+    assert.equal(git(fixture.root, ['status', '--porcelain']).trim(), '')
+    const apply = runInitProduct(fixture.root, flags)
+    assert.equal(apply.status, 0, apply.stderr)
+    assert.equal(readFixtureFile(fixture.root, 'apps/web/messages/ru.json'), russian)
+    assert.equal(
+      JSON.parse(readFixtureFile(fixture.root, 'package.json')).description,
+      'Updated English'
+    )
+  })
+
   test('re-running with the same answers is a safe no-op', () => {
     fixture = createFixtureRepo()
 

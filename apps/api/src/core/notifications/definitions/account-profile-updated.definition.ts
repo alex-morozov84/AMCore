@@ -7,6 +7,8 @@ import {
 } from '../notification.constants.js'
 import type { NotificationDefinition } from '../notification-definition.types.js'
 
+import { profileUpdatedCopy } from './account-notification-copy.js'
+
 /**
  * Starter in-app-only informational notification: the user's profile was updated.
  * Produced by `AuthService.updateProfile` (`PATCH /auth/me`) — best-effort, only
@@ -41,8 +43,6 @@ export const accountProfileUpdatedDefinition: NotificationDefinition<Payload> = 
   safePayload: (payload) => ({ updatedFields: payload.updatedFields }),
   renderInApp: (payload, locale) => {
     const count = payload.updatedFields.length
-    return locale === 'en'
-      ? { title: 'Profile updated', body: `You updated ${count} profile field(s).` }
-      : { title: 'Профиль обновлён', body: `Вы изменили полей профиля: ${count}.` }
+    return profileUpdatedCopy(count)[locale]
   },
 }

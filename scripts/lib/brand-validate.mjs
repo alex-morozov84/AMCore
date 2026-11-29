@@ -54,8 +54,15 @@ export function validateAnswers(answers, language) {
       )
     }
   }
-  for (const key of SINGLE_LINE_ANSWERS) {
-    if (typeof answers[key] === 'string' && /[\r\n]/.test(answers[key])) {
+  const localizedFields = [answers.localizedNames, answers.localizedDescriptions].flatMap(
+    (fields) => Object.entries(fields ?? {})
+  )
+  const singleLineFields = [
+    ...SINGLE_LINE_ANSWERS.map((key) => [key, answers[key]]),
+    ...localizedFields,
+  ]
+  for (const [key, value] of singleLineFields) {
+    if (typeof value === 'string' && /[\r\n]/.test(value)) {
       throw new EngineError(
         tr(`"${key}" cannot contain a newline`, `"${key}": введите значение в одну строку`)
       )

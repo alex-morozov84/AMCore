@@ -7,8 +7,6 @@ export function resolvePaths(root) {
     rootPackageJson: path.join(root, 'package.json'),
     manifest: path.join(root, 'apps/web/src/app/manifest.ts'),
     theme: path.join(root, 'apps/web/src/shared/lib/theme.ts'),
-    enMessages: path.join(root, 'apps/web/messages/en.json'),
-    ruMessages: path.join(root, 'apps/web/messages/ru.json'),
     logoDark: path.join(root, 'apps/web/public/logo-dark.png'),
     logoLight: path.join(root, 'apps/web/public/logo-light.png'),
   }

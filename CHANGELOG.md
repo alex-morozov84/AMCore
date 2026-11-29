@@ -12,6 +12,10 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Added
+
+- Select additional registered site languages and edit their metadata in the product setup wizard.
+
 ### Fixed
 
 - Save the invitation registration page language in the new profile.

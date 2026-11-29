@@ -15,14 +15,18 @@ export function activeTarget() {
   if (m.purpose !== 'e2e' || !m.relay || !m.runToken) throw new Error('Not an admitted e2e stand')
   return m
 }
+// Browser language drives locale negotiation before an account has a saved preference.
+export function browserLocaleOptions({ baseLocale }, locale = baseLocale) {
+  return { locale }
+}
+
 export function testOptions() {
   const m = activeTarget()
   let baseURL = m.lane === 'product-admin-real-stack' ? m.origins.staff : m.origins.product
   if (m.lane === 'console-real-stack') baseURL = m.origins.console
   return {
     baseURL,
-    // Browser language drives locale negotiation when the journey has no saved preference.
-    locale: m.baseLocale,
+    ...browserLocaleOptions(m),
     proxy: { server: m.relay },
     launchOptions: {
       proxy: { server: m.relay },

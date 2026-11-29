@@ -14,21 +14,40 @@ if (alternate) {
   test('native keyboard typeahead changes locale while focus and Escape do not navigate', async ({
     page,
   }) => {
-    await page.goto(productPath('/login', 'ru'))
+    await page.goto(productPath('/login', locale))
     await page.locator('html[data-route-progress-ready]').waitFor()
     const selector = page.getByRole('combobox', {
-      name: messagesForLocale('ru').locale.label,
+      name: messagesForLocale(locale).locale.label,
       exact: true,
     })
     await selector.focus()
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Tab')
     await expect(selector).toBeFocused()
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
-    await selector.pressSequentially('e')
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.locator('html')).toHaveAttribute('lang', locale)
+    const options = await selector.locator('option').evaluateAll((elements) =>
+      elements.map((option) => ({
+        value: (option as HTMLOptionElement).value,
+        initial: Array.from(option.textContent?.trim().toLowerCase() ?? '')[0],
+      }))
+    )
+    const target = options.find(
+      (option) =>
+        option.value !== locale &&
+        option.initial &&
+        options.filter((other) => other.initial === option.initial).length === 1
+    )
+    // The native select can only pick an unambiguous option with one character.
+    if (target?.initial) await selector.pressSequentially(target.initial)
+    const expected = target?.value ?? locale
+    await expect(page.locator('html')).toHaveAttribute('lang', expected)
     await page.getByRole('combobox').press('Escape')
-    await expect(page).toHaveURL(productPath('/login', 'en'))
+    await expect(page).toHaveURL(
+      productPath(
+        '/login',
+        SERVED_LOCALES.find((code) => code === expected)
+      )
+    )
   })
 
   test('a pending locale choice stays selected and disables further selection', async ({

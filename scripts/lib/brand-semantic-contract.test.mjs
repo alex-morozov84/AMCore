@@ -37,7 +37,7 @@ test('brand operation keys and owned semantic claims are stable', () => {
       ['brand.package.description', null],
       ['brand.manifest.fields', 'brand.set-manifest-fields'],
       ['brand.messages.en.meta', null],
-      ['brand.messages.ru.title', null],
+      ['brand.messages.ru.meta', null],
       ['brand.theme.default', 'brand.set-theme-default'],
     ]
   )

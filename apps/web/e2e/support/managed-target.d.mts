@@ -9,6 +9,7 @@ export interface ManagedTarget {
   fixtureProfile?: string
   consoleTopology: 'path' | 'host'
   consoleSlug: string
+  baseLocale: string
   purpose: string
   topology: string
   worktree: string
@@ -29,6 +30,10 @@ export interface ManagedTarget {
   lane: string
 }
 export function activeTarget(): ManagedTarget
+export function browserLocaleOptions(
+  target: Pick<ManagedTarget, 'baseLocale'>,
+  locale?: string
+): { locale: string }
 export function testOptions(): Partial<PlaywrightTestOptions & PlaywrightWorkerOptions>
 export function outputPaths(): Pick<PlaywrightTestConfig, 'outputDir' | 'reporter'>
 export function guardedExec(service: string, ...args: string[]): string

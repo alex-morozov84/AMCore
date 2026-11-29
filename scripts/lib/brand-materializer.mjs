@@ -21,10 +21,7 @@ function summary(facts) {
   if (fact.operationKey === 'brand.set-manifest-fields') {
     return 'update PWA name/short_name/description'
   }
-  if (fact.operationKey === 'brand.messages-en-meta') {
-    return `update ${Object.keys(fact.params).join(', ')}`
-  }
-  if (fact.operationKey === 'brand.messages-ru-meta') {
+  if (fact.operationKey.startsWith('brand.messages-')) {
     return `update ${Object.keys(fact.params).join(', ')}`
   }
   if (fact.operationKey === 'brand.set-theme-default') {

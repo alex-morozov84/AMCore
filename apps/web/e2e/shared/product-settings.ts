@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { createTranslator } from 'next-intl'
 import {
   ADMIN_CONSOLE_SETTINGS,
@@ -6,11 +9,12 @@ import {
   localePathPrefix,
 } from '@amcore/shared'
 
-import en from '../../messages/en.json'
-import ru from '../../messages/ru.json'
+import type SourceCatalogue from '../../messages/en.json'
 
 /** Native journeys use the build's language; explicit multilingual journeys choose their own. */
-export const messagesForLocale = (locale: CatalogueLocale) => ({ en, ru })[locale]
+export function messagesForLocale(locale: CatalogueLocale): typeof SourceCatalogue {
+  return JSON.parse(readFileSync(join(__dirname, '../../messages', `${locale}.json`), 'utf8'))
+}
 export const messages = messagesForLocale(DEFAULT_LOCALE)
 export const translate = createTranslator({ locale: DEFAULT_LOCALE, messages })
 

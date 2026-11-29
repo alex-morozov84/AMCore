@@ -34,7 +34,7 @@ test('path administration shares website login/logout and preserves a localized 
   const { product } = target.origins
   const origin = productAdministrationOrigin()
   const separate = PRODUCT_ADMIN_CONFIG.mode === 'host'
-  const chosen = SERVED_LOCALES.find((locale: string) => locale === 'ru') ?? DEFAULT_LOCALE
+  const chosen = SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
   const catalogue = (locale: string) =>
     JSON.parse(readFileSync(join(target.snapshot, `apps/web/messages/${locale}.json`), 'utf8'))
   const baseCopy = catalogue(DEFAULT_LOCALE)

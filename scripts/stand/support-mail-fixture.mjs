@@ -1,3 +1,4 @@
+import { readLocaleSettings } from '../lib/settings-files.mjs'
 import { randomUUID } from 'node:crypto'
 import { sql } from './ownership.mjs'
 import { save } from './state.mjs'
@@ -73,7 +74,10 @@ export async function supportMailFixture(m) {
       attempts: JSON.stringify(record.attempts),
       operator,
       user,
-      locale: m.localePrefix ? 'ru' : m.baseLocale,
+      locale: m.localePrefix
+        ? (readLocaleSettings(m.snapshot).enabled.find((locale) => locale !== m.baseLocale) ??
+          m.baseLocale)
+        : m.baseLocale,
     }
     const check = await sql(
       m,
@@ -141,8 +145,8 @@ export async function supportMailFeedbackFixture(m) {
   if (collisions.trim() !== '0') throw new Error('Feedback sample collision; adoption refused')
   const result = await sql(
     m,
-    `INSERT INTO core.users (id,email,"emailCanonical",name,"passwordHash","emailVerified","updatedAt")
-    SELECT :'id',:'email',:'email','Agent preview: email feedback',"passwordHash",false,now()
+    `INSERT INTO core.users (id,email,"emailCanonical",name,"passwordHash","emailVerified",locale,"updatedAt")
+    SELECT :'id',:'email',:'email','Agent preview: email feedback',"passwordHash",false,locale,now()
     FROM core.users WHERE id=:'source_user' AND "passwordHash" IS NOT NULL RETURNING id;`,
     { id: sample.id, email: sample.email, source_user: m.supportMailFixture.user }
   )
