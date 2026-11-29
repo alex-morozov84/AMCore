@@ -146,7 +146,8 @@ describe('Bull Board (e2e)', () => {
       locale: DEFAULT_LOCALE,
       returnHref: '/admin/background-work',
     }
-    const OTHER_LOCALE = SERVED_LOCALES.at(-1) ?? DEFAULT_LOCALE
+    const OTHER_LOCALE =
+      SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
     /** What the board shows for a locale: its read-only label and its language tag. */
     const expectedFor = (locale: string) =>
       locale === 'ru'

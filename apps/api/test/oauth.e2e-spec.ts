@@ -182,10 +182,10 @@ describe('OAuth (e2e)', () => {
         .expect(302)
 
       // Should redirect to frontend with a one-time login ticket, never an access token.
-      expect(res.headers.location).toContain(
-        `${localePathPrefix(DEFAULT_LOCALE)}/auth/callback?ticket=`
-      )
-      expect(res.headers.location).not.toContain('token=')
+      const location = new URL(res.headers.location!)
+      expect(location.pathname).toBe(`${localePathPrefix(DEFAULT_LOCALE)}/auth/callback`)
+      expect(location.searchParams.get('ticket')).toBeTruthy()
+      expect(location.searchParams.has('token')).toBe(false)
 
       // User should be created in database
       const user = await prisma.user.findUnique({
@@ -652,16 +652,15 @@ describe('OAuth (e2e)', () => {
     })
 
     it('should keep link flow redirect unchanged', async () => {
+      const accountLocale =
+        SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
       const user = await prisma.user.create({
         data: {
           email: 'link-flow@example.com',
           emailCanonical: 'link-flow@example.com',
           emailVerified: true,
           name: 'Link Flow User',
-          // Pinned to a non-default locale on purpose. An `/(en|ru)/` pattern
-          // would still pass against a hardcoded `/en`, so the redirect has to
-          // be tied to the account's actual stored locale.
-          locale: 'ru',
+          locale: accountLocale,
         },
       })
 
@@ -678,11 +677,11 @@ describe('OAuth (e2e)', () => {
         .set('Cookie', OAUTH_STATE_COOKIE)
         .expect(302)
 
-      expect(res.headers.location).toContain(
-        `${localePathPrefix('ru')}/settings/linked-accounts?linked=google`
-      )
-      expect(res.headers.location).not.toContain('ticket=')
-      expect(res.headers.location).not.toContain('token=')
+      const location = new URL(res.headers.location!)
+      expect(location.pathname).toBe(`${localePathPrefix(accountLocale)}/settings/linked-accounts`)
+      expect(location.searchParams.get('linked')).toBe('google')
+      expect(location.searchParams.has('ticket')).toBe(false)
+      expect(location.searchParams.has('token')).toBe(false)
     })
   })
 
@@ -734,10 +733,10 @@ describe('OAuth (e2e)', () => {
         .send({ code: 'auth-code', state, user: APPLE_USER_FIELD })
         .expect(302)
 
-      expect(res.headers.location).toContain(
-        `${localePathPrefix(DEFAULT_LOCALE)}/auth/callback?ticket=`
-      )
-      expect(res.headers.location).not.toContain('token=')
+      const location = new URL(res.headers.location!)
+      expect(location.pathname).toBe(`${localePathPrefix(DEFAULT_LOCALE)}/auth/callback`)
+      expect(location.searchParams.get('ticket')).toBeTruthy()
+      expect(location.searchParams.has('token')).toBe(false)
 
       const user = await prisma.user.findUnique({
         where: { emailCanonical: 'apple-user@example.com' },
@@ -851,12 +850,15 @@ describe('OAuth (e2e)', () => {
     })
 
     it('should link Apple via form_post without creating a session or overwriting the name', async () => {
+      const accountLocale =
+        SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
       const user = await prisma.user.create({
         data: {
           email: 'apple-link@example.com',
           emailCanonical: 'apple-link@example.com',
           emailVerified: true,
           name: 'Existing Name',
+          locale: accountLocale,
         },
       })
 
@@ -876,10 +878,10 @@ describe('OAuth (e2e)', () => {
         .send({ code: 'auth-code', state, user: APPLE_USER_FIELD })
         .expect(302)
 
-      expect(res.headers.location).toContain(
-        `${localePathPrefix(DEFAULT_LOCALE)}/settings/linked-accounts?linked=apple`
-      )
-      expect(res.headers.location).not.toContain('ticket=')
+      const location = new URL(res.headers.location!)
+      expect(location.pathname).toBe(`${localePathPrefix(accountLocale)}/settings/linked-accounts`)
+      expect(location.searchParams.get('linked')).toBe('apple')
+      expect(location.searchParams.has('ticket')).toBe(false)
 
       const linked = await prisma.user.findUnique({
         where: { id: user.id },

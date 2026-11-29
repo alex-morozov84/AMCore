@@ -9,7 +9,7 @@ import { expectNoAxeViolations } from '../shared/axe'
 import { completeMfaSignIn, completeMfaStepUp } from '../shared/mfa-login'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
 import { proveSetupMailbox, SETUP_PASSWORD, setupCommand } from '../support/organization-setup'
-import { openSecretMail } from '../support/secret-mail'
+import { openSecretMail, SecretMailError } from '../support/secret-mail'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
@@ -29,10 +29,8 @@ test('operator recovery and verification use real localized website mail with sa
   const copy = (locale: string) =>
     JSON.parse(readFileSync(join(m.snapshot, `apps/web/messages/${locale}.json`), 'utf8'))
   const baseLocale = DEFAULT_LOCALE
-  const recipientLocale = SERVED_LOCALES.at(-1) ?? DEFAULT_LOCALE
-  const operatorLocale = m.consoleTopology === 'host' ? baseLocale : recipientLocale
-  const loginCopy = copy(baseLocale)
-  const operatorCopy = copy(operatorLocale)
+  const recipientLocale = SERVED_LOCALES.find((locale) => locale !== baseLocale) ?? baseLocale
+  const operatorCopy = copy(baseLocale)
   const recipientCopy = copy(recipientLocale)
   const t = operatorCopy.console.supportMail
   const product = m.origins.product,
@@ -62,18 +60,28 @@ test('operator recovery and verification use real localized website mail with sa
     }
   )
 
+  const login =
+    m.consoleTopology === 'host'
+      ? {
+          email: operatorCopy.console.loginEmail,
+          password: operatorCopy.console.loginPassword,
+          submit: operatorCopy.console.signIn,
+        }
+      : {
+          email: operatorCopy.auth.email,
+          password: operatorCopy.auth.password,
+          submit: operatorCopy.auth.login,
+        }
   await page.goto(localizedFrontendUrl(consoleOrigin, baseLocale, 'login'))
-  await page.getByLabel(loginCopy.auth.email, { exact: true }).fill(operator)
-  await page.getByLabel(loginCopy.auth.password, { exact: true }).fill(SETUP_PASSWORD)
+  await page.getByLabel(login.email, { exact: true }).fill(operator)
+  await page.getByLabel(login.password, { exact: true }).fill(SETUP_PASSWORD)
   const signIn = page.waitForResponse(
     (r) => new URL(r.url()).pathname.endsWith('/auth/login') && r.request().method() === 'POST'
   )
-  await page.getByRole('button', { name: loginCopy.auth.login, exact: true }).click()
+  await page.getByRole('button', { name: login.submit, exact: true }).click()
   if ((await signIn).status() === 202) await completeMfaSignIn(page, operator)
   await page.waitForURL((url) => url.origin === consoleOrigin && !url.pathname.endsWith('/login'))
-  await page.goto(
-    localizedFrontendUrl(consoleOrigin, operatorLocale, `${consolePath}/users/${target}`)
-  )
+  await page.goto(localizedFrontendUrl(consoleOrigin, baseLocale, `${consolePath}/users/${target}`))
   const card = page
     .locator('[data-slot="card"]')
     .filter({ has: page.getByRole('heading', { name: t.title, exact: true }) })
@@ -139,10 +147,13 @@ test('operator recovery and verification use real localized website mail with sa
     const recipientPage = await recipientContext.newPage()
     recipientPage.setDefaultTimeout(15000)
     recipientPage.setDefaultNavigationTimeout(20000)
-    await openSecretMail(recipientPage, recipient, 'verify-email')
-    expect(await recipientPage.evaluate(() => location.pathname)).toBe(
-      new URL(localizedFrontendUrl(product, recipientLocale, 'verify-email')).pathname
-    )
+    const verificationPath = new URL(localizedFrontendUrl(product, recipientLocale, 'verify-email'))
+      .pathname
+    await openSecretMail(recipientPage, recipient, 'verify-email', product, {
+      pathname: verificationPath,
+    })
+    recipientStage = 'verify the verification link language'
+    expect(await recipientPage.evaluate(() => location.pathname)).toBe(verificationPath)
     await expect(
       recipientPage.getByText(recipientCopy.auth.verifyEmailSuccess, { exact: true })
     ).toBeVisible()
@@ -190,11 +201,14 @@ test('operator recovery and verification use real localized website mail with sa
     expect(observed.posts).toBe(1)
     expect(observed.reads).toBeGreaterThan(0)
     recipientStage = 'open recovery mail'
-    await openSecretMail(recipientPage, recipient, 'reset-password')
+    const recoveryPath = new URL(localizedFrontendUrl(product, recipientLocale, 'reset-password'))
+      .pathname
+    await openSecretMail(recipientPage, recipient, 'reset-password', product, {
+      pathname: recoveryPath,
+    })
+    recipientStage = 'verify the recovery link language'
+    expect(await recipientPage.evaluate(() => location.pathname)).toBe(recoveryPath)
     recipientStage = 'submit new password'
-    expect(await recipientPage.evaluate(() => location.pathname)).toBe(
-      new URL(localizedFrontendUrl(product, recipientLocale, 'reset-password')).pathname
-    )
     await recipientPage
       .getByLabel(recipientCopy.auth.newPassword, { exact: true })
       .fill('RecipientChanged123!')
@@ -219,9 +233,9 @@ test('operator recovery and verification use real localized website mail with sa
       .fill('RecipientChanged123!')
     await recipientPage.getByRole('button', { name: recipientCopy.auth.login, exact: true }).click()
     await recipientPage.waitForURL((url) => !url.pathname.endsWith('/login'))
-  } catch {
+  } catch (error) {
     throw new Error(
-      `Recipient mail completion failed at ${recipientStage}; secret diagnostics discarded`
+      `Recipient mail completion failed at ${recipientStage}; ${error instanceof SecretMailError ? error.message : 'secret diagnostics discarded'}`
     )
   } finally {
     await recipientContext.close().catch(() => undefined)
@@ -244,7 +258,7 @@ test('operator recovery and verification use real localized website mail with sa
     .getByRole('button', { name: t.close, exact: true })
     .click()
   await page.goto(
-    localizedFrontendUrl(consoleOrigin, operatorLocale, `${consolePath}/users/${passwordless}`)
+    localizedFrontendUrl(consoleOrigin, baseLocale, `${consolePath}/users/${passwordless}`)
   )
   await expect(
     card.getByRole('button', { name: t.password_recovery.button, exact: true })
