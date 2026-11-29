@@ -101,7 +101,7 @@ for (const [name, file, content] of [
   ],
   ['a reserved alias', 'admin-console', { version: 1, mode: 'path', alias: 'ru' }],
   ['an unknown mode', 'admin-console', { version: 1, mode: 'off', alias: 'admin' }],
-  ['a locale with no catalogue', 'locales', { version: 1, enabled: ['en', 'de'], default: 'en' }],
+  ['a locale with no catalogue', 'locales', { version: 1, enabled: ['en', '!'], default: 'en' }],
   ['a default that is not enabled', 'locales', { version: 1, enabled: ['ru'], default: 'en' }],
   ['a duplicate locale', 'locales', { version: 1, enabled: ['en', 'en'], default: 'en' }],
 ]) {

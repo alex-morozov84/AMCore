@@ -336,7 +336,8 @@ flow to request a new link.
 5. Add the locale's display name in every web catalogue. Set `locale.<code>`
    for the site switcher and `console.organizationSetup.languages.<code>` for
    organization setup.
-6. Run `pnpm --filter web test:run` and `pnpm --filter api test` — the
+6. Register the calendar translation in `apps/web/src/shared/lib/calendar-locales.ts`.
+7. Run `pnpm --filter web test:run` and `pnpm --filter api test` — the
    parity and coverage guards will name anything missing.
 
 No routing change is needed: routes, the switcher, and `generateStaticParams`

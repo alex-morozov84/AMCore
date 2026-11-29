@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import type { DateRange } from 'react-day-picker'
-import { enUS, ru } from 'react-day-picker/locale'
+import { coerceSupportedLocale } from '@amcore/shared'
 import { CalendarDays, Clock3 } from 'lucide-react'
 
+import { calendarLocales } from '@/shared/lib/calendar-locales'
 import { Button } from '@/shared/ui/button'
 import { Calendar } from '@/shared/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
@@ -100,7 +101,7 @@ export function DateTimeRangePicker({
             required
             resetOnSelect
             timeZone={timeZone}
-            locale={locale === 'ru' ? ru : enUS}
+            locale={calendarLocales[coerceSupportedLocale(locale)]}
             selected={selected}
             onSelect={selectDates}
             defaultMonth={fromDate}
