@@ -176,10 +176,11 @@ with one successor when the old identity disappears.
 1. Identify the base case and its lane from the CI planning diagnostic.
 2. Give each successor an accurate title and a unique `case-id` annotation.
    Confirm the product's configured CI plan runs each successor in its lane.
-   A product-admin profile can opt into configured CI with `configured: true`
-   in its entry in `scripts/product-admin-e2e-plan.mjs`. Use a fixture that
-   preserves the product build settings and a Playwright config that selects
-   the declared files for that fixture.
+   With product administration on a separate host, a `product-admin-real-stack`
+   profile can opt into configured CI with `configured: true` in
+   `scripts/product-admin-e2e-plan.mjs`. Use a fixture that preserves product
+   build settings and a Playwright config that selects its declared files.
+   With product administration under a path, use an ordinary `real-stack` lane.
 3. Add one entry in `apps/web/e2e/case-replacements.json`. Use the base case ID
    from the diagnostic, or use `case-id:<annotation>` for a stable ID.
    Explain which guarantees the successors cover in `guarantees`.
