@@ -19,12 +19,9 @@ import {
 } from '@amcore/shared'
 import { describe, expect, it } from 'vitest'
 
-import en from '../../../messages/en.json'
-import ru from '../../../messages/ru.json'
+import { messagesForLocale } from '../../../e2e/shared/product-settings'
 
 import { ClientErrorCode } from './error-codes'
-
-const catalogues: Record<string, { errors: Record<string, string> }> = { en, ru }
 
 /**
  * Every machine-readable code the backend can emit. Derived from the shared
@@ -68,14 +65,14 @@ describe('API error message coverage', () => {
   })
 
   it.each(SERVED_LOCALES)('%s translates every backend error code', (locale) => {
-    const messages = catalogues[locale]!.errors
+    const messages = messagesForLocale(locale).errors
     const missing = backendCodes.filter((code) => !(code in messages))
 
     expect(missing).toEqual([])
   })
 
   it.each(SERVED_LOCALES)('%s translates every client error code', (locale) => {
-    const messages = catalogues[locale]!.errors
+    const messages = messagesForLocale(locale).errors
     const missing = clientCodes.filter((code) => !(code in messages))
 
     expect(missing).toEqual([])
@@ -83,7 +80,7 @@ describe('API error message coverage', () => {
 
   it.each(SERVED_LOCALES)('%s has no orphaned error message', (locale) => {
     const known = new Set<string>([...backendCodes, ...clientCodes, 'correlationHint'])
-    const orphaned = Object.keys(catalogues[locale]!.errors).filter((key) => !known.has(key))
+    const orphaned = Object.keys(messagesForLocale(locale).errors).filter((key) => !known.has(key))
 
     // An orphan is either a typo or a code the backend has removed; both mean
     // the catalogue and the contract have drifted.
@@ -91,7 +88,7 @@ describe('API error message coverage', () => {
   })
 
   it.each(SERVED_LOCALES)('%s never leaves an error message blank', (locale) => {
-    const blank = Object.entries(catalogues[locale]!.errors)
+    const blank = Object.entries(messagesForLocale(locale).errors)
       .filter(([, value]) => typeof value !== 'string' || value.trim() === '')
       .map(([key]) => key)
 
