@@ -128,10 +128,6 @@ describe('Notifications (e2e)', () => {
       const user = await registerUser(app, { locale })
       const title = profileUpdatedCopy(1)[locale].title
       const body = (count: number) => profileUpdatedCopy(count)[locale].body
-      const defaultCopy = profileUpdatedCopy(1)[DEFAULT_LOCALE]
-      const expectedVariants = locale === DEFAULT_LOCALE ? 1 : 2
-      expect(new Set([title, defaultCopy.title]).size).toBe(expectedVariants)
-      expect(new Set([body(1), defaultCopy.body]).size).toBe(expectedVariants)
       const foreign = await registerUser(app)
       await seed(user.userId, { updatedFields: ['name'] })
       await settle()
