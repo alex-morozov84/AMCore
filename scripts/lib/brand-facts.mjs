@@ -5,7 +5,7 @@ import { readMarkdownField } from './actions.mjs'
 import { buildBrandAssetFacts } from './brand-asset-facts.mjs'
 import { productMetadata } from './product-metadata.mjs'
 import { TEAM_PROCESS_FIELD } from './team-process.mjs'
-import { LOCALE_CATALOGUES } from './settings-files.mjs'
+import { LOCALE_CATALOGUES, readLocaleSettings } from './settings-files.mjs'
 import { BRAND_PATHS, brandMessagePath } from './brand-ownership.mjs'
 
 const content = (path, operationKey, params) => ({
@@ -94,11 +94,13 @@ function semanticFacts(root, input, metadata) {
   if (answers.productDescription) manifest.description = answers.productDescription
   if (Object.keys(manifest).length)
     facts.push(content(BRAND_PATHS.manifest, 'brand.set-manifest-fields', manifest))
+  const descriptionLocale =
+    !metadata && answers.productDescription ? readLocaleSettings(root).default : undefined
   for (const locale of LOCALE_CATALOGUES) {
     const name = metadata ? metadata.names[locale] : answers.productName
     const description = metadata
       ? metadata.descriptions[locale]
-      : locale === LOCALE_CATALOGUES[0]
+      : locale === descriptionLocale
         ? answers.productDescription
         : undefined
     const fields = {}
