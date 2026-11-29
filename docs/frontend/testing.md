@@ -173,6 +173,20 @@ seven days; inspect retries separately from clean passes. The unchanged mandator
 
 ### Write a browser test for the product settings
 
+When you split a mandatory case, follow [the fork replacement procedure](../operations/ci-security.md#replace-a-mandatory-browser-case-in-a-fork).
+
+Prepare a test account on the owned E2E stand when account creation is outside
+the scenario. Sign in through the product form. Keep separate browser scenarios
+for any registration and invitation paths the product supports.
+
+Use the product's actual public and protected screens for security checks.
+For a protected home, check guest access to the home and to a second protected
+route in separate contexts. Use the sign-in screen for the guest CSP check.
+For a public home, check guest access to two protected routes and use the
+public screen for the guest CSP check. After sign-in, check CSP again during
+an interaction on the protected screen. Reuse the helpers in
+`e2e/shared/protected-navigation.ts` and `e2e/shared/enforcing-csp.ts`.
+
 Put a live product browser spec in `apps/web/e2e/real-stack/`. The ordinary
 PR workflow discovers new cases there. It assigns the sign-in example below
 to `configured-standard`. The `path-standard` command above runs the separate

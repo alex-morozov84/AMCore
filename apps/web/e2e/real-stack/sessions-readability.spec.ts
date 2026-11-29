@@ -3,14 +3,14 @@ import { expect, test } from '@playwright/test'
 import { expectNoAxeViolations } from '../shared/axe'
 import { isProductHome, messages, productPath } from '../shared/product-settings'
 
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from './helpers'
 import { holdSessionRefetch, waitForSessionTransitions } from './sessions-readability'
 
 for (const theme of ['light', 'dark']) {
   test(`Settings retained refetch rows: ${theme}`, async ({ page, browser }) => {
     await page.addInitScript((value) => localStorage.setItem('amcore-theme', value), theme)
     const email = uniqueEmail('contrast-settings')
-    await registerViaUi(page, email)
+    await signInPreparedAccount(page, email)
     await expect(page).toHaveURL(isProductHome)
     const other = await browser.newContext()
     try {

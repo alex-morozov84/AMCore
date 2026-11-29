@@ -4,6 +4,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { allocateControlSocket } from './stand/control-socket.mjs'
+import { browserCaseReplacements } from './lib/browser-case-replacements.mjs'
 import { fixedBrowserProfile } from './lib/fixed-browser-profiles.mjs'
 import { LOCALE_CATALOGUES } from './lib/settings-files.mjs'
 import { sourceSettings } from './stand/settings-policy.mjs'
@@ -57,16 +58,16 @@ if (legacy) {
 const choices = await projectChoices(worktree)
 const inventories = {}
 const fixed = {}
+const { productAdminE2ePlans } = await import(
+  pathToFileURL(join(worktree, 'scripts/product-admin-e2e-plan.mjs')).href
+)
 for (const lane of lanes) {
-  await collectLane(lane)
+  await collectLane(lane, productAdminE2ePlans[lane])
 }
 if (process.env.AMCORE_CI_ROLE === 'upstream-starter') {
-  const { productAdminE2ePlans } = await import(
-    pathToFileURL(join(worktree, 'scripts/product-admin-e2e-plan.mjs')).href
-  )
   for (const lane of basePlanner.ciLanes(worktree)) {
     const profile = fixedBrowserProfile(lane, productAdminE2ePlans)
-    if (profile) await collectLane(lane, profile)
+    if (profile) await collectLane(lane, profile, fixed)
   }
 }
 await writeFile(
@@ -75,13 +76,15 @@ await writeFile(
     ...runIdentity(worktree),
     settings,
     lanes: inventories,
+    replacements: browserCaseReplacements(worktree),
     ...(Object.keys(fixed).length ? { fixed } : {}),
   }),
   { flag: 'wx' }
 )
 
-async function collectLane(lane, profile) {
+async function collectLane(lane, profile, profileInventory = inventories) {
   await mkdir(directory, { recursive: true })
+  const preservedProfile = profile && profileInventory === inventories
   const project =
     profile?.lane ??
     (legacy
@@ -98,17 +101,24 @@ async function collectLane(lane, profile) {
       ...choices,
       settingsPolicy: 'preserve',
       lane: project,
-      ...(profile ? fixedTarget(profile) : {}),
-      origins: profile
-        ? fixedOrigins(profile)
-        : {
-            product:
-              choices.topology === 'host'
-                ? 'https://product.invalid:20000'
-                : 'http://127.0.0.1:20000',
-            ...(choices.consoleTopology === 'host' ? { console: 'https://ops.invalid:20000' } : {}),
-            ...(choices.productAdminHost ? { staff: 'https://staff.invalid:20000' } : {}),
-          },
+      ...(preservedProfile
+        ? { fixtureProfile: profile.fixture }
+        : profile
+          ? fixedTarget(profile)
+          : {}),
+      origins:
+        profile && !preservedProfile
+          ? fixedOrigins(profile)
+          : {
+              product:
+                choices.topology === 'host'
+                  ? 'https://product.invalid:20000'
+                  : 'http://127.0.0.1:20000',
+              ...(choices.consoleTopology === 'host'
+                ? { console: 'https://ops.invalid:20000' }
+                : {}),
+              ...(choices.productAdminHost ? { staff: 'https://staff.invalid:20000' } : {}),
+            },
       ports: { web: 20000 },
       relay: 'http://127.0.0.1:20001',
       controlSocket: await allocateControlSocket(),
@@ -132,14 +142,14 @@ async function collectLane(lane, profile) {
       }
       if (profile) {
         const cases = await collect(options, profile.files ?? [], project)
-        fixed[lane] =
+        profileInventory[lane] =
           profile.fixture === 'organization-setup'
             ? cases.map((item) => ({
                 ...item,
                 file: item.file.replace(`e2e/${project}/`, 'e2e/organization-setup/'),
               }))
             : cases
-        assert.ok(fixed[lane].length, `Empty fixed browser group: ${lane}`)
+        assert.ok(profileInventory[lane].length, `Empty fixed browser group: ${lane}`)
       } else if (project !== 'real-stack') inventories[lane] = await collect(options, [], project)
       else {
         const group = lane.slice('configured-'.length)

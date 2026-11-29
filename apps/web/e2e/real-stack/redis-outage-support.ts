@@ -5,6 +5,7 @@ import { type BrowserContext, expect } from '@playwright/test'
 import { createClient } from '@redis/client'
 
 import { activeTarget, guardedExec, guardedSql } from '../support/managed-target.mjs'
+import { preparePasswordAccount } from '../support/password-account'
 
 import { browserCredentialRequest, TEST_PASSWORD, uniqueEmail } from './helpers'
 
@@ -83,11 +84,12 @@ export async function waitForRedisAfterPause(timeoutMs: number): Promise<void> {
 
 export async function signedIn(context: BrowserContext, origin: string): Promise<string> {
   const email = uniqueEmail('redis-outage')
-  const registration = await browserCredentialRequest(context.request, '/api/auth/register', {
+  await preparePasswordAccount(email, TEST_PASSWORD)
+  const login = await browserCredentialRequest(context.request, '/api/auth/login', {
     headers: { origin },
     data: { email, password: TEST_PASSWORD },
   })
-  expect(registration.status()).toBe(201)
+  expect(login.status()).toBe(200)
   const cookie = (await context.cookies()).find((c) => c.name === 'amcore_session')
   if (!cookie) throw new Error('Test-created cookie missing')
   expect((await context.request.get('/api/auth/me')).status()).toBe(200)

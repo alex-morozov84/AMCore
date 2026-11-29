@@ -2,10 +2,11 @@ import { type BrowserContext, expect, test } from '@playwright/test'
 
 import { requirePathConsole } from '../shared/console-applicability'
 import { consolePath, isProductHome, messages } from '../shared/product-settings'
+import { preparePasswordAccount } from '../support/password-account'
 import { settingsProof } from '../support/runtime-settings-proof'
 
 import { setSystemRole } from './admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, TEST_PASSWORD, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
@@ -42,14 +43,13 @@ test('Console vault stall preserves four isolated sessions and recovery', async 
     const invented = await createContext()
     const operator = await createContext()
     const page = await user.newPage()
-    await registerViaUi(page, uniqueEmail('console-outage-user'))
+    await signInPreparedAccount(page, uniqueEmail('console-outage-user'))
     await expect(page).toHaveURL(isProductHome)
     await invented.addCookies([{ name: 'amcore_session', value: 'A'.repeat(43), url: baseURL! }])
     const operatorPage = await operator.newPage()
     const email = uniqueEmail('console-outage-operator')
-    await registerViaUi(operatorPage, email)
+    await preparePasswordAccount(email, TEST_PASSWORD)
     setSystemRole(email, 'SUPER_ADMIN')
-    await operator.clearCookies()
     await loginViaUi(operatorPage, email)
 
     await test.step('healthy outsider sessions receive plain denial', async () => {

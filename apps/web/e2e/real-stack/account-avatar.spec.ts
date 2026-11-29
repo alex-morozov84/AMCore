@@ -8,7 +8,7 @@ import { expectNoAxeViolations } from '../shared/axe'
 import { messages } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
 
-import { registerViaUi, signOutViaUi, uniqueEmail } from './helpers'
+import { signInPreparedAccount, signOutViaUi, uniqueEmail } from './helpers'
 
 /**
  * Account menu, profile dialog and avatar editing against the real stack: a real upload through
@@ -63,7 +63,7 @@ test.describe('account menu and avatar', () => {
     page,
   }) => {
     const violations = await collectCspViolations(page)
-    await registerViaUi(page, uniqueEmail('avatar'), { name: 'Avatar Fixture' })
+    await signInPreparedAccount(page, uniqueEmail('avatar'), { name: 'Avatar Fixture' })
 
     // Found by label, not role: an open modal dialog hides the rest of the page from role queries.
     const trigger = page.getByLabel(t.menuLabel)
@@ -101,7 +101,7 @@ test.describe('account menu and avatar', () => {
   test('refuses a wrong file type and an oversized photo with a clear message', async ({
     page,
   }) => {
-    await registerViaUi(page, uniqueEmail('avatar-refuse'), { name: 'Avatar Refuse' })
+    await signInPreparedAccount(page, uniqueEmail('avatar-refuse'), { name: 'Avatar Refuse' })
     const dialog = await openProfile(page)
     const input = dialog.getByLabel(t.avatar.photoLabel, { exact: true })
 
@@ -118,7 +118,7 @@ test.describe('account menu and avatar', () => {
   })
 
   test('works with the keyboard only and returns focus to the menu button', async ({ page }) => {
-    await registerViaUi(page, uniqueEmail('avatar-keys'), { name: 'Avatar Keys' })
+    await signInPreparedAccount(page, uniqueEmail('avatar-keys'), { name: 'Avatar Keys' })
     // Found by label, not role: an open modal dialog hides the rest of the page from role queries.
     const trigger = page.getByLabel(t.menuLabel)
     await trigger.focus()
@@ -134,7 +134,7 @@ test.describe('account menu and avatar', () => {
   })
 
   test('has no axe violations with the menu and the dialog open', async ({ page }) => {
-    await registerViaUi(page, uniqueEmail('avatar-axe'), { name: 'Avatar Axe' })
+    await signInPreparedAccount(page, uniqueEmail('avatar-axe'), { name: 'Avatar Axe' })
     await page.getByLabel(t.menuLabel).click()
     await expect(page.getByRole('menu')).toBeVisible()
     await expectNoAxeViolations(page)
@@ -145,7 +145,7 @@ test.describe('account menu and avatar', () => {
 
   test('fits a narrow screen: only the avatar shows, the menu still works', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await registerViaUi(page, uniqueEmail('avatar-narrow'), { name: 'Avatar Narrow' })
+    await signInPreparedAccount(page, uniqueEmail('avatar-narrow'), { name: 'Avatar Narrow' })
     // Found by label, not role: an open modal dialog hides the rest of the page from role queries.
     const trigger = page.getByLabel(t.menuLabel)
     await expect(trigger).toBeVisible()
@@ -158,7 +158,7 @@ test.describe('account menu and avatar', () => {
   })
 
   test('signs out from the menu', async ({ page }) => {
-    await registerViaUi(page, uniqueEmail('avatar-logout'), { name: 'Avatar Logout' })
+    await signInPreparedAccount(page, uniqueEmail('avatar-logout'), { name: 'Avatar Logout' })
     await signOutViaUi(page)
     await expect(page).toHaveURL(/\/login/)
   })

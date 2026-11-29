@@ -14,9 +14,10 @@ import { requireDisabledConsole, requirePathConsole } from '../shared/console-ap
 import { summaryFaultJourney, summaryMetricsJourney } from '../shared/overview-summary-journey'
 import { isProductHome, messagesForLocale } from '../shared/product-settings'
 import { activeTarget, guardedExec, guardedSql } from '../support/managed-target.mjs'
+import { preparePasswordAccount } from '../support/password-account'
 
 import { setSystemRole } from './admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, TEST_PASSWORD, uniqueEmail } from './helpers'
 
 const t = JSON.parse(
   readFileSync(join(activeTarget().snapshot, `apps/web/messages/${DEFAULT_LOCALE}.json`), 'utf8')
@@ -40,10 +41,8 @@ test.describe(() => {
     page,
   }) => {
     const email = uniqueEmail('admin-overview')
-    await registerViaUi(page, email)
-    await expect(page).toHaveURL(isProductHome)
+    await preparePasswordAccount(email, TEST_PASSWORD)
     setSystemRole(email, 'SUPER_ADMIN')
-    await page.context().clearCookies()
     await loginViaUi(page, email)
     await expect(page).toHaveURL(isProductHome)
 
@@ -108,9 +107,8 @@ test.describe(() => {
     page,
   }) => {
     const email = uniqueEmail('admin-overview-denied')
-    await registerViaUi(page, email)
+    await preparePasswordAccount(email, TEST_PASSWORD)
     setSystemRole(email, 'SUPER_ADMIN')
-    await page.context().clearCookies()
     await loginViaUi(page, email)
     await expect(page).toHaveURL(isProductHome)
 
@@ -126,9 +124,8 @@ test.describe(() => {
     page,
   }) => {
     const email = uniqueEmail('admin-overview-locale')
-    await registerViaUi(page, email)
+    await preparePasswordAccount(email, TEST_PASSWORD)
     setSystemRole(email, 'SUPER_ADMIN')
-    await page.context().clearCookies()
     await loginViaUi(page, email)
     await expect(page).toHaveURL(isProductHome)
 
@@ -163,11 +160,10 @@ test.describe(() => {
       guardedExec('redis', 'redis-cli', 'DEL', 'amcore:console-summary-fixture:reads')
       return guardedExec('redis', 'redis-cli', 'SET', 'amcore:console-summary-fixture', value)
     }
-    async function operator(page: Parameters<typeof registerViaUi>[0]) {
+    async function operator(page: Parameters<typeof loginViaUi>[0]) {
       const email = uniqueEmail('summary')
-      await registerViaUi(page, email)
+      await preparePasswordAccount(email, TEST_PASSWORD)
       setSystemRole(email, 'SUPER_ADMIN')
-      await page.context().clearCookies()
       await loginViaUi(page, email)
       await expect(page).toHaveURL(isProductHome)
       return email
@@ -271,9 +267,8 @@ test.describe(() => {
     page,
   }) => {
     const email = uniqueEmail('console-disabled')
-    await registerViaUi(page, email)
+    await preparePasswordAccount(email, TEST_PASSWORD)
     setSystemRole(email, 'SUPER_ADMIN')
-    await page.context().clearCookies()
     await loginViaUi(page, email)
     await expect(page).toHaveURL(isProductHome)
     expect((await page.goto(overviewPath))?.status()).toBe(404)
