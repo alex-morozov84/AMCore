@@ -322,7 +322,13 @@ export function validateModel(m) {
     (m.mobileNames !== true || m.purpose !== 'preview' || m.topology !== 'host')
   )
     throw new Error('Invalid mobile hostname configuration')
-  const expectedNames = standHostnames(m)
+  const expectedNames = standHostnames({
+    uuid: m.uuid,
+    worktree: m.worktree,
+    id: m.id,
+    productAdminHost: m.productAdminHost,
+    mobileNames: m.mobileNames,
+  })
   if (Object.keys(m.hostnames).sort().join(',') !== Object.keys(expectedNames).sort().join(','))
     throw new Error('Foreign stand hostname inventory')
   for (const [key, expected] of Object.entries(expectedNames))

@@ -16,7 +16,7 @@ export function desktopTlsDirectory(stand) {
 }
 
 export async function prepareDesktopPreviewTls(stand) {
-  const names = standHostnames(stand)
+  const names = standHostnames({ uuid: stand.uuid, productAdminHost: stand.productAdminHost })
   const authority = await ensurePreviewAuthority()
   const folder = desktopTlsDirectory(stand)
   await mkdir(folder, { recursive: true, mode: 0o700 })
