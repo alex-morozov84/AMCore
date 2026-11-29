@@ -96,7 +96,7 @@ const variablesFor = (record) => ({
 const jsonResult = (result) => JSON.parse(result.trim().split('\n').at(-1))
 
 async function prepare(m, record, io) {
-  const variables = variablesFor(record)
+  const variables = { ...variablesFor(record), locale: m.baseLocale }
   const check = jsonResult(
     await io.sql(
       m,
@@ -120,8 +120,8 @@ async function prepare(m, record, io) {
       m,
       `${SOURCE},
     inserted_users AS (
-      INSERT INTO core.users (id,email,"emailCanonical",name,"passwordHash","emailVerified","updatedAt")
-      SELECT t.id,t.email,t.email,t.name,d."passwordHash",t.verified,now()
+      INSERT INTO core.users (id,email,"emailCanonical",name,"passwordHash","emailVerified",locale,"updatedAt")
+      SELECT t.id,t.email,t.email,t.name,d."passwordHash",t.verified,:'locale',now()
       FROM targets t LEFT JOIN core.users d ON t.password AND d.id=:'demo_user' RETURNING id
     ), inserted_links AS (
       INSERT INTO core.oauth_accounts (id,"userId",provider,"providerAccountId")

@@ -63,7 +63,7 @@ describe('useZodErrorMap', () => {
   })
 
   it('localizes an out-of-enum value', () => {
-    expect(firstMessage(updateProfileSchema, { locale: 'de' })).toBe(
+    expect(firstMessage(updateProfileSchema, { locale: '!' })).toBe(
       'Choose one of the allowed values.'
     )
   })

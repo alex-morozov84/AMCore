@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { DEFAULT_LOCALE } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
 import { expectNoAxeViolations } from '../shared/axe'
@@ -148,8 +149,9 @@ test('Audit event and name journeys keep filters useful', async ({ page }) => {
   await expect(page).toHaveURL(/actorId=/)
   await expect(row).toBeVisible()
   await page.getByRole('link', { name: messages.console.audit.clear }).click()
-  await expect(page).toHaveURL((url) => url.pathname === consolePath('/audit'))
+  await expect(page).toHaveURL((url) => url.pathname === consolePath('/audit') && !url.search)
   await page.getByRole('button', { name: messages.console.audit.recentDay }).click()
+  await expect(page.getByText(messages.console.audit.rangePending, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: messages.console.audit.chooseDates }).click()
   await expect(page.getByLabel(messages.console.audit.startTime)).not.toHaveValue('')
   await expect(page.getByLabel(messages.console.audit.endTime)).not.toHaveValue('')
@@ -161,9 +163,18 @@ test('Audit event and name journeys keep filters useful', async ({ page }) => {
   await expect(calendarDay(1)).toBeDisabled()
   await calendarDay(-1).click()
   await calendarDay(0).click()
-  await expect(
-    page.getByRole('button', { name: messages.console.audit.chooseDates })
-  ).toHaveAttribute('aria-label', /\d{2}[/.]\d{2}[/.]\d{4}.*\d{2}[/.]\d{2}[/.]\d{4}/)
+  const label = await page
+    .getByRole('button', { name: messages.console.audit.chooseDates })
+    .getAttribute('aria-label')
+  const dateFormat = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+  for (const offset of [-1, 0]) {
+    expect(label).toContain(dateFormat.format(new Date(isoDay(offset) + 'T12:00:00Z')))
+  }
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: messages.console.audit.apply }).click()
   await expect(page).toHaveURL(/from=/)

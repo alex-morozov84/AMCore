@@ -6,9 +6,9 @@ import { expectNoAxeViolations } from '../shared/axe'
 import { messagesForLocale, productPath } from '../shared/product-settings'
 
 // Client-state proof only. API cryptography and real Redis publication have separate suites.
-for (const locale of SERVED_LOCALES) {
+for (const [index, locale] of SERVED_LOCALES.entries()) {
   const messages = messagesForLocale(locale).accountMfa
-  const width = locale === 'ru' ? 360 : 1280
+  const width = index === 0 ? 360 : 1280
   test(`server recovery shows the recovery error and grants only new-app setup (${locale})`, async ({
     page,
   }) => {

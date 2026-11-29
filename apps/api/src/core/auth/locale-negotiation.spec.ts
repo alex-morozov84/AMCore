@@ -29,7 +29,7 @@ describe('negotiateLocale', () => {
   })
 
   it('returns undefined for a present header that matches no supported locale', () => {
-    const req = makeReq('de-DE,de;q=0.9', false)
+    const req = makeReq('zz-ZZ,zz;q=0.9', false)
     expect(negotiateLocale(req)).toBeUndefined()
     expect(req.acceptsLanguages).not.toHaveBeenCalled()
   })
@@ -48,16 +48,17 @@ describe('negotiateLocale', () => {
     expect(negotiateLocale(req)).toBeUndefined()
   })
 
+  const [first, second = first] = SERVED_LOCALES
+  const region = new Intl.Locale(first).maximize().region
+  const regional = region ? `${first}-${region}` : first
+
   it.each([
-    ['ru-RU,ru;q=0.9,en;q=0.5', 'ru'],
-    ['ru;q=0.1,en;q=0.9', 'en'],
-    ['en;q=0,ru;q=0', undefined],
-    ['de;q=1,*;q=0.1', 'en'],
+    [`${regional},${second};q=0.5`, first],
+    [`${second};q=0.1,${first};q=0.9`, first],
+    [SERVED_LOCALES.map((locale) => `${locale};q=0`).join(','), undefined],
+    ['zz;q=1,*;q=0.1', first],
   ])('uses the actual parser for %s without an Express request', (header, expected) => {
     const req = { headers: { 'accept-language': header } } as Request
-    // These headers offer both locales (or a wildcard); a single-locale fork selects its only locale.
-    const locales: readonly string[] = SERVED_LOCALES
-    const supported = expected && locales.length === 1 ? locales[0] : expected
-    expect(negotiateLocale(req)).toBe(supported)
+    expect(negotiateLocale(req)).toBe(expected)
   })
 })

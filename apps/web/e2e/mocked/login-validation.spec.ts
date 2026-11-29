@@ -1,18 +1,15 @@
-import { DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
+import { type CatalogueLocale, DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 import { expect, type Page } from '@playwright/test'
 
 import { test } from '../shared/auth-test'
 import { expectNoAxeViolations } from '../shared/axe'
-import { messages as authCopy, productPath } from '../shared/product-settings'
+import { messages as authCopy, messagesForLocale, productPath } from '../shared/product-settings'
 
-const passwordHints = {
-  en: 'Use at least 8 characters, including one uppercase Latin letter (A–Z) and one digit (0–9).',
-  ru: 'Используйте не менее 8 символов, включая одну заглавную латинскую букву (A–Z) и одну цифру (0–9).',
-}
+const hintLocale = SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
 
-async function expectPasswordHint(page: Page, locale: 'en' | 'ru') {
+async function expectPasswordHint(page: Page, locale: CatalogueLocale) {
   const input = page.locator('input[type="password"]')
-  const hint = page.getByText(passwordHints[locale], { exact: true })
+  const hint = page.getByText(messagesForLocale(locale).auth.passwordRequirements, { exact: true })
   await expect(hint).toBeVisible()
   const hintId = await hint.getAttribute('id')
   if (!hintId) throw new Error('Password hint has no ID')
@@ -72,6 +69,10 @@ test('register form rejects a weak password without calling the BFF', async ({ p
 
   await page.goto(productPath('/register'))
 
+  await page.getByRole('button', { name: authCopy.common.showPassword, exact: true }).click()
+  await expect(page.locator('input[name="password"]')).toHaveAttribute('type', 'text')
+  await page.getByRole('button', { name: authCopy.common.hidePassword, exact: true }).click()
+
   const input = await expectPasswordHint(page, DEFAULT_LOCALE)
 
   await page
@@ -86,12 +87,16 @@ test('register form rejects a weak password without calling the BFF', async ({ p
   expect(registerRequestSeen).toBe(false)
 })
 
-if (SERVED_LOCALES.some((locale) => locale === 'ru')) {
-  test('registration hint is localized in Russian', async ({ page }) => {
-    await page.goto(productPath('/register', 'ru'))
-    await expectPasswordHint(page, 'ru')
-  })
-}
+test(
+  'registration password hint uses a language configured for the fork',
+  {
+    annotation: { type: 'case-id', description: 'registration-password-hint' },
+  },
+  async ({ page }) => {
+    await page.goto(productPath('/register', hintLocale))
+    await expectPasswordHint(page, hintLocale)
+  }
+)
 
 test('reset form explains the password rule and rejects a weak password locally', async ({
   page,
@@ -112,16 +117,22 @@ test('reset form explains the password rule and rejects a weak password locally'
   expect(resetRequestSeen).toBe(false)
 })
 
-if (SERVED_LOCALES.some((locale) => locale === 'ru')) {
-  test('reset hint is localized in Russian and absent without a token', async ({ page }) => {
-    await page.goto(productPath(`/reset-password?token=${'a'.repeat(64)}`, 'ru'))
-    await expectPasswordHint(page, 'ru')
+test(
+  'reset password hint uses a language configured for the fork and is absent without a token',
+  {
+    annotation: { type: 'case-id', description: 'reset-password-hint' },
+  },
+  async ({ page }) => {
+    await page.goto(productPath(`/reset-password?token=${'a'.repeat(64)}`, hintLocale))
+    await expectPasswordHint(page, hintLocale)
 
-    await page.goto(productPath('/reset-password', 'ru'))
+    await page.goto(productPath('/reset-password', hintLocale))
     await expect(page.locator('input[type="password"]')).toHaveCount(0)
-    await expect(page.getByText(passwordHints.ru, { exact: true })).toHaveCount(0)
-  })
-}
+    await expect(
+      page.getByText(messagesForLocale(hintLocale).auth.passwordRequirements, { exact: true })
+    ).toHaveCount(0)
+  }
+)
 
 test('valid reset submission reaches the BFF and replaces the form on success', async ({
   page,
@@ -141,7 +152,7 @@ test('valid reset submission reaches the BFF and replaces the form on success', 
   await page.getByRole('button', { name: authCopy.auth.resetPasswordSubmit, exact: true }).click()
 
   await expect(page.getByText(authCopy.auth.resetPasswordSuccess, { exact: true })).toBeVisible()
-  await expect(page.getByText(passwordHints[DEFAULT_LOCALE], { exact: true })).toHaveCount(0)
+  await expect(page.getByText(authCopy.auth.passwordRequirements, { exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     authCopy.auth.resetPasswordSuccessTitle
   )

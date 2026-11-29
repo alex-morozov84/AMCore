@@ -208,3 +208,44 @@ test('fixed upstream lanes retain their cases independently of the configured la
     /isolated session/
   )
 })
+
+test('password hint case IDs survive renames and still require exactly one runnable case', () => {
+  const lane = 'configured-mocked'
+  const file = 'e2e/mocked/login-validation.spec.ts'
+  const baseline = collection(baseIdentity, [current('standard')], ['de', 'it'])
+  const head = collection(identity, [current('standard')], ['de', 'it'])
+  const scenarios = [
+    ['registration hint is localized in Russian', 'registration-password-hint'],
+    ['reset hint is localized in Russian and absent without a token', 'reset-password-hint'],
+  ]
+  baseline.lanes[lane] = scenarios.map(([title]) => ({ ...current(title), file }))
+  const renamed = scenarios.map(([, stableId]) => ({
+    ...current(`new title for ${stableId}`),
+    file,
+    stableId,
+  }))
+  const verify = (cases, base = baseline) =>
+    requireConfiguredBaseCases(baseIdentity, base, {
+      ...head,
+      lanes: { ...head.lanes, [lane]: cases },
+    })
+
+  assert.doesNotThrow(() => verify(renamed))
+  const annotatedBase = {
+    ...baseline,
+    lanes: { ...baseline.lanes, [lane]: renamed },
+  }
+  assert.doesNotThrow(() =>
+    verify(
+      renamed.map((item) => ({ ...item, caseId: `renamed-${item.caseId}` })),
+      annotatedBase
+    )
+  )
+  for (const item of renamed) {
+    const others = renamed.filter((other) => other !== item)
+    assert.throws(() => verify(others), /Missing mandatory configured browser cases/)
+    const skipped = { ...item, expectedStatus: 'skipped' }
+    assert.throws(() => verify([...others, skipped]), /Missing mandatory configured browser cases/)
+    assert.throws(() => verify([...renamed, skipped]), /Duplicate stable browser case IDs/)
+  }
+})

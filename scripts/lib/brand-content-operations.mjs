@@ -1,3 +1,4 @@
+import { LOCALE_CATALOGUES } from './settings-files.mjs'
 import { setMarkdownField } from './actions.mjs'
 import { jsonPatchTransform } from './content-transforms.mjs'
 
@@ -21,8 +22,10 @@ const jsonDefinition = (prefix) => ({
 const definitions = new Map([
   ['brand.context-fields', { claims: contextClaims, apply: applyContext }],
   ['brand.package-fields', jsonDefinition('package')],
-  ['brand.messages-en-meta', jsonDefinition('messages.en')],
-  ['brand.messages-ru-meta', jsonDefinition('messages.ru')],
+  ...LOCALE_CATALOGUES.map((locale) => [
+    `brand.messages-${locale}-meta`,
+    jsonDefinition(`messages.${locale}`),
+  ]),
 ])
 
 export function brandContentDefinition(operationKey) {

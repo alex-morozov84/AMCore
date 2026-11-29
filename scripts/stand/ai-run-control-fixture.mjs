@@ -163,7 +163,7 @@ export async function aiRunControlPreview(page, m) {
     const path = m.origins.console
       ? `${prefix}/background-work`
       : `${prefix}/${m.consoleSlug}/background-work`
-    await page.setViewportSize({ width: locale === 'ru' ? 390 : 1280, height: 900 })
+    await page.setViewportSize({ width: locale === m.baseLocale ? 1280 : 390, height: 900 })
     await page.goto(`${origin}${path}`)
     const card = page.getByRole('article').filter({
       has: page.getByText('ai-run-executions', { exact: true }),

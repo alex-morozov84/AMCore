@@ -26,7 +26,7 @@ const overviewPath = `${localePathPrefix(DEFAULT_LOCALE)}/${ADMIN_CONSOLE_SETTIN
 const telegramBlockedTitle = {
   en: 'Telegram destination blocked',
   ru: 'Получатель Telegram заблокирован',
-}[DEFAULT_LOCALE]
+}[DEFAULT_LOCALE === 'ru' ? 'ru' : 'en']
 
 /**
  * Path mode reuses the ordinary product session for the console (no

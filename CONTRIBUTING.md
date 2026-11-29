@@ -75,6 +75,7 @@ in that case. The reporter can also be rerun with
 `node scripts/code-size-report.mjs` while the change is staged.
 
 `pnpm init:product` initializes a downstream fork's identity, brand assets and theme.
+[Add a site language](docs/frontend/i18n-and-errors.md#recipe-add-a-third-locale) before selecting it in the wizard.
 For a new product, follow the [fork update guide](docs/operations/updating-a-fork.md) to select and verify the latest supported release before running the command.
 See [`docs/frontend/brand-theme-and-tokens.md` → Configure a new product](docs/frontend/brand-theme-and-tokens.md#configure-a-new-product).
 

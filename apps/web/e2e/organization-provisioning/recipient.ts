@@ -1,6 +1,7 @@
 import { type CatalogueLocale, DEFAULT_LOCALE, localePathPrefix } from '@amcore/shared'
 import { type Browser, expect } from '@playwright/test'
 
+import { emailMessages } from '../../../api/src/infrastructure/email/messages'
 import type messages from '../../messages/en.json'
 import { guardedSql } from '../support/managed-target.mjs'
 import { SETUP_PASSWORD } from '../support/organization-setup'
@@ -71,7 +72,7 @@ export async function acceptAdministrator(
     const expectedMail = registrationLocale
       ? {
           pathname: `${localePathPrefix(registrationLocale)}/verify-email`,
-          phrase: registrationLocale === 'ru' ? 'Подтвердите ваш email' : 'Verify your email',
+          phrase: emailMessages[registrationLocale]['emailVerification.title'],
         }
       : undefined
     await openProvisioningMail(verification, email, 'verify-email', origin, expectedMail)

@@ -128,7 +128,7 @@ describe('GeoIpService', () => {
 
       for (const locale of SERVED_LOCALES) {
         expect(service.resolve('203.0.0.1', locale)).toEqual({
-          city: { en: 'Berlin', ru: 'Берлин' }[locale],
+          city: locale === 'ru' ? 'Берлин' : 'Berlin',
           countryCode: 'DE',
         })
       }

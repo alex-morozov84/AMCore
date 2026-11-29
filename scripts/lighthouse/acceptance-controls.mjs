@@ -4,7 +4,7 @@ import { invariant, auditChoices } from '../lib/lighthouse-plan.mjs'
 import { safeBody } from '../lib/lighthouse-reports.mjs'
 import { sessionProbe, probeProof } from './session-probe.mjs'
 import { prepareFixture } from './fixture.mjs'
-import { activeTarget } from '../../apps/web/e2e/support/managed-target.mjs'
+import { activeTarget, browserLocaleOptions } from '../../apps/web/e2e/support/managed-target.mjs'
 import { assertMeasuredPage, watchMeasuredPage } from './page-state.mjs'
 
 export async function saveAcceptanceFixture(page, fixture, url, directory) {
@@ -38,6 +38,7 @@ export async function restoreAcceptance(context, mode, directory, scenario, help
       const m = activeTarget()
       const other = await prepareFixture(
         await context.browser().newContext({
+          ...browserLocaleOptions(m),
           baseURL: m.origins.product,
           proxy: { server: m.relay },
           ignoreHTTPSErrors: m.topology === 'host',
@@ -103,6 +104,7 @@ export async function restoreAcceptance(context, mode, directory, scenario, help
   if (mode === 'product-on-console-host') {
     const m = activeTarget()
     const options = {
+      ...browserLocaleOptions(m),
       baseURL: m.origins.product,
       proxy: { server: m.relay },
       ignoreHTTPSErrors: true,

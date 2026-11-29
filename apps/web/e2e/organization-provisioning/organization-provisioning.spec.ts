@@ -20,7 +20,8 @@ test('operator steps, lost reply and actual recipient consent produce a working 
   const copy = (locale: string) =>
     JSON.parse(readFileSync(join(m.snapshot, `apps/web/messages/${locale}.json`), 'utf8'))
   const en = copy(DEFAULT_LOCALE)
-  const alternateLocale = SERVED_LOCALES.find((locale) => String(locale) === 'ru') ?? DEFAULT_LOCALE
+  const alternateLocale =
+    SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
   const ru = copy(alternateLocale)
   const operatorEmail = 'operator@e2e.amcore.test'
   const recipientEmail = 'first-admin@e2e.amcore.test'

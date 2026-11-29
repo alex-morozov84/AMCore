@@ -2,9 +2,10 @@ import { copyFile, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { type CityResponse, open } from 'maxmind'
 import type { PinoLogger } from 'nestjs-pino'
 
-import { DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
+import { type CatalogueLocale, DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 
 import type { EnvService } from '../../env/env.service'
 
@@ -13,6 +14,9 @@ import { GeoIpService } from './geoip.service'
 const fixture = join(__dirname, '../../../test/fixtures/geoip/GeoIP2-City-Test.mmdb')
 
 it('independent readers recover from missing boot, detect atomic generations and retain the last valid reader', async () => {
+  const reader = await open<CityResponse>(fixture)
+  const names: Record<string, string | undefined> = { ...reader.get('81.2.69.142')!.city!.names }
+  const cityFor = (locale: CatalogueLocale) => names[locale] ?? names.en
   const dir = await mkdtemp(join(tmpdir(), 'amcore-geoip-reader-'))
   const path = join(dir, 'live.mmdb')
   const env = {
@@ -34,17 +38,17 @@ it('independent readers recover from missing boot, detect atomic generations and
     expect(api.resolve('81.2.69.142', DEFAULT_LOCALE)).toBeNull()
     await api.checkGeneration()
     expect(api.resolve('81.2.69.142', DEFAULT_LOCALE)).toEqual({
-      city: { en: 'London', ru: 'Лондон' }[DEFAULT_LOCALE],
+      city: cityFor(DEFAULT_LOCALE),
       countryCode: 'GB',
     })
     for (const locale of SERVED_LOCALES) {
       expect(api.resolve('::ffff:81.2.69.142', locale)).toEqual({
-        city: { en: 'London', ru: 'Лондон' }[locale],
+        city: cityFor(locale),
         countryCode: 'GB',
       })
     }
     expect(api.resolve('::ffff:5102:458e', DEFAULT_LOCALE)).toEqual({
-      city: { en: 'London', ru: 'Лондон' }[DEFAULT_LOCALE],
+      city: cityFor(DEFAULT_LOCALE),
       countryCode: 'GB',
     })
     for (const ip of [
@@ -65,7 +69,7 @@ it('independent readers recover from missing boot, detect atomic generations and
     await rename(join(dir, 'bad'), path)
     await api.checkGeneration()
     expect(api.resolve('81.2.69.142', DEFAULT_LOCALE)).toEqual({
-      city: { en: 'London', ru: 'Лондон' }[DEFAULT_LOCALE],
+      city: cityFor(DEFAULT_LOCALE),
       countryCode: 'GB',
     })
     const warnings = jest.mocked(logger.warn).mock.calls.length

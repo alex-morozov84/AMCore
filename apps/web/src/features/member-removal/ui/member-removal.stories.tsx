@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { NextIntlClientProvider } from 'next-intl'
-import { type CatalogueLocale, LOCALE_CATALOGUES } from '@amcore/shared'
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { http, HttpResponse } from 'msw'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
@@ -17,7 +16,7 @@ import { MemberRemoval } from './member-removal'
 const catalogues = { en, ru }
 const deletes = fn()
 
-function RemovalPreview({ locale }: { locale: CatalogueLocale }) {
+function RemovalPreview({ locale }: { locale: keyof typeof catalogues }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [open, setOpen] = useState(false)
   const [controller] = useState(() => {
@@ -72,7 +71,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-function confirmation(locale: CatalogueLocale): Story {
+function confirmation(locale: keyof typeof catalogues): Story {
   return {
     args: { locale },
     play: async ({ canvasElement }) => {
@@ -124,9 +123,5 @@ function confirmation(locale: CatalogueLocale): Story {
   }
 }
 
-// Catalogue identity comes from shared configuration, independently of served locales.
-const confirmations = Object.fromEntries(
-  LOCALE_CATALOGUES.map((locale) => [locale, confirmation(locale)])
-)
-export const English: Story = confirmations.en!
-export const Russian: Story = confirmations.ru!
+export const English: Story = confirmation('en')
+export const Russian: Story = confirmation('ru')

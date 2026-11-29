@@ -7,6 +7,8 @@ import {
 } from '../notification.constants.js'
 import type { NotificationDefinition } from '../notification-definition.types.js'
 
+import { telegramLinkedCopy } from './account-notification-copy.js'
+
 /**
  * Best-effort confirmation that a Telegram account was just linked (Arc D / D.6). Produced by the
  * webhook AFTER the bind transaction commits, through `notify()` — so the worker resolves the fresh
@@ -29,8 +31,5 @@ export const accountTelegramLinkedDefinition: NotificationDefinition<Payload> = 
   externalModeByChannel: {},
   payloadSchema,
   safePayload: () => ({}),
-  renderInApp: (_payload, locale) =>
-    locale === 'en'
-      ? { title: 'Telegram linked', body: 'Your Telegram account is now linked to AMCore.' }
-      : { title: 'Telegram подключён', body: 'Ваш аккаунт Telegram подключён к AMCore.' },
+  renderInApp: (_payload, locale) => telegramLinkedCopy[locale],
 }

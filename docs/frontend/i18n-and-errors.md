@@ -330,9 +330,18 @@ flow to request a new link.
 2. Copy `messages/en.json` to `messages/<locale>.json` and translate it. Keep
    every key; add the CLDR plural categories that language requires.
 3. Add a message block for it in `apps/api/src/infrastructure/email/messages.ts`.
-4. Add the locale's display name under `locale.<code>` in every catalogue.
-5. Run `pnpm --filter web test:run` and `pnpm --filter api test` — the
-   parity and coverage guards will name anything missing.
+4. Add the locale's notification copy in
+   `apps/api/src/core/notifications/definitions/account-notification-copy.ts` and
+   `apps/api/src/core/notifications/channels/telegram/telegram-messages.ts`.
+5. Add the locale's display name in every web catalogue. Set `locale.<code>`
+   for the site switcher and `console.organizationSetup.languages.<code>` for
+   organization setup.
+6. Register the calendar translation in `apps/web/src/shared/lib/calendar-locales.ts`.
+7. Rebuild shared with `pnpm --filter shared build`. Run `pnpm --filter web typecheck`
+   and `pnpm --filter api typecheck` to catch incomplete typed locale maps,
+   including the calendar map.
+8. Run `pnpm --filter web test:run` and `pnpm --filter api test` to check catalogue
+   parity and rendering.
 
 No routing change is needed: routes, the switcher, and `generateStaticParams`
 all read the served list. Repeat the edge-generation and build steps in

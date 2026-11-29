@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url'
 
 import type { INestApplication } from '@nestjs/common'
+import { type CityResponse, open } from 'maxmind'
 import request from 'supertest'
 
-import { DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
+import { type CatalogueLocale, DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 
 import { resolveTrustedWebPeers } from '../src/common/utils/trusted-web-peer'
 import { AuditLogService } from '../src/core/audit'
@@ -91,6 +92,14 @@ describe('Admin sessions (e2e)', () => {
         return original(key)
       }
       try {
+        const fixture = fileURLToPath(
+          new URL('./fixtures/geoip/GeoIP2-City-Test.mmdb', import.meta.url)
+        )
+        const reader = await open<CityResponse>(fixture)
+        const names: Record<string, string | undefined> = {
+          ...reader.get('81.2.69.142')!.city!.names,
+        }
+        const cityFor = (locale: CatalogueLocale) => names[locale] ?? names.en
         await app.get(GeoIpService).reload()
         const admin = await makeSuperAdmin('sa-metadata@example.com')
         const email = 'target-metadata@example.com'
@@ -134,17 +143,17 @@ describe('Admin sessions (e2e)', () => {
             'ru',
             (SERVED_LOCALES as readonly string[]).includes('ru')
               ? 'Лондон'
-              : { en: 'London', ru: 'Лондон' }[DEFAULT_LOCALE],
+              : cityFor(DEFAULT_LOCALE),
           ],
           [
             'en',
             (SERVED_LOCALES as readonly string[]).includes('en')
               ? 'London'
-              : { en: 'London', ru: 'Лондон' }[DEFAULT_LOCALE],
+              : cityFor(DEFAULT_LOCALE),
           ],
-          ['xx', { en: 'London', ru: 'Лондон' }[DEFAULT_LOCALE]],
-          ['@@', { en: 'London', ru: 'Лондон' }[DEFAULT_LOCALE]],
-          ['', { en: 'London', ru: 'Лондон' }[DEFAULT_LOCALE]],
+          ['xx', cityFor(DEFAULT_LOCALE)],
+          ['@@', cityFor(DEFAULT_LOCALE)],
+          ['', cityFor(DEFAULT_LOCALE)],
         ]) {
           const adminList = await request(app.getHttpServer())
             .get(`/admin/users/${userId}/sessions`)

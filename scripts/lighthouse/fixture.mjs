@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { registerViaUi, loginViaUi, TEST_PASSWORD } from '../../apps/web/e2e/real-stack/helpers.ts'
-import { guardedSql } from '../../apps/web/e2e/support/managed-target.mjs'
+import { browserLocaleOptions, guardedSql } from '../../apps/web/e2e/support/managed-target.mjs'
 import { invariant, scenarioUrl } from '../lib/lighthouse-plan.mjs'
 
 /** Credentials stay in this process and never enter its result file or console. */
@@ -76,6 +76,7 @@ export async function prepareFixture(context, m, scenario, alias) {
   const url = scenarioUrl(scenario, m, { alias, id: organization?.id })
   // Fresh audience context proves actual password/MFA admission, without copying cookies.
   const session = await context.browser().newContext({
+    ...browserLocaleOptions(m),
     baseURL: new URL(url).origin,
     proxy: { server: m.relay },
     ignoreHTTPSErrors: m.topology === 'host',

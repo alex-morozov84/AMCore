@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createFixtureRepo, readFixtureFile, git } from './lib/test-fixture.mjs'
+import { createWorkingTreeCopy } from './lib/working-tree-fixture.mjs'
 
 const INIT_PRODUCT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'init-product.mjs')
 
@@ -99,6 +100,43 @@ describe('init-product (end-to-end against a disposable fixture)', () => {
       ru.meta.description,
       'Стартовый шаблон.',
       'ru description must not be silently overwritten'
+    )
+  })
+
+  test('locale-specific flags retain disabled metadata through dry-run and apply', () => {
+    fixture = createWorkingTreeCopy()
+    git(fixture.root, ['init', '--quiet'])
+    commit(fixture.root, 'capture starter fixture')
+    const setup = runInitProduct(fixture.root, [
+      ...BASE_FLAGS,
+      '--name-en=English product',
+      '--name-ru=Russian product',
+      '--description-ru=Russian description',
+      '--default-locale=ru',
+    ])
+    assert.equal(setup.status, 0, setup.stderr)
+    const russian = readFixtureFile(fixture.root, 'apps/web/messages/ru.json')
+    assert.equal(JSON.parse(russian).meta.description, 'Russian description')
+    assert.equal(
+      JSON.parse(readFixtureFile(fixture.root, 'package.json')).description,
+      'Russian description'
+    )
+    commit(fixture.root, 'setup bilingual product')
+    const flags = [
+      '--yes',
+      '--locales=en',
+      '--default-locale=en',
+      '--description-en=Updated English',
+    ]
+    const preview = runInitProduct(fixture.root, ['--dry-run', ...flags])
+    assert.equal(preview.status, 0, preview.stderr)
+    assert.equal(git(fixture.root, ['status', '--porcelain']).trim(), '')
+    const apply = runInitProduct(fixture.root, flags)
+    assert.equal(apply.status, 0, apply.stderr)
+    assert.equal(readFixtureFile(fixture.root, 'apps/web/messages/ru.json'), russian)
+    assert.equal(
+      JSON.parse(readFixtureFile(fixture.root, 'package.json')).description,
+      'Updated English'
     )
   })
 

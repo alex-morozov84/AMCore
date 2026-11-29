@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import shippedFile from '../config/locales.json'
 
+import { LOCALE_CATALOGUES as catalogues } from './locales'
+
 type Settings = { version: number; enabled: string[]; default: string }
 
 /** Loads the shared modules with a given `locales.json`, as a build with that file would. */
@@ -32,20 +34,20 @@ describe('locale settings file', () => {
     expect(shipped.DEFAULT_LOCALE).toBe(file.default)
   })
 
-  it.each(['en', 'ru'])('serves only %s and makes it the default', async (locale) => {
+  it.each(catalogues)('serves only %s and makes it the default', async (locale) => {
     const { SERVED_LOCALES, DEFAULT_LOCALE, LOCALE_CATALOGUES } = await withSettings(
       settings([locale], locale)
     )
     expect([...SERVED_LOCALES]).toEqual([locale])
     expect(DEFAULT_LOCALE).toBe(locale)
-    expect([...LOCALE_CATALOGUES]).toEqual(['en', 'ru'])
+    expect(LOCALE_CATALOGUES).toEqual(catalogues)
   })
 
   it.each([
     ['an empty list', settings([], 'en'), /enabled/],
     ['a duplicate entry', settings(['en', 'en'], 'en'), /LOCALE_DUPLICATE/],
     ['a default that is not served', settings(['ru'], 'en'), /LOCALE_DEFAULT_NOT_ENABLED/],
-    ['an unknown locale', settings(['de'], 'de'), /enabled/],
+    ['an unknown locale', settings(['!'], '!'), /enabled/],
     ['another version', { ...settings(['en'], 'en'), version: 2 }, /version/],
     ['an extra key', { ...settings(['en'], 'en'), extra: true }, /\(/],
   ])('fails the build for %s', async (_name, invalid, message) => {
@@ -61,19 +63,17 @@ describe('stored locale handling when this build serves one locale', () => {
     expect(classifyStoredLocale(null)).toBe('absent')
     expect(classifyStoredLocale(undefined)).toBe('absent')
     expect(classifyStoredLocale('')).toBe('absent')
-    expect(classifyStoredLocale('de')).toBe('unknown')
+    expect(classifyStoredLocale('!')).toBe('unknown')
   })
 
-  it.each(['en', 'ru'])('reads stored values with %s as the only served locale', async (locale) => {
+  it.each(catalogues)('reads stored values with %s as the only served locale', async (locale) => {
     const { parseSupportedLocale, coerceSupportedLocale } = await withSettings(
       settings([locale], locale)
     )
-    expect(parseSupportedLocale('ru')).toBe(locale)
-    expect(parseSupportedLocale('en')).toBe(locale)
-    expect(() => parseSupportedLocale('de')).toThrow()
-    expect(coerceSupportedLocale('en')).toBe(locale)
-    expect(coerceSupportedLocale('ru')).toBe(locale)
-    expect(coerceSupportedLocale('de')).toBe(locale)
+    for (const code of catalogues) expect(parseSupportedLocale(code)).toBe(locale)
+    expect(() => parseSupportedLocale('!')).toThrow()
+    for (const code of catalogues) expect(coerceSupportedLocale(code)).toBe(locale)
+    expect(coerceSupportedLocale('!')).toBe(locale)
     expect(coerceSupportedLocale(null)).toBe(locale)
   })
 
@@ -81,7 +81,7 @@ describe('stored locale handling when this build serves one locale', () => {
     'accepts choices only from the served set %j',
     async (...enabled) => {
       const { supportedLocaleSchema } = await withSettings(settings(enabled, enabled[0]!))
-      for (const locale of ['en', 'ru']) {
+      for (const locale of catalogues) {
         expect(supportedLocaleSchema.safeParse(locale).success).toBe(enabled.includes(locale))
       }
     }

@@ -9,14 +9,12 @@ const starter = {
   ru: 'Стартовый шаблон для безопасных модульных приложений.',
 }
 
-export function supportsProductMetadataLocale(locale) {
-  return Object.hasOwn(starter, locale)
-}
-
 export function productMetadata(root, answers) {
   const context = readFileSync(join(root, 'PROJECT_CONTEXT.md'), 'utf8')
   const fresh = readMarkdownField(context, 'Mode')?.includes('upstream-starter')
   const relevant = [
+    'localizedNames',
+    'localizedDescriptions',
     'productName',
     'nameEn',
     'nameRu',
@@ -26,7 +24,7 @@ export function productMetadata(root, answers) {
     'locales',
     'defaultLocale',
   ].some((key) => answers[key] !== undefined)
-  if (!relevant) return { answers, metadata: null }
+  if (!relevant && !fresh) return { answers, metadata: null }
   const current = Object.fromEntries(
     LOCALE_CATALOGUES.map((locale) => [
       locale,
@@ -37,15 +35,24 @@ export function productMetadata(root, answers) {
   const previousDefault = JSON.parse(readFileSync(localeFile, 'utf8')).default
   const { default: defaultLocale, enabled } = proposedLocales(root, answers)
   const names = {
-    en: answers.nameEn ?? (enabled.includes('en') ? answers.productName : undefined),
-    ru: answers.nameRu ?? (enabled.includes('ru') ? answers.productName : undefined),
+    ...Object.fromEntries(enabled.map((locale) => [locale, answers.productName])),
+    ...answers.localizedNames,
   }
+  if (answers.nameEn !== undefined) names.en = answers.nameEn
+  if (answers.nameRu !== undefined) names.ru = answers.nameRu
   const descriptions = {
     en: answers.descriptionEn ?? answers.productDescription,
     ru: answers.descriptionRu,
+    ...answers.localizedDescriptions,
   }
   const chosenName = names[defaultLocale] ?? (fresh ? undefined : current[defaultLocale].title)
-  if (!chosenName) throw new Error('Enter a product name for the default site language')
+  if (!chosenName) {
+    throw new Error(
+      answers.language === 'ru'
+        ? 'Введите название продукта на языке сайта по умолчанию.'
+        : 'Enter a product name for the default site language.'
+    )
+  }
   for (const locale of LOCALE_CATALOGUES) {
     if (fresh && !names[locale] && (enabled.includes(locale) || current[locale].title === 'AMCore'))
       names[locale] = chosenName

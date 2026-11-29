@@ -13,7 +13,14 @@ test('a locale switch persists to a fresh session on another device/browser', as
 }) => {
   const email = uniqueEmail('locale')
 
-  await registerViaUi(page, email, { name: 'E2E Test' })
+  const registration = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/auth/register') &&
+      response.request().method() === 'POST' &&
+      response.status() === 201
+  )
+  await registerViaUi(page, email, { name: 'E2E Test', pageLocale: second })
+  expect((await (await registration).json()).user.locale).toBe(DEFAULT_LOCALE)
   await expect(page).toHaveURL(isProductHome)
 
   if (!second) {
@@ -34,7 +41,7 @@ test('a locale switch persists to a fresh session on another device/browser', as
 
   // `LocaleSwitcher.persistLocale()` is a deliberately-not-awaited
   // best-effort write ("the UI language must switch immediately even if
-  // the profile write fails") — the client-side navigation to /ru can
+  // the profile write fails") — the client-side navigation to the selected locale can
   // complete before the PATCH the assertion below actually depends on
   // does. Wait for that specific response, not just the URL change.
   const localePersisted = page.waitForResponse(
@@ -52,7 +59,7 @@ test('a locale switch persists to a fresh session on another device/browser', as
   )
 
   // A completely fresh context (no cookies, no localStorage) logging in
-  // without any locale hint in the URL. Landing on /ru here proves the
+  // without any locale hint in the URL. Landing on the selected locale proves the
   // preference reached `User.locale` server-side via `LocaleSwitcher`'s
   // `PATCH /auth/me` — not just this tab's own cookie/URL state.
   const freshContext = await browser.newContext()

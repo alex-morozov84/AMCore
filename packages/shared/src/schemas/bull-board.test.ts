@@ -19,7 +19,7 @@ describe('board render context', () => {
     ['not an object', 'x'],
     ['null', null],
     ['extra key', { ...valid, role: 'SUPER_ADMIN' }],
-    ['unknown locale', { ...valid, locale: 'de' }],
+    ['unknown locale', { ...valid, locale: '!' }],
     ['absolute url', { ...valid, basePath: 'https://evil.example/x' }],
     ['protocol-relative', { ...valid, returnHref: '//evil.example' }],
     ['traversal', { ...valid, basePath: '/api/../admin' }],

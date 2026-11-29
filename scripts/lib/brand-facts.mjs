@@ -5,8 +5,8 @@ import { readMarkdownField } from './actions.mjs'
 import { buildBrandAssetFacts } from './brand-asset-facts.mjs'
 import { productMetadata } from './product-metadata.mjs'
 import { TEAM_PROCESS_FIELD } from './team-process.mjs'
-import { LOCALE_CATALOGUES } from './settings-files.mjs'
-import { BRAND_PATHS } from './brand-ownership.mjs'
+import { LOCALE_CATALOGUES, readLocaleSettings } from './settings-files.mjs'
+import { BRAND_PATHS, brandMessagePath } from './brand-ownership.mjs'
 
 const content = (path, operationKey, params) => ({
   kind: 'content',
@@ -94,24 +94,20 @@ function semanticFacts(root, input, metadata) {
   if (answers.productDescription) manifest.description = answers.productDescription
   if (Object.keys(manifest).length)
     facts.push(content(BRAND_PATHS.manifest, 'brand.set-manifest-fields', manifest))
+  const descriptionLocale =
+    !metadata && answers.productDescription ? readLocaleSettings(root).default : undefined
   for (const locale of LOCALE_CATALOGUES) {
     const name = metadata ? metadata.names[locale] : answers.productName
     const description = metadata
       ? metadata.descriptions[locale]
-      : locale === 'en'
+      : locale === descriptionLocale
         ? answers.productDescription
         : undefined
     const fields = {}
     if (name) fields['meta.title'] = name
     if (description) fields['meta.description'] = description
     if (Object.keys(fields).length)
-      facts.push(
-        content(
-          locale === 'en' ? BRAND_PATHS.enMessages : BRAND_PATHS.ruMessages,
-          `brand.messages-${locale}-meta`,
-          fields
-        )
-      )
+      facts.push(content(brandMessagePath(locale), `brand.messages-${locale}-meta`, fields))
   }
   if (answers.themeMode)
     facts.push(content(BRAND_PATHS.theme, 'brand.set-theme-default', { theme: answers.themeMode }))

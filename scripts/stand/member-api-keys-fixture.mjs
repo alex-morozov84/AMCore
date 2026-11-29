@@ -21,8 +21,8 @@ export async function memberApiKeysFixture(m, api) {
     await sql(
       m,
       `
-      INSERT INTO core.users (id,email,"emailCanonical",name,"updatedAt")
-      SELECT :'user',:'email',:'email',:'name',now() WHERE NOT EXISTS (SELECT 1 FROM core.users WHERE id=:'user');
+      INSERT INTO core.users (id,email,"emailCanonical",name,locale,"updatedAt")
+      SELECT :'user',:'email',:'email',:'name',:'locale',now() WHERE NOT EXISTS (SELECT 1 FROM core.users WHERE id=:'user');
       INSERT INTO core.org_members (id,"userId","organizationId")
       SELECT :'member',:'user',:'org' WHERE NOT EXISTS (SELECT 1 FROM core.org_members WHERE id=:'member');
       INSERT INTO core.member_roles (id,"memberId","roleId")
@@ -34,6 +34,7 @@ export async function memberApiKeysFixture(m, api) {
         org: m.organization.id,
         email: `${label}-${m.uuid}@preview.amcore.test`,
         name,
+        locale: m.baseLocale,
         link: id(`role:${label}`),
       }
     )

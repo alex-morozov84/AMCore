@@ -4,6 +4,7 @@ import { coerceSupportedLocale } from '@amcore/shared'
 
 import type { PrismaService } from '../../prisma'
 
+import { profileUpdatedCopy } from './definitions/account-notification-copy.js'
 import { NotificationDefinitionRegistry } from './notification-definition.registry'
 import { inAppFeedWhere } from './notification-feed.predicate'
 import { NotificationFeedService } from './notification-feed.service'
@@ -46,11 +47,10 @@ describe('NotificationFeedService', () => {
       expect(result.hasMore).toBe(false)
       expect(result.nextCursor).toBeNull()
       // The stored preference is `en`; a build that does not serve it renders the default locale.
-      const titles = { en: 'Profile updated', ru: 'Профиль обновлён' }
       expect(result.data[0]).toMatchObject({
         id: 'n1',
         type: 'account.profile_updated',
-        title: titles[coerceSupportedLocale('en')],
+        title: profileUpdatedCopy(1)[coerceSupportedLocale('en')].title,
         readAt: null,
       })
     })

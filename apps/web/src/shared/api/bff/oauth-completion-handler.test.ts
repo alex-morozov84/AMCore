@@ -89,7 +89,7 @@ describe('completion admission precedes recovery, credential access and publicat
     [`ticket=t1&ticket=t2&locale=${DEFAULT_LOCALE}`, 400],
     [`ticket=t1&locale=${DEFAULT_LOCALE}&locale=${DEFAULT_LOCALE}`, 400],
     [`ticket=t1&locale=${DEFAULT_LOCALE}&frontend=admin`, 400],
-    ['ticket=t1&locale=de', 400],
+    ['ticket=t1&locale=%21', 400],
     [`ticket=&locale=${DEFAULT_LOCALE}`, 400],
     [`locale=${DEFAULT_LOCALE}`, 400],
     [`ticket=%FF&locale=${DEFAULT_LOCALE}`, 400],
