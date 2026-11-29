@@ -23,6 +23,7 @@ import {
 } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
 import { reauthenticateDomainOperator } from './operator-step-up.fixture.js'
+import { seedPasswordAccount } from './password-account.fixture.js'
 
 describe('Admin sessions (e2e)', () => {
   let app: INestApplication
@@ -46,24 +47,27 @@ describe('Admin sessions (e2e)', () => {
     await cleanDatabase(prisma, context.cache, context.throttlerStorage)
   })
 
-  async function registerAndGetToken(email: string) {
+  const seedUser = (email: string) => seedPasswordAccount(prisma, email, PASSWORD)
+
+  async function seedUserAndLogin(email: string) {
+    const { userId } = await seedUser(email)
     const res = await request(app.getHttpServer())
-      .post('/auth/register')
+      .post('/auth/login')
       .send({ email, password: PASSWORD })
-      .expect(201)
+      .expect(200)
     return {
       token: res.body.accessToken as string,
-      userId: res.body.user.id as string,
+      userId,
       cookie: res.headers['set-cookie'] as unknown as string[],
     }
   }
 
   async function makeSuperAdmin(email: string) {
-    const reg = await registerAndGetToken(email)
-    await prisma.user.update({ where: { id: reg.userId }, data: { systemRole: 'SUPER_ADMIN' } })
+    const { userId } = await seedUser(email)
+    await prisma.user.update({ where: { id: userId }, data: { systemRole: 'SUPER_ADMIN' } })
     const login = await loginDomainOperator(context, { email, password: PASSWORD })
     return {
-      userId: reg.userId,
+      userId,
       token: login.body.accessToken as string,
       cookie: login.headers['set-cookie'] as unknown as string[],
     }
@@ -80,7 +84,7 @@ describe('Admin sessions (e2e)', () => {
   }
 
   describe('Session metadata and locale (real HTTP/storage/reader)', () => {
-    it('register/login/rotation capture verified metadata; both list projections negotiate locale', async () => {
+    it('login and rotation capture verified metadata; both list projections negotiate locale', async () => {
       const env = app.get(EnvService),
         original = env.get.bind(env)
       env.get = (key) => {
@@ -103,17 +107,7 @@ describe('Admin sessions (e2e)', () => {
         await app.get(GeoIpService).reload()
         const admin = await makeSuperAdmin('sa-metadata@example.com')
         const email = 'target-metadata@example.com'
-        const register = await request(app.getHttpServer())
-          .post('/auth/register')
-          .set('User-Agent', 'Registration browser')
-          .set('X-AMCore-Client-Ip', '81.2.69.142')
-          .send({ email, password: PASSWORD })
-          .expect(201)
-        const userId = register.body.user.id as string
-        expect(await prisma.session.findFirst({ where: { userId } })).toMatchObject({
-          ipAddress: '81.2.69.142',
-          userAgent: 'Registration browser',
-        })
+        const { userId } = await seedUser(email)
         const login = await request(app.getHttpServer())
           .post('/auth/login')
           .set('User-Agent', 'Login browser')
@@ -123,6 +117,7 @@ describe('Admin sessions (e2e)', () => {
         const previous = await prisma.session.findFirstOrThrow({
           where: { userId, userAgent: 'Login browser' },
         })
+        expect(previous.ipAddress).toBe('81.2.69.142')
         const refresh = await request(app.getHttpServer())
           .post('/auth/refresh')
           .set('Cookie', login.headers['set-cookie'] as unknown as string[])
@@ -166,38 +161,80 @@ describe('Admin sessions (e2e)', () => {
             .set('Cookie', refresh.headers['set-cookie'] as unknown as string[])
             .set('Accept-Language', header!)
             .expect(200)
-          expect(
-            adminList.body.data.every(
-              (row: { location: { city: string } }) => row.location.city === city
-            )
-          ).toBe(true)
-          expect(
-            ownList.body.data.every(
-              (row: { location: { city: string } }) => row.location.city === city
-            )
-          ).toBe(true)
+          expect(adminList.body.data).toEqual([
+            expect.objectContaining({
+              sessionId: rotated.familyId,
+              location: expect.objectContaining({ city }),
+            }),
+          ])
+          expect(ownList.body.data).toEqual([
+            expect.objectContaining({
+              id: rotated.id,
+              location: expect.objectContaining({ city }),
+            }),
+          ])
         }
       } finally {
         env.get = original
       }
     })
+  })
 
-    it('disabled/untrusted claims retain direct socket metadata and missing UA becomes null', async () => {
-      const target = await request(app.getHttpServer())
-        .post('/auth/register')
-        .set('X-AMCore-Client-Ip', '81.2.69.142')
-        .send({ email: 'fallback-metadata@example.com', password: PASSWORD })
-        .expect(201)
-      const row = await prisma.session.findFirstOrThrow({ where: { userId: target.body.user.id } })
+  describe('Registration session metadata', () => {
+    async function registerWithMetadata(trusted: boolean, userAgent?: string) {
+      const env = app.get(EnvService)
+      const original = env.get
+      env.get = (key) => {
+        if (key === 'AUTH_PUBLIC_SIGNUP_ENABLED') return true as never
+        if (key === 'TRUSTED_WEB_PEERS')
+          return resolveTrustedWebPeers(trusted ? 'loopback' : '') as never
+        return original.call(env, key) as never
+      }
+      try {
+        const signup = request(app.getHttpServer())
+          .post('/auth/register')
+          .set('X-AMCore-Client-Ip', '81.2.69.142')
+          .send({ email: 'registration-metadata@example.com', password: PASSWORD })
+        if (userAgent) signup.set('User-Agent', userAgent)
+        const target = await signup.expect(201)
+        return await prisma.session.findFirstOrThrow({ where: { userId: target.body.user.id } })
+      } finally {
+        env.get = original
+      }
+    }
+
+    it('records the trusted forwarded address and user agent', async () => {
+      const row = await registerWithMetadata(true, 'Registration browser')
+      expect(row).toMatchObject({ ipAddress: '81.2.69.142', userAgent: 'Registration browser' })
+    })
+
+    it('records the direct socket address and null for a missing user agent', async () => {
+      const row = await registerWithMetadata(false)
       expect(row.userAgent).toBeNull()
-      expect(row.ipAddress).not.toBe('81.2.69.142')
+      expect(row.ipAddress).toMatch(/^(::ffff:)?127\.0\.0\.1$|^::1$/)
       expect(app.get(GeoIpService).resolve(row.ipAddress, DEFAULT_LOCALE)).toBeNull()
     })
   })
 
+  it('rejects public registration when closed', async () => {
+    const env = app.get(EnvService)
+    const original = env.get
+    env.get = (key) =>
+      (key === 'AUTH_PUBLIC_SIGNUP_ENABLED' ? false : original.call(env, key)) as never
+    try {
+      await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ email: 'closed-registration@example.com', password: PASSWORD })
+        .expect(403)
+        .expect(({ body }) => expect(body.errorCode).toBe('PUBLIC_SIGNUP_DISABLED'))
+    } finally {
+      env.get = original
+    }
+  })
+
   describe('access control', () => {
     it('401 without a token on every route', async () => {
-      const { userId } = await registerAndGetToken('u1@example.com')
+      const { userId } = await seedUser('u1@example.com')
       await request(app.getHttpServer()).get(`/admin/users/${userId}/sessions`).expect(401)
       await request(app.getHttpServer())
         .delete(`/admin/users/${userId}/sessions/${'a'.repeat(32)}`)
@@ -206,8 +243,8 @@ describe('Admin sessions (e2e)', () => {
     })
 
     it('403 for a regular USER', async () => {
-      const { token } = await registerAndGetToken('u2@example.com')
-      const { userId: targetId } = await registerAndGetToken('target1@example.com')
+      const { token } = await seedUserAndLogin('u2@example.com')
+      const { userId: targetId } = await seedUser('target1@example.com')
 
       await request(app.getHttpServer())
         .get(`/admin/users/${targetId}/sessions`)
@@ -218,7 +255,7 @@ describe('Admin sessions (e2e)', () => {
 
   describe('mutation admission', () => {
     it('regular USER and SUPER_ADMIN-owned API key cannot use any Session route', async () => {
-      const user = await registerAndGetToken('denied-user@example.com')
+      const user = await seedUserAndLogin('denied-user@example.com')
       const admin = await makeSuperAdmin('denied-key-owner@example.com')
       const org = await request(app.getHttpServer())
         .post('/organizations')
@@ -252,7 +289,7 @@ describe('Admin sessions (e2e)', () => {
 
     it('revoked actor generation fails both mutation freshness guards without changing target', async () => {
       const admin = await makeSuperAdmin('revoked-actor@example.com')
-      const target = await registerAndGetToken('revoked-actor-target@example.com')
+      const target = await seedUserAndLogin('revoked-actor-target@example.com')
       const session = await prisma.session.findFirstOrThrow({ where: { userId: target.userId } })
       await prisma.authSessionFamily.updateMany({
         where: { userId: admin.userId },
@@ -283,7 +320,7 @@ describe('Admin sessions (e2e)', () => {
 
     it('returns the target user’s active sessions with the opaque family identity, not the token hash or revokedAt', async () => {
       const admin = await makeSuperAdmin('sa-list-ok@example.com')
-      const target = await registerAndGetToken('target-list-ok@example.com')
+      const target = await seedUserAndLogin('target-list-ok@example.com')
 
       const res = await request(app.getHttpServer())
         .get(`/admin/users/${target.userId}/sessions`)
@@ -302,7 +339,7 @@ describe('Admin sessions (e2e)', () => {
 
     it('distinguishes an empty result from a not-found user', async () => {
       const admin = await makeSuperAdmin('sa-list-empty@example.com')
-      const target = await registerAndGetToken('target-list-empty@example.com')
+      const target = await seedUserAndLogin('target-list-empty@example.com')
       await prisma.session.updateMany({
         where: { userId: target.userId },
         data: { revokedAt: new Date() },
@@ -319,7 +356,7 @@ describe('Admin sessions (e2e)', () => {
 
     it('audits the successful read, hidden from the default Audit browse', async () => {
       const admin = await makeSuperAdmin('sa-list-audit@example.com')
-      const target = await registerAndGetToken('target-list-audit@example.com')
+      const target = await seedUserAndLogin('target-list-audit@example.com')
 
       await request(app.getHttpServer())
         .get(`/admin/users/${target.userId}/sessions`)
@@ -344,7 +381,7 @@ describe('Admin sessions (e2e)', () => {
   describe('DELETE /admin/users/:id/sessions/:sessionId', () => {
     it('404 when the family is absent or belongs to another user', async () => {
       const admin = await makeSuperAdmin('sa-revoke-404@example.com')
-      const target = await registerAndGetToken('target-revoke-404@example.com')
+      const target = await seedUserAndLogin('target-revoke-404@example.com')
 
       await request(app.getHttpServer())
         .delete(`/admin/users/${target.userId}/sessions/${'a'.repeat(32)}`)
@@ -354,7 +391,7 @@ describe('Admin sessions (e2e)', () => {
 
     it('soft-revokes the session (row survives with revokedAt set) and is idempotent on repeat', async () => {
       const admin = await makeSuperAdmin('sa-revoke-ok@example.com')
-      const target = await registerAndGetToken('target-revoke-ok@example.com')
+      const target = await seedUserAndLogin('target-revoke-ok@example.com')
       const session = await prisma.session.findFirstOrThrow({ where: { userId: target.userId } })
 
       await request(app.getHttpServer())
@@ -385,7 +422,7 @@ describe('Admin sessions (e2e)', () => {
 
     it('requires step-up freshness (OB-06b)', async () => {
       const admin = await makeSuperAdmin('sa-revoke-stepup@example.com')
-      const target = await registerAndGetToken('target-revoke-stepup@example.com')
+      const target = await seedUserAndLogin('target-revoke-stepup@example.com')
       const session = await prisma.session.findFirstOrThrow({ where: { userId: target.userId } })
       await ageSessions(admin.userId)
 
@@ -407,7 +444,7 @@ describe('Admin sessions (e2e)', () => {
   describe('DELETE /admin/users/:id/sessions', () => {
     it('204 even with zero active sessions, and audits the actual (zero) count', async () => {
       const admin = await makeSuperAdmin('sa-revoke-all-zero@example.com')
-      const target = await registerAndGetToken('target-revoke-all-zero@example.com')
+      const target = await seedUserAndLogin('target-revoke-all-zero@example.com')
       await prisma.session.updateMany({
         where: { userId: target.userId },
         data: { revokedAt: new Date() },
@@ -426,7 +463,7 @@ describe('Admin sessions (e2e)', () => {
 
     it('soft-revokes every active session for the user', async () => {
       const admin = await makeSuperAdmin('sa-revoke-all-ok@example.com')
-      const target = await registerAndGetToken('target-revoke-all-ok@example.com')
+      const target = await seedUserAndLogin('target-revoke-all-ok@example.com')
       // A second login creates a second active session (different family).
       await request(app.getHttpServer())
         .post('/auth/login')
@@ -459,7 +496,7 @@ describe('Admin sessions (e2e)', () => {
   describe('snapshot and transactional proof', () => {
     it('deduplicates before pagination, retains total on an empty page and emits UTC timestamps', async () => {
       const admin = await makeSuperAdmin('sa-dedup@example.com')
-      const target = await registerAndGetToken('target-dedup@example.com')
+      const target = await seedUserAndLogin('target-dedup@example.com')
       const original = await prisma.session.findFirstOrThrow({ where: { userId: target.userId } })
       await prisma.session.create({
         data: {
@@ -496,7 +533,7 @@ describe('Admin sessions (e2e)', () => {
       'audit failure rolls back revoke %s in the actual transaction',
       async (kind) => {
         const admin = await makeSuperAdmin(`sa-rollback-${kind}@example.com`)
-        const target = await registerAndGetToken(`target-rollback-${kind}@example.com`)
+        const target = await seedUserAndLogin(`target-rollback-${kind}@example.com`)
         const session = await prisma.session.findFirstOrThrow({ where: { userId: target.userId } })
         const audit = app.get(AuditLogService),
           record = audit.record
@@ -529,7 +566,7 @@ describe('Admin sessions (e2e)', () => {
 
     it('expired rows are a no-op and a foreign family is not found', async () => {
       const admin = await makeSuperAdmin('sa-expire@example.com')
-      const target = await registerAndGetToken('target-expire@example.com')
+      const target = await seedUserAndLogin('target-expire@example.com')
       const foreign = await prisma.session.findFirstOrThrow({ where: { userId: admin.userId } })
       await request(app.getHttpServer())
         .delete(`/admin/users/${target.userId}/sessions/${foreign.familyId}`)
@@ -559,7 +596,7 @@ describe('Admin sessions (e2e)', () => {
   describe('concurrency (real Postgres advisory lock)', () => {
     it('two concurrent revoke-all calls never double-count the same session', async () => {
       const admin = await makeSuperAdmin('sa-race-revoke-all@example.com')
-      const target = await registerAndGetToken('target-race-revoke-all@example.com')
+      const target = await seedUserAndLogin('target-race-revoke-all@example.com')
       for (let i = 0; i < 2; i += 1) {
         await request(app.getHttpServer())
           .post('/auth/login')
@@ -596,7 +633,7 @@ describe('Admin sessions (e2e)', () => {
       'forces %s through the real Postgres lock queue',
       async (order) => {
         const admin = await makeSuperAdmin(`sa-${order}@example.com`)
-        const target = await registerAndGetToken(`target-${order}@example.com`)
+        const target = await seedUserAndLogin(`target-${order}@example.com`)
         const session = await prisma.session.findFirstOrThrow({ where: { userId: target.userId } })
         const key = sessionCoordinationLockKey(target.userId)
         let release!: () => void, held!: () => void
