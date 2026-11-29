@@ -379,6 +379,14 @@ catches a typo or a code the backend has since removed.
 
 For anonymous submissions, start with the [public contact form example](../backend/public-contact-forms.md).
 
+For authenticated edit forms, start with the
+[invitation form](../../apps/web/src/features/invitation-management/ui/invitation-form.tsx)
+or the [member role form](../../apps/web/src/features/member-role-assignment/ui/role-form.tsx).
+Trace their shared controls, including `Checkbox`, and localized field errors.
+Follow [data ownership](api-consumption.md#data-ownership-for-interactive-pages)
+to check what happens to unfinished input on refresh or to a submitted operation
+when its response is lost.
+
 Build forms with **`useLocalizedForm(schema, options)`** rather than `useForm` +
 `zodResolver` directly. It wires a per-parse Zod error map so validation
 messages render in the active locale.
