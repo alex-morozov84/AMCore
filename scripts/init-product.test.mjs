@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createFixtureRepo, readFixtureFile, git } from './lib/test-fixture.mjs'
+import { createWorkingTreeCopy } from './lib/working-tree-fixture.mjs'
 
 const INIT_PRODUCT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'init-product.mjs')
 
@@ -103,7 +104,9 @@ describe('init-product (end-to-end against a disposable fixture)', () => {
   })
 
   test('locale-specific flags retain disabled metadata through dry-run and apply', () => {
-    fixture = createFixtureRepo()
+    fixture = createWorkingTreeCopy()
+    git(fixture.root, ['init', '--quiet'])
+    commit(fixture.root, 'capture starter fixture')
     const setup = runInitProduct(fixture.root, [
       ...BASE_FLAGS,
       '--name-en=English product',
