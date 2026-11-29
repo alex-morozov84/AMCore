@@ -10,17 +10,17 @@ import { TEST_PASSWORD, uniqueEmail } from './helpers'
 
 // Explicit legacy-site fixture: simulate a pre-placement row/link in owned test data.
 // Current admin-bound rendered-mail delivery is proved by the separate staff fixture.
-export async function inviteRecipient(email: string, existingOwnerEmail?: string) {
+export async function inviteRecipient(
+  email: string,
+  owner?: { email: string; org: { id: string } }
+) {
   const target = activeTarget()
-  const ownerEmail = existingOwnerEmail ?? uniqueEmail('invitation-owner')
-  if (!existingOwnerEmail)
-    await directApi('auth/register', { email: ownerEmail, password: TEST_PASSWORD })
+  const ownerEmail = owner?.email ?? uniqueEmail('invitation-owner')
+  if (!owner) await directApi('auth/register', { email: ownerEmail, password: TEST_PASSWORD })
   const login = await directApi('auth/login', { email: ownerEmail, password: TEST_PASSWORD })
-  const org = await directApi(
-    'organizations',
-    { name: 'Invitation browser proof' },
-    login.accessToken
-  )
+  const org =
+    owner?.org ??
+    (await directApi('organizations', { name: 'Invitation browser proof' }, login.accessToken))
   const response = await fetch(
     `http://127.0.0.1:${target.ports.api}/api/v1/organizations/${org.id}/invites`,
     {

@@ -7,14 +7,11 @@ import { expect, test } from '@playwright/test'
 
 import { expectNoAxeViolations } from '../shared/axe'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
+import { preparePasswordAccount } from '../support/password-account'
 
 import { directApi } from './credential-containment.helpers'
-import {
-  browserCredentialRequest,
-  ensureAdministrationSession,
-  TEST_PASSWORD,
-  uniqueEmail,
-} from './helpers'
+import { ensureAdministrationSession, loginViaUi, TEST_PASSWORD, uniqueEmail } from './helpers'
 import { organizationUi } from './organization-context.helpers'
 
 // Real BFF, real API, real browser: the access explanation of a member who holds the built-in ADMIN
@@ -31,13 +28,8 @@ test('member access: roles, decisions, a veto with its cause, a failed read and 
   const t = catalogue.memberAccess
   const capabilities = catalogue.organizationRoles.capabilities
   const email = uniqueEmail('member-access')
-  const registration = await browserCredentialRequest(context.request, '/api/auth/register', {
-    headers: { origin: target.origins.product },
-    data: { email, password: TEST_PASSWORD },
-  })
-  expect(registration.status()).toBe(201)
-  const login = await directApi('auth/login', { email, password: TEST_PASSWORD })
-  const org = await directApi('organizations', { name: 'Access browser proof' }, login.accessToken)
+  const userId = await preparePasswordAccount(email, TEST_PASSWORD)
+  const org = prepareAdminOrganization(userId, 'Access browser proof')
   const id = (label: string) => `c${randomUUID().replaceAll('-', '').slice(0, 24)}${label}`
   guardedSql(
     `INSERT INTO core.roles (id, name, "organizationId", "isSystem") VALUES (:'role', 'Auditor', :'org', false);
@@ -47,7 +39,7 @@ test('member access: roles, decisions, a veto with its cause, a failed read and 
  UPDATE core.organizations SET "aclVersion" = "aclVersion" + 1 WHERE id = :'org';`,
     {
       org: org.id,
-      user: login.user.id,
+      user: userId,
       role: id('r'),
       perm: id('p'),
       link: id('l'),
@@ -66,6 +58,7 @@ test('member access: roles, decisions, a veto with its cause, a failed read and 
   }
   const failures: string[] = []
   page.on('pageerror', (error) => failures.push(error.name))
+  await loginViaUi(page, email)
   await ensureAdministrationSession(context, email)
   await page.goto(organizationUi(DEFAULT_LOCALE).url(`/${org.id}/members`))
   await openAccess()
@@ -85,6 +78,7 @@ test('member access: roles, decisions, a veto with its cause, a failed read and 
   await nameRow.getByText(t.whyTitle).click()
   await expect(nameRow).toContainText(t.why.denyWins)
   await expect(dialog.getByText(t.vetoed)).toBeVisible()
+  await expectRenameDenied(email, org)
   await expectNoAxeViolations(page)
 
   // A failed read hides the answer and offers a retry; the next successful read restores it.
@@ -107,3 +101,20 @@ test('member access: roles, decisions, a veto with its cause, a failed read and 
   await expect(page.getByText(capabilities.teamAccessManagement.label)).toBeVisible()
   expect(failures).toEqual([])
 })
+
+async function expectRenameDenied(email: string, organization: { id: string; name: string }) {
+  const { accessToken } = await directApi('auth/login', { email, password: TEST_PASSWORD })
+  const path = `organizations/${organization.id}`
+  const before = await directApi(path, undefined, accessToken)
+  expect(before.name).toBe(organization.name)
+
+  const response = await fetch(`http://127.0.0.1:${activeTarget().ports.api}/api/v1/${path}`, {
+    method: 'PATCH',
+    redirect: 'error',
+    headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Forbidden rename' }),
+  })
+  expect(response.status).toBe(403)
+  const after = await directApi(path, undefined, accessToken)
+  expect(after.name).toBe(organization.name)
+}

@@ -2,11 +2,13 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { observeContextReads, saveContextDiagnostics } from '../support/context-read-diagnostics'
 import { activeTarget } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
+import { preparePasswordAccount } from '../support/password-account'
 
-import { directApi } from './credential-containment.helpers'
 import {
   browserCredentialRequest,
   ensureAdministrationSession,
+  loginViaUi,
   productAdministrationOrigin,
   TEST_PASSWORD,
   uniqueEmail,
@@ -39,17 +41,9 @@ test.afterEach(async ({ page }, info) => {
 async function fixture(page: Page) {
   const origin = activeTarget().origins.product
   const email = uniqueEmail('controlled-fence')
-  const registered = await browserCredentialRequest(page.request, '/api/auth/register', {
-    headers: { origin },
-    data: { email, password: TEST_PASSWORD },
-  })
-  expect(registered.status()).toBe(201)
-  const api = await directApi('auth/login', { email, password: TEST_PASSWORD })
-  const organization = await directApi(
-    'organizations',
-    { name: 'Fence-owned organization' },
-    api.accessToken
-  )
+  const userId = await preparePasswordAccount(email, TEST_PASSWORD)
+  const organization = prepareAdminOrganization(userId, 'Fence-owned organization')
+  await loginViaUi(page, email)
   const ui = organizationUi()
   const adminOrigin = productAdministrationOrigin()
   await ensureAdministrationSession(page.context(), email)
@@ -61,7 +55,7 @@ async function fixture(page: Page) {
     origin: adminOrigin,
     separate: adminOrigin !== origin,
     email,
-    actor: api.user,
+    actor: { id: userId },
     organization,
     ui,
   }

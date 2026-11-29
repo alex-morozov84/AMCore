@@ -1,48 +1,33 @@
 import { expect, test } from '@playwright/test'
 
 import { waitForAnimationsToFinish } from '../shared/axe'
+import { expectDocumentCsp, observeCspViolations } from '../shared/enforcing-csp'
 import { isProductHome, messages, productPath } from '../shared/product-settings'
+import { activeTarget } from '../support/managed-target.mjs'
+import { preparePasswordAccount } from '../support/password-account'
 
-import { registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, TEST_PASSWORD, uniqueEmail } from './helpers'
 
 /** Check enforcing CSP against the production standalone server, including real navigation. */
 test('production build: no CSP violations during normal navigation', async ({ page }) => {
-  const violations: string[] = []
-  await page.exposeFunction('__reportCspViolation', (detail: string) => violations.push(detail))
-  await page.addInitScript(() => {
-    document.addEventListener('securitypolicyviolation', (event) => {
-      // @ts-expect-error -- exposed by exposeFunction above
-      window.__reportCspViolation(`${event.violatedDirective}: ${event.blockedURI}`)
-    })
-  })
+  const violations = await observeCspViolations(page)
 
-  await page.goto(productPath('/login'))
-  await page.waitForLoadState('networkidle')
+  const path = productPath('/login')
+  await expectDocumentCsp(await page.goto(path), new URL(path, activeTarget().origins.product))
+  const email = page.getByRole('textbox', { name: messages.auth.email, exact: true })
+  await expect(email).toBeVisible()
+  await email.fill('not-an-email')
+  await page.getByRole('button', { name: messages.auth.login, exact: true }).click()
+  await expect(email).toHaveAttribute('aria-invalid', 'true')
 
   expect(violations, `unexpected CSP violations: ${violations.join(', ')}`).toHaveLength(0)
 })
 
 test('production build: every inline <script> the server returns carries the CSP nonce', async ({
-  request,
+  page,
 }) => {
-  const response = await request.get(productPath('/login'))
-  const csp =
-    response.headers()['content-security-policy-report-only'] ??
-    response.headers()['content-security-policy']
-  expect(csp).toBeTruthy()
-
-  const nonce = csp!.match(/'nonce-([^']+)'/)?.[1]
-  expect(nonce).toBeTruthy()
-
-  const html = await response.text()
-  const scriptTags = html.match(/<script\b[^>]*>/gi) ?? []
-  expect(scriptTags.length).toBeGreaterThan(0)
-
-  const withoutThisNonce = scriptTags.filter((tag) => !tag.includes(`nonce="${nonce}"`))
-  expect(
-    withoutThisNonce,
-    `bare or mismatched script tags: ${JSON.stringify(withoutThisNonce)}`
-  ).toHaveLength(0)
+  const path = productPath('/login')
+  await expectDocumentCsp(await page.goto(path), new URL(path, activeTarget().origins.product))
 })
 
 test('production build: theme still applies before paint under the real CSP, no flash', async ({
@@ -60,18 +45,14 @@ test('production build: the authenticated dashboard (sidebar style= attributes i
   page,
 }) => {
   // The authenticated shell exercises sidebar markup absent from the public login page.
-  const violations: string[] = []
-  await page.exposeFunction('__reportCspViolation', (detail: string) => violations.push(detail))
-  await page.addInitScript(() => {
-    document.addEventListener('securitypolicyviolation', (event) => {
-      // @ts-expect-error -- exposed by exposeFunction above
-      window.__reportCspViolation(`${event.violatedDirective}: ${event.blockedURI}`)
-    })
-  })
+  const violations = await observeCspViolations(page)
 
-  await registerViaUi(page, uniqueEmail('csp-dashboard'), { name: 'E2E Test' })
+  const email = uniqueEmail('csp-dashboard')
+  await preparePasswordAccount(email, TEST_PASSWORD, { name: 'E2E Test' })
+  await loginViaUi(page, email)
+  const path = productPath().replace(/\/$/, '') || '/'
+  await expectDocumentCsp(await page.goto(path), new URL(path, activeTarget().origins.product))
   await expect(page).toHaveURL(isProductHome)
-  await page.waitForLoadState('networkidle')
 
   // Also exercises the mobile Sheet variant (a second, structurally
   // different sidebar render) while we have a real authenticated session.

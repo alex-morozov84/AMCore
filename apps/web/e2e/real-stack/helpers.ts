@@ -8,23 +8,25 @@ import {
   resetBrowserProbeDomainBudget,
   resetMfaDomainSourceBudgets,
 } from '../support/mfa-domain-fixture.mjs'
+import { preparePasswordAccount } from '../support/password-account'
 
-/**
- * Real-stack specs register a fresh real account through `apps/api` on
- * every run instead of seeding/cleaning up rows directly — this lane's
- * whole point is exercising the real registration/auth path, and a unique
- * email per run means tests never collide with each other or with a
- * previous run's leftover data. The CI job's Postgres container is
- * ephemeral (destroyed with the job), so there's nothing to clean up
- * there; a persistent local dev database accumulates test accounts the
- * same way any local manual testing would.
- */
+/** Use a new test identity on each attempt, including Playwright retries. */
 export function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@e2e.amcore.test`
 }
 
 /** Satisfies `registerSchema`: min 8 chars, an uppercase letter, a digit. */
 export const TEST_PASSWORD = 'Test1234Secure'
+
+/** Prepare an isolated actor when the scenario starts with an existing account. */
+export async function signInPreparedAccount(
+  page: Page,
+  email: string,
+  options: { name?: string } = {}
+) {
+  await preparePasswordAccount(email, TEST_PASSWORD, options)
+  await loginViaUi(page, email)
+}
 
 /**
  * `name` is genuinely optional (`registerSchema`, `packages/shared`) — the

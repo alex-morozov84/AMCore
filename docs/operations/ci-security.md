@@ -165,6 +165,46 @@ that still collects a case as mandatory cannot authorize its omission.
 API E2E retention checks suite files. Review changes to assertions inside a
 suite file as ordinary test changes.
 
+#### Replace a mandatory browser case in a fork
+
+Use this procedure when a product splits or replaces a mandatory base case.
+Ordinary cases stay in the automatic inventory. For a rename that preserves
+the behavior and stays in the same lane, keep its existing `case-id` annotation.
+If the test has no stable ID, or if its lane changes, use the same procedure
+with one successor when the old identity disappears.
+
+1. Identify the base case and its lane from the CI planning diagnostic.
+2. Give each successor an accurate title and a unique `case-id` annotation.
+   Confirm the product's configured CI plan runs each successor in its lane.
+   With product administration on a separate host, a `product-admin-real-stack`
+   profile can opt into configured CI with `configured: true` in
+   `scripts/product-admin-e2e-plan.mjs`. Use a fixture that preserves product
+   build settings and a Playwright config that selects its declared files.
+   With product administration under a path, use an ordinary `real-stack` lane.
+3. Add one entry in `apps/web/e2e/case-replacements.json`. Use the base case ID
+   from the diagnostic, or use `case-id:<annotation>` for a stable ID.
+   Explain which guarantees the successors cover in `guarantees`.
+
+```json
+[
+  {
+    "source": { "lane": "configured-standard", "id": "<base-case-id>" },
+    "successors": [
+      { "lane": "configured-standard", "id": "case-id:member-login-logout" },
+      { "lane": "portal-invitation", "id": "case-id:invited-member-registration" }
+    ],
+    "guarantees": "Sign in, lose protected access after logout, and create an account by invitation."
+  }
+]
+```
+
+4. Review the successor assertions against the stated guarantees. The plan
+   validates the collected cases. The aggregate check validates their results
+   from the same run and attempt.
+5. Keep accepted entries in source control. A later PR can replace a successor
+   by adding a new entry for it. Removing an accepted entry or its lane fails
+   planning when the mandatory coverage is lost.
+
 ### CI after delivery
 
 CI tests a PR against its base. On main, **CI selection** credits a successful

@@ -68,7 +68,9 @@ export async function configuration(m) {
         ? 'false'
         : 'true',
     ORG_SELF_SERVICE_CREATION_ENABLED:
-      isOrganizationMailFixture(m) || closedCreationProfiles.includes(m.fixtureProfile)
+      isOrganizationMailFixture(m) ||
+      m.fixtureProfile === closedSignupOAuthProfile ||
+      closedCreationProfiles.includes(m.fixtureProfile)
         ? 'false'
         : 'true',
     ...(isOrganizationMailFixture(m) ? { AMCORE_SETUP_MAIL_CAPTURE_KEY: m.mailCaptureKey } : {}),
@@ -242,7 +244,10 @@ export function validateModel(m) {
   assertAppleOAuthFixture(m)
   if (m.fixtureProfile === closedSignupOAuthProfile) {
     for (const name of ['api', 'worker']) {
-      if (m.model.services[name].environment.AUTH_PUBLIC_SIGNUP_ENABLED !== 'false')
+      if (
+        m.model.services[name].environment.AUTH_PUBLIC_SIGNUP_ENABLED !== 'false' ||
+        m.model.services[name].environment.ORG_SELF_SERVICE_CREATION_ENABLED !== 'false'
+      )
         throw new Error('Closed signup OAuth fixture policy changed')
     }
   }

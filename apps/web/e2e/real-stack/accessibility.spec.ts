@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test'
 
 import { expectNoAxeViolations, waitForAnimationsToFinish } from '../shared/axe'
 import { isProductHome, messages, productPath } from '../shared/product-settings'
+import { preparePasswordAccount } from '../support/password-account'
 
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, TEST_PASSWORD, uniqueEmail } from './helpers'
 import { waitForSessionTransitions } from './sessions-readability'
 
 /**
@@ -13,7 +14,9 @@ import { waitForSessionTransitions } from './sessions-readability'
  */
 
 test('the authenticated dashboard has no axe violations', async ({ page }) => {
-  await registerViaUi(page, uniqueEmail('axe-dashboard'), { name: 'E2E Test' })
+  const email = uniqueEmail('axe-dashboard')
+  await preparePasswordAccount(email, TEST_PASSWORD, { name: 'E2E Test' })
+  await loginViaUi(page, email)
   await expect(page).toHaveURL(isProductHome)
 
   await expectNoAxeViolations(page)
@@ -24,7 +27,8 @@ test('the sessions page has no axe violations, including with the row-actions me
   browser,
 }) => {
   const email = uniqueEmail('axe-sessions')
-  await registerViaUi(page, email, { name: 'E2E Test' })
+  await preparePasswordAccount(email, TEST_PASSWORD, { name: 'E2E Test' })
+  await loginViaUi(page, email)
   await expect(page).toHaveURL(isProductHome)
 
   await page.goto(productPath('/settings/sessions'))
