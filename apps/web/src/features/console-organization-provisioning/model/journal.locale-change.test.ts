@@ -76,7 +76,7 @@ describe('provisioning journal after the served languages changed', () => {
   })
   it('still discards a command that names no shipped catalogue', () => {
     const value = JSON.parse(JSON.stringify(row(create('en'))))
-    value.pending.input.inviteLocale = 'de'
+    value.pending.input.inviteLocale = '!'
     localStorage.setItem(key, JSON.stringify(value))
     expect(readProvisioningJournal('a'.repeat(64), 'operator', 'create')).toBeUndefined()
   })

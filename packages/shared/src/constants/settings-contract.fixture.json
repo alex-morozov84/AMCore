@@ -26,7 +26,7 @@
       },
       {
         "name": "enabled names a locale with no catalogue",
-        "file": { "version": 1, "enabled": ["en", "de"], "default": "en" }
+        "file": { "version": 1, "enabled": ["en", "!"], "default": "en" }
       },
       {
         "name": "enabled is not a list",
@@ -38,7 +38,7 @@
       },
       {
         "name": "default has no catalogue",
-        "file": { "version": 1, "enabled": ["en"], "default": "de" }
+        "file": { "version": 1, "enabled": ["en"], "default": "!" }
       },
       { "name": "default is missing", "file": { "version": 1, "enabled": ["en"] } },
       { "name": "not an object", "file": ["en"] }

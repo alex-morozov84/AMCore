@@ -74,7 +74,7 @@ describe('provisioning recovery journal', () => {
     const input = row()
     delete input.pending
     const stored = JSON.parse(JSON.stringify(input))
-    stored.draft.inviteLocale = 'de'
+    stored.draft.inviteLocale = '!'
     localStorage.setItem(key, JSON.stringify(stored))
     const restored = readProvisioningJournal(input.binding, input.actorId, 'create')
     expect(restored?.draft.inviteLocale).toBe(DEFAULT_LOCALE)
