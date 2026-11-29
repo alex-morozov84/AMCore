@@ -55,18 +55,25 @@ the correction, runs the smallest relevant checks and checks documentation
 impact. For a visible UI fix, verify the working screen and give the owner
 the address, action and expected result. Wait for another owner acceptance
 only if the owner asked or the change needs a material new decision.
-Have an independent reviewer check the finished candidate. If no reviewer
-is available, keep that step open in the task. Self-review can support the
-candidate.
+Have an independent reviewer [check the finished candidate](#check-the-operation-in-review).
+If no reviewer is available, keep that step open in the task. Self-review can
+support the candidate.
 
 ### Plan a consequential change
 
 Use this route for new user journeys, access rules, shared contracts,
 architecture or data changes. The owner appoints an author and an independent
-reviewer. An independent agent session can fill the reviewer role.
+reviewer. If the owner has not chosen a reviewer, ask before involving anyone.
+Offer an independent agent or a separate session provided by the owner.
+For a separate session, give the owner a neutral brief ready to forward.
 
 1. Give both a neutral brief. The author investigates existing behavior and
-   options. The reviewer researches independently before reading the proposal.
+   options. Before implementation, find a working example for each new or
+   substantially changed operation. Point to the code that ensures the behavior
+   and explain what to reuse or adapt. One example may cover several operations.
+   If no example fits, show the closest relevant code or guide, explain the gap
+   and specify how to verify the proposed behavior. The reviewer researches
+   independently before reading the proposal.
 2. Compare findings. The author consolidates the outcome, scope, alternatives,
    risks and checks. The reviewer checks the plan, then the owner decides
    material choices and authorizes implementation. If scope grows, pause that
@@ -78,8 +85,9 @@ reviewer. An independent agent session can fill the reviewer role.
    accessibility, viewports and languages. Record what the owner accepted.
    Before final review, record acceptance of the preview or the owner's explicit
    decision to skip it.
-4. The reviewer checks the whole result at the exact base and head. Record
-   separate verdicts for product behavior and documentation. After fixes,
+4. The reviewer [checks the whole result](#check-the-operation-in-review) at the exact
+   base and head. Record separate verdicts for product behavior and
+   documentation. After fixes,
    review the affected behavior and interactions on the new revision.
 
 See the [plan and review example](examples/plan-and-review.md).
@@ -106,6 +114,13 @@ process. Follow the product's selected team process for approval and handoff.
    same preview, keep the worktree, stand ID and data. Tell the owner when
    the saved link or installed icon is ready again.
 
+### Check the operation in review
+
+For each new or changed operation, independently trace the main risk from its
+trigger to an observable result on the reviewed revision. Record the condition,
+expected result and evidence. Say when a check is only proposed. Use the working
+example when one fits. Otherwise, trace the agreed contract in the candidate.
+
 ### Run two pairs in parallel
 
 Agree owners, a known base, shared contracts and integration order up front.
@@ -116,10 +131,18 @@ a separate checkout. Avoid touching another task's Git index or services.
 
 Overlapping migrations or API semantics can require ordering even when files
 differ. Put the dependency in the queue. When the first change lands,
-synchronize the second task and retest affected interactions. To transfer work,
-give the next contributor the task, authority, checkout, branch, base/head,
+synchronize the second task and retest affected interactions. When a transfer
+involves parallel branches or a shared stand, give the next contributor the task, authority, checkout, branch, base/head,
 observed checks, stand ownership, limits and next action. The new contributor
 uses that record to continue.
+
+For a routine handoff, use a current task card, accessible materials and a
+clear next action. Check that the recipient can reach the agreed plan and
+design from their own checkout. If they need the prototype, link its exact
+version and say how to open it. Otherwise record the agreed design and how to
+check it. Before asking the owner to choose a design, check that they can open
+each option you present. If publication is deferred, use an authorized way to
+share the materials locally.
 
 ## Verify the result and the instructions
 

@@ -269,6 +269,14 @@ confirm Actions enablement and Dependabot state during the first actual run.
    For browser tests, open the assigned group from **Web E2E plan**, then search
    **Run isolated E2E lane** by test title. Record one inherited test and one
    product test, their results, and **CI required** from the same run and attempt.
+   Compare with the product PR base. If the product already replaced a starter
+   scenario and the base collects only the product's access refusal case, keep
+   that case runnable in its lane with the same identity. The ordinary
+   comparison keeps it mandatory. Remove any local exception for the old
+   starter case once it no longer appears in the product base. Keep declarations
+   already accepted in `case-replacements.json`. Use the
+   [replacement procedure](ci-security.md#replace-a-mandatory-browser-case-in-a-fork)
+   if this update replaces a case that still runs in the base.
    If CI names a spec without an executor, see [test selection](ci-security.md#selection-modes).
    Share test names and outcomes. Review and redact logs before sharing them.
    After delivery, open **CI selection** on product main. It links the successful

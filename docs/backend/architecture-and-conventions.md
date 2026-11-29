@@ -201,8 +201,11 @@ watch mode and checks against the built package.
 
 - **Service** — own the Prisma access and **map raw Prisma rows to the shared
   response type**. Do not return Prisma entities from a handler; return a value typed
-  to the shared contract (pattern: `api-keys.service.ts` → `findAllForUser` maps
-  `keys.map((k) => ({ ... }))` into `ApiKeyListResponse`).
+  to the shared contract. For a list owned by the current user, trace
+  [`findAll`](../../apps/api/src/core/api-keys/api-keys.controller.ts) into
+  [`findAllForUser`](../../apps/api/src/core/api-keys/api-keys.service.ts).
+  Check where the user ID comes from, how the owner filter scopes the rows and
+  total, how the query bounds the page, and which fields the service returns.
 
 - **Controller** — declare the accepted auth types, matching Swagger auth metadata,
   and a **typed success response** on every public handler:
@@ -256,6 +259,8 @@ capability out of the starter access truth tables.
 
 Organization handlers additionally opt into the scoped
 [context boundary and own-method policy](../auth/organization-context.md#authorization-freshness-and-extension).
+Run the [quick controller check](../auth/organization-context.md#check-a-new-controller)
+before starting the app.
 Resolve the target after credential/current-privilege admission and before the
 single ability build. Keep business record/field/tenant checks in the domain;
 context metadata does not replace them. Other public/personal handlers do not

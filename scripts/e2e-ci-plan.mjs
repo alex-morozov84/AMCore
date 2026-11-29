@@ -1,5 +1,5 @@
 import { readAdminConsoleSettings } from './lib/settings-files.mjs'
-import { productAdminCiLanes } from './product-admin-e2e-plan.mjs'
+import { productAdminCiLanes, productAdminE2ePlans } from './product-admin-e2e-plan.mjs'
 import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -44,7 +44,10 @@ export function ciLanes(root, { configured = false, upstream = false } = {}) {
   return [
     ...native,
     ...variants.filter(
-      (lane) => !lane.startsWith('path-') && !native.includes(`configured-${lane}`)
+      (lane) =>
+        !lane.startsWith('path-') &&
+        !native.includes(lane) &&
+        !native.includes(`configured-${lane}`)
     ),
   ]
 }
@@ -59,6 +62,13 @@ export function requireBrowserTestOwner(root, files, role) {
     )
       continue
     const folder = file.split('/')[3]
+    if (
+      Object.values(productAdminE2ePlans).some(
+        (plan) =>
+          plan.configured && plan.files.some((name) => file === `apps/web/e2e/${plan.lane}/${name}`)
+      )
+    )
+      continue
     if (folder === 'real-stack' && !file.endsWith('/product-admin-oauth-path.spec.ts')) continue
     if (['mocked', 'server-mocked'].includes(folder)) continue
     if (folder === 'console-real-stack' && readAdminConsoleSettings(root).mode === 'host') continue
@@ -75,6 +85,9 @@ export function configuredLanes(root) {
   if (selectedFiles(root, 'disruptive').length) lanes.push('configured-disruptive')
   if (readAdminConsoleSettings(root).mode === 'host') lanes.push('configured-console')
   lanes.push('configured-mocked')
+  lanes.push(
+    ...Object.keys(productAdminE2ePlans).filter((lane) => productAdminE2ePlans[lane].configured)
+  )
   return lanes
 }
 

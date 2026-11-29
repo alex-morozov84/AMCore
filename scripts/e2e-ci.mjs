@@ -90,14 +90,16 @@ async function browserLane(lane, epoch) {
   const { run, cleanEnvironment, stopChildren } = await import('./stand/process.mjs')
   const operation = await cancellation()
   const args = ['scripts/stand.mjs', 'e2e', '--id', operation.standId, '--lane', 'mocked']
-  if (lane.startsWith('path-')) args.splice(5, 1, 'real-stack', '--ci-group', lane.slice(5))
-  if (lane.startsWith('configured-'))
+  const fixed = fixedBrowserProfile(lane)
+  if (!fixed && lane.startsWith('path-'))
+    args.splice(5, 1, 'real-stack', '--ci-group', lane.slice(5))
+  if (!fixed && lane.startsWith('configured-'))
     args.splice(4, args.length - 4, ...configuredArguments(root, lane))
   const fixture = lane === consoleFixtureLane ? consoleFixture(root) : undefined
   if (fixture) args.splice(5, 1, fixture.project, '--fixture', fixture.name, '--', ...fixture.args)
-  const fixed = fixedBrowserProfile(lane)
   if (fixed) {
     args.splice(5, 1, fixed.lane, ...(fixed.fixture ? ['--fixture', fixed.fixture] : []))
+    if (configured && fixed.configured) args.push('--settings-policy', 'preserve')
     if (fixed.files) args.push('--', ...fixed.files)
   }
   const mocked = args[5] === 'mocked'

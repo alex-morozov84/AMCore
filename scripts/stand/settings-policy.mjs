@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
+import { productAdminE2ePlans } from '../product-admin-e2e-plan.mjs'
 
 export async function sourceSettings(root) {
   return Object.fromEntries(
@@ -67,21 +68,31 @@ function assertConfiguredTransport(m, settings) {
   for (const origin of origins.slice(1)) assert.equal(new URL(origin).protocol, 'https:')
 }
 
+function configuredFixture(fixture, lane) {
+  return Object.values(productAdminE2ePlans).some(
+    (plan) => plan.configured && plan.fixture === fixture && (!lane || plan.lane === lane)
+  )
+}
+
 export function assertPreserveRequest(policy, fixture, topology, choices) {
   if (!['preserve', 'variant'].includes(policy)) throw new Error('Invalid settings policy')
-  const topologyFixture = fixture && !['default', 'user'].includes(fixture)
+  const topologyFixture =
+    fixture && !['default', 'user'].includes(fixture) && !configuredFixture(fixture)
   if (policy === 'preserve' && (topologyFixture || (topology && topology !== choices.topology)))
     throw new Error('Preserved settings cannot use a topology variant or fixture')
 }
 
 /** Admit native transport before allocating a stand or contacting its engine. */
-export function preservedTopology(lane, choices) {
+export function preservedTopology(lane, choices, fixture) {
   if (
     lane === 'console-real-stack' &&
     (!choices.consoleEnabled || choices.consoleTopology !== 'host')
   )
     throw new Error('Native Console lane requires enabled host source settings')
-  if (lane === 'product-admin-real-stack')
+  if (
+    lane === 'product-admin-real-stack' &&
+    (!choices.productAdminHost || !configuredFixture(fixture, lane))
+  )
     throw new Error('Native product checks use real-stack, not starter staff fixtures')
   if (lane === 'mocked' && choices.topology === 'host' && !process.env.AMCORE_MOCK_TLS_DIR)
     throw new Error('Native mocked host transport is not prepared')

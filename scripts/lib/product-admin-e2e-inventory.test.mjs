@@ -5,9 +5,10 @@ import { matchesGlob } from 'node:path'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { assertPreserveRequest, preservedTopology } from '../stand/settings-policy.mjs'
 
 import { productAdminCiLanes, productAdminE2ePlans } from '../product-admin-e2e-plan.mjs'
-import { ciLanes, specFiles } from '../e2e-ci-plan.mjs'
+import { ciLanes, requireBrowserTestOwner, specFiles } from '../e2e-ci-plan.mjs'
 
 function profileConfig(plan) {
   const filename = `apps/web/playwright.${plan.lane}.config.ts`
@@ -104,4 +105,27 @@ test('actual staff collection fails on missing, extra or duplicate discovered te
     [...tests, { id: 'extra', file: 'e2e/product-admin-real-stack/extra.spec.ts' }],
   ])
     assert.throws(() => assertProfileInventory(broken, plan))
+})
+
+test('a configured staff profile owns its files and preserves product transport', () => {
+  const root = process.cwd()
+  const profile = productAdminE2ePlans['staff-invitation']
+  const file = `apps/web/e2e/${profile.lane}/${profile.files[0]}`
+  const choices = { topology: 'host', productAdminHost: true, consoleEnabled: false }
+  const plan = { configured: true }
+  assert.throws(() => requireBrowserTestOwner(root, [file], 'downstream-product'), /No configured/)
+  assert.throws(() => preservedTopology(profile.lane, choices, profile.fixture), /Native product/)
+  profile.configured = true
+  try {
+    assert.ok(ciLanes(root, plan).includes('staff-invitation'))
+    assert.doesNotThrow(() => requireBrowserTestOwner(root, [file], 'downstream-product'))
+    assert.doesNotThrow(() => assertPreserveRequest('preserve', profile.fixture, 'host', choices))
+    assert.equal(preservedTopology(profile.lane, choices, profile.fixture), 'host')
+    assert.throws(() =>
+      preservedTopology(profile.lane, { ...choices, productAdminHost: false }, profile.fixture)
+    )
+    assert.throws(() => assertPreserveRequest('preserve', profile.fixture, 'path', choices))
+  } finally {
+    delete profile.configured
+  }
 })

@@ -1,4 +1,5 @@
 import { consoleFixture, consoleFixtureLane } from '../e2e-ci-plan.mjs'
+import { productAdminE2ePlans } from '../product-admin-e2e-plan.mjs'
 import { assertCompiledSettings } from './settings-policy.mjs'
 import { standDeadline } from '../lib/lighthouse-deadlines.mjs'
 import { toolingFingerprint, compiledFingerprint } from '../lighthouse/reuse.mjs'
@@ -63,13 +64,21 @@ export async function test(m, lane, token, extra = [], group, auditOnly = false)
       ? JSON.parse(process.env.AMCORE_BROWSER_EVIDENCE)
       : undefined
     const fixture = evidence?.lane === consoleFixtureLane ? consoleFixture(m.worktree) : undefined
-    if (evidence?.configured) options.env.AMCORE_CONFIGURED_CASES = '1'
+    const staffPlan = evidence?.configured ? productAdminE2ePlans[evidence.lane] : undefined
+    const staff = staffPlan?.configured ? staffPlan : undefined
+    const configured = evidence?.configured && !staff
+    if (configured) options.env.AMCORE_CONFIGURED_CASES = '1'
     const reportFile = join(tmp, 'browser-evidence.json')
     if (evidence) {
       if (fixture) {
         assert.equal(m.fixtureProfile, fixture.name)
         assert.equal(lane, fixture.project)
         assert.deepEqual(extra, fixture.args)
+      } else if (staff) {
+        assert.equal(m.settingsPolicy, 'preserve')
+        assert.equal(m.fixtureProfile, staff.fixture)
+        assert.equal(lane, staff.lane)
+        assert.deepEqual(extra, staff.files)
       } else assert.equal(m.settingsPolicy, 'preserve', 'S0 evidence requires preserved settings')
       await assertCompiledSettings(m, evidence.configured && !fixture, fixture?.name)
       options.env.AMCORE_BROWSER_REPORT = JSON.stringify({ ...evidence, file: reportFile })
@@ -80,8 +89,8 @@ export async function test(m, lane, token, extra = [], group, auditOnly = false)
           options,
           lane,
           evidence.expected,
-          evidence.configured,
-          fixture?.args
+          configured,
+          fixture?.args ?? staff?.files
         )
       else await profileInventory(m, lane, options, extra)
     }

@@ -5,8 +5,7 @@ import { expect, test } from '@playwright/test'
 
 import { activeTarget } from '../support/managed-target.mjs'
 
-import { browserCredentialRequest, TEST_PASSWORD, uniqueEmail } from './helpers'
-import { readEntry, rewriteEntry, type VaultEntry } from './redis-outage-support'
+import { readEntry, rewriteEntry, signedIn, type VaultEntry } from './redis-outage-support'
 
 function tokenTimes(entry: VaultEntry): { iat: number; exp: number } {
   return JSON.parse(Buffer.from(entry.accessToken.split('.')[1]!, 'base64url').toString('utf8'))
@@ -14,16 +13,9 @@ function tokenTimes(entry: VaultEntry): { iat: number; exp: number } {
 
 test('protected access uses the deadline from the API-issued access token', async ({ context }) => {
   const target = activeTarget()
-  const origin = target.origins.product
-  const registration = await browserCredentialRequest(context.request, '/api/auth/register', {
-    headers: { origin },
-    data: { email: uniqueEmail('token-expiry'), password: TEST_PASSWORD },
-  })
-  expect(registration.status()).toBe(201)
-  const session = (await context.cookies()).find((cookie) => cookie.name === 'amcore_session')
-  if (!session) throw new Error('Test session cookie missing')
+  const session = await signedIn(context, target.origins.product)
 
-  const before = await readEntry(session.value)
+  const before = await readEntry(session)
   if (!before) throw new Error('Test session missing before protected access')
   const { iat, exp } = tokenTimes(before)
   const lifetime = exp - iat
@@ -35,11 +27,11 @@ test('protected access uses the deadline from the API-issued access token', asyn
 
   if (lifetime > 30) {
     // Simulate a retained vault entry with a stale timestamp and a still-fresh JWT.
-    await rewriteEntry(session.value, (entry) => ({ ...entry, accessTokenExpiresAt: 0 }))
+    await rewriteEntry(session, (entry) => ({ ...entry, accessTokenExpiresAt: 0 }))
   }
 
   expect((await context.request.get('/api/auth/me')).status()).toBe(200)
-  const after = await readEntry(session.value)
+  const after = await readEntry(session)
   if (!after) throw new Error('Test session missing after protected access')
 
   if (lifetime === 30) {

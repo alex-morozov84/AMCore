@@ -16,6 +16,8 @@ versions they name. For current source-update instructions, see
 
 - Open a managed HTTPS portal preview on a private Wi-Fi network from macOS.
 
+- Declare replacements for mandatory browser cases in product forks and verify each successor in CI.
+
 - Select additional registered site languages and edit their metadata in the product setup wizard.
 
 ### Fixed

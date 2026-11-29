@@ -1,6 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { type Page, test } from '@playwright/test'
 
-import { productPath } from '../shared/product-settings'
+import { messages, productPath } from '../shared/product-settings'
+import { expectProtectedRedirect } from '../shared/protected-navigation'
+import { activeTarget } from '../support/managed-target.mjs'
 
 /**
  * `requireSession()` (`shared/api/bff/dal.ts`) is the real auth gate — not
@@ -12,13 +14,22 @@ import { productPath } from '../shared/product-settings'
 test('an unauthenticated visitor is redirected to login from the dashboard root', async ({
   page,
 }) => {
-  await page.goto(productPath())
-  await expect(page).toHaveURL((url) => url.pathname === productPath('/login'))
+  await expectGuestRedirect(page, '/', messages.dashboard.welcome)
 })
 
 test('an unauthenticated visitor is redirected to login from the sessions page', async ({
   page,
 }) => {
-  await page.goto(productPath('/settings/sessions'))
-  await expect(page).toHaveURL((url) => url.pathname === productPath('/login'))
+  await expectGuestRedirect(page, '/settings/sessions', messages.sessions.title)
 })
+
+async function expectGuestRedirect(page: Page, path: string, heading: string) {
+  const origin = activeTarget().origins.product
+  await expectProtectedRedirect(
+    page,
+    new URL(productPath(path), origin),
+    new URL(productPath('/login'), origin),
+    page.getByRole('button', { name: messages.auth.login, exact: true }),
+    page.getByRole('heading', { name: heading, exact: true })
+  )
+}

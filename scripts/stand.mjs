@@ -92,7 +92,7 @@ if (lane === 'product-admin-real-stack') topology = 'host'
 lanes.push('console-real-stack')
 if (lane === 'console-real-stack') topology = 'host'
 if (settingsPolicy === 'preserve' && ['up', 'preview', 'e2e'].includes(action))
-  topology = preservedTopology(lane, await projectChoices(root))
+  topology = preservedTopology(lane, await projectChoices(root), fixture)
 const id = value('--id', action === 'e2e' ? `e2e-${randomUUID()}` : 'preview')
 if (id === localDispatchId) throw new Error('Use pnpm local recover for the local dispatcher')
 // Explicit risk acceptance for a build whose Docker export is not proved finished;
