@@ -5,7 +5,7 @@ import { test } from '../shared/auth-test'
 import { expectNoAxeViolations } from '../shared/axe'
 import { messages as authCopy, messagesForLocale, productPath } from '../shared/product-settings'
 
-const alternate = SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE)
+const hintLocale = SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
 
 async function expectPasswordHint(page: Page, locale: CatalogueLocale) {
   const input = page.locator('input[type="password"]')
@@ -87,18 +87,16 @@ test('register form rejects a weak password without calling the BFF', async ({ p
   expect(registerRequestSeen).toBe(false)
 })
 
-if (alternate) {
-  test(
-    'registration password hint uses the alternate language configured for the fork',
-    {
-      annotation: { type: 'case-id', description: 'registration-password-hint' },
-    },
-    async ({ page }) => {
-      await page.goto(productPath('/register', alternate))
-      await expectPasswordHint(page, alternate)
-    }
-  )
-}
+test(
+  'registration password hint uses a language configured for the fork',
+  {
+    annotation: { type: 'case-id', description: 'registration-password-hint' },
+  },
+  async ({ page }) => {
+    await page.goto(productPath('/register', hintLocale))
+    await expectPasswordHint(page, hintLocale)
+  }
+)
 
 test('reset form explains the password rule and rejects a weak password locally', async ({
   page,
@@ -119,24 +117,22 @@ test('reset form explains the password rule and rejects a weak password locally'
   expect(resetRequestSeen).toBe(false)
 })
 
-if (alternate) {
-  test(
-    'reset password hint uses the alternate language configured for the fork and is absent without a token',
-    {
-      annotation: { type: 'case-id', description: 'reset-password-hint' },
-    },
-    async ({ page }) => {
-      await page.goto(productPath(`/reset-password?token=${'a'.repeat(64)}`, alternate))
-      await expectPasswordHint(page, alternate)
+test(
+  'reset password hint uses a language configured for the fork and is absent without a token',
+  {
+    annotation: { type: 'case-id', description: 'reset-password-hint' },
+  },
+  async ({ page }) => {
+    await page.goto(productPath(`/reset-password?token=${'a'.repeat(64)}`, hintLocale))
+    await expectPasswordHint(page, hintLocale)
 
-      await page.goto(productPath('/reset-password', alternate))
-      await expect(page.locator('input[type="password"]')).toHaveCount(0)
-      await expect(
-        page.getByText(messagesForLocale(alternate).auth.passwordRequirements, { exact: true })
-      ).toHaveCount(0)
-    }
-  )
-}
+    await page.goto(productPath('/reset-password', hintLocale))
+    await expect(page.locator('input[type="password"]')).toHaveCount(0)
+    await expect(
+      page.getByText(messagesForLocale(hintLocale).auth.passwordRequirements, { exact: true })
+    ).toHaveCount(0)
+  }
+)
 
 test('valid reset submission reaches the BFF and replaces the form on success', async ({
   page,
