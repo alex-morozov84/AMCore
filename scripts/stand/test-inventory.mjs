@@ -12,11 +12,22 @@ const flatten = (suites, directory = 'real-stack') =>
         const skip = test.annotations?.find(
           ({ type, description }) => type === 'skip' && description?.trim()
         )
+        const stableIds = test.annotations?.filter(({ type }) => type === 'case-id') ?? []
+        assert.ok(stableIds.length <= 1, `Multiple case-id annotations: ${spec.title}`)
+        const stableId = stableIds[0]?.description
+        if (stableIds.length) {
+          assert.match(
+            stableId ?? '',
+            /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/,
+            'Invalid case-id annotation'
+          )
+        }
         return {
           id: `${spec.id}:${test.projectName}`,
           file: directory === 'mocked' ? `e2e/${spec.file}` : `e2e/${directory}/${spec.file}`,
           title: spec.title,
           caseId: spec.id,
+          ...(stableId ? { stableId } : {}),
           ...(test.expectedStatus === 'skipped' && skip ? { skipReason: skip.description } : {}),
           expectedStatus: test.expectedStatus,
         }

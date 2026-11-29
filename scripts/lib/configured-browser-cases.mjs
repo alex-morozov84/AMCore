@@ -20,10 +20,46 @@ function knownInapplicability(reason, settings, existingFixtureCase = false) {
   }
 }
 
+// Recognize the pre-annotation listings on older PR bases during migration.
+const legacyStableIds = {
+  'e2e/mocked/login-validation.spec.ts': new Map([
+    ['registration hint is localized in Russian', 'registration-password-hint'],
+    ['reset hint is localized in Russian and absent without a token', 'reset-password-hint'],
+  ]),
+  'e2e/mocked/locale-redirect.spec.ts': new Map([
+    ['redirects "/" to "/en" for an English browser', 'locale-redirect-default-regional'],
+    ['redirects "/" to "/ru" for a Russian browser', 'locale-redirect-alternate-regional'],
+  ]),
+  'e2e/mocked/accessibility.spec.ts': new Map([
+    [
+      'register page keeps one focused notice and has no axe violations after a created account (en, 1280px)',
+      'registration-accessibility-desktop',
+    ],
+    [
+      'register page keeps one focused notice and has no axe violations after a created account (ru, 360px)',
+      'registration-accessibility-mobile',
+    ],
+  ]),
+}
+
+function retainedCaseId(item, legacy = false) {
+  const stableId =
+    item.stableId ?? (legacy ? legacyStableIds[item.file]?.get(item.title) : undefined)
+  return stableId ? `case-id:${stableId}` : item.caseId
+}
+
+function requireUniqueStableIds(lanes) {
+  const ids = Object.values(lanes)
+    .flat()
+    .flatMap(({ stableId }) => (stableId ? [stableId] : []))
+  assert.equal(new Set(ids).size, ids.length, 'Duplicate stable browser case IDs')
+}
+
 export function configuredBrowserCases(root, identity, collection) {
   const { lanes, settings, fixed: _fixed, ...sourceIdentity } = collection
   assert.deepEqual(sourceIdentity, identity, 'Configured collection identity mismatch')
   const expected = configuredLanes(root)
+  requireUniqueStableIds(lanes)
   assert.deepEqual(Object.keys(lanes), expected, 'Configured collection lanes mismatch')
   return Object.fromEntries(
     expected.map((lane) => {
@@ -94,18 +130,21 @@ export function requireConfiguredBaseCases(
   )
   if (upstream) requireFixedCases(fixed, headCollection.fixed)
   assert.ok(lanes?.['configured-standard']?.length, 'Missing configured base cases')
+  requireUniqueStableIds(headCollection.lanes)
   for (const lane of new Set([...Object.keys(lanes), ...Object.keys(headCollection.lanes)])) {
     const cases = lanes[lane] ?? []
     const head = headCollection.lanes[lane] ?? []
     requireRetainedFixtureCases(cases, head, lane)
     const current = new Set(
-      head.filter(({ expectedStatus }) => expectedStatus === 'passed').map(({ caseId }) => caseId)
+      head
+        .filter(({ expectedStatus }) => expectedStatus === 'passed')
+        .map((item) => retainedCaseId(item))
     )
-    const baseIds = new Set(cases.map(({ caseId }) => caseId))
+    const baseIds = new Set(cases.map((item) => retainedCaseId(item, true)))
     const invalidNew = head.filter(
       (item) =>
         item.expectedStatus === 'skipped' &&
-        !baseIds.has(item.caseId) &&
+        !baseIds.has(retainedCaseId(item)) &&
         !knownInapplicability(item.skipReason, settings) &&
         !isFixtureCase(item, fixture)
     )
@@ -115,7 +154,9 @@ export function requireConfiguredBaseCases(
       'New browser skip has no verified prerequisite'
     )
     const missing = cases
-      .filter(({ expectedStatus, caseId }) => expectedStatus === 'passed' && !current.has(caseId))
+      .filter(
+        (item) => item.expectedStatus === 'passed' && !current.has(retainedCaseId(item, true))
+      )
       .map(({ file, title, caseId }) => `${lane}: ${file} — ${title} (${caseId})`)
     assert.ok(
       missing.length === 0,

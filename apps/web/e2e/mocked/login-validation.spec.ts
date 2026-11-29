@@ -88,10 +88,16 @@ test('register form rejects a weak password without calling the BFF', async ({ p
 })
 
 if (alternate) {
-  test('registration hint is localized in the alternate language', async ({ page }) => {
-    await page.goto(productPath('/register', alternate))
-    await expectPasswordHint(page, alternate)
-  })
+  test(
+    'registration password hint uses the alternate language configured for the fork',
+    {
+      annotation: { type: 'case-id', description: 'registration-password-hint' },
+    },
+    async ({ page }) => {
+      await page.goto(productPath('/register', alternate))
+      await expectPasswordHint(page, alternate)
+    }
+  )
 }
 
 test('reset form explains the password rule and rejects a weak password locally', async ({
@@ -114,18 +120,22 @@ test('reset form explains the password rule and rejects a weak password locally'
 })
 
 if (alternate) {
-  test('reset hint is localized in the alternate language and absent without a token', async ({
-    page,
-  }) => {
-    await page.goto(productPath(`/reset-password?token=${'a'.repeat(64)}`, alternate))
-    await expectPasswordHint(page, alternate)
+  test(
+    'reset password hint uses the alternate language configured for the fork and is absent without a token',
+    {
+      annotation: { type: 'case-id', description: 'reset-password-hint' },
+    },
+    async ({ page }) => {
+      await page.goto(productPath(`/reset-password?token=${'a'.repeat(64)}`, alternate))
+      await expectPasswordHint(page, alternate)
 
-    await page.goto(productPath('/reset-password', alternate))
-    await expect(page.locator('input[type="password"]')).toHaveCount(0)
-    await expect(
-      page.getByText(messagesForLocale(alternate).auth.passwordRequirements, { exact: true })
-    ).toHaveCount(0)
-  })
+      await page.goto(productPath('/reset-password', alternate))
+      await expect(page.locator('input[type="password"]')).toHaveCount(0)
+      await expect(
+        page.getByText(messagesForLocale(alternate).auth.passwordRequirements, { exact: true })
+      ).toHaveCount(0)
+    }
+  )
 }
 
 test('valid reset submission reaches the BFF and replaces the form on success', async ({

@@ -57,44 +57,52 @@ const createdAccount = {
   correlationId: 'test-correlation-id',
 }
 
-for (const [index, locale] of SERVED_LOCALES.entries()) {
+const registrationLocales =
+  SERVED_LOCALES.length === 1 ? [...SERVED_LOCALES, ...SERVED_LOCALES] : SERVED_LOCALES
+
+for (const [index, locale] of registrationLocales.entries()) {
   const auth = messagesForLocale(locale).auth
   const size = index === 0 ? { width: 360, height: 780 } : { width: 1280, height: 800 }
-  test(`register page keeps one focused notice and has no axe violations after a created account (${locale}, ${size.width}px)`, async ({
-    page,
-  }) => {
-    let submissions = 0
-    await page.route('**/api/auth/register', (route) => {
-      submissions += 1
-      return route.fulfill({
-        status: 503,
-        contentType: 'application/json',
-        body: JSON.stringify(createdAccount),
+  const stableId = ['registration-accessibility-mobile', 'registration-accessibility-desktop'][
+    index
+  ]
+  test(
+    `register page keeps one focused notice and has no axe violations after a created account (${locale}, ${size.width}px)`,
+    stableId ? { annotation: { type: 'case-id', description: stableId } } : {},
+    async ({ page }) => {
+      let submissions = 0
+      await page.route('**/api/auth/register', (route) => {
+        submissions += 1
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify(createdAccount),
+        })
       })
-    })
-    await page.setViewportSize(size)
-    await page.goto(productPath('/register', locale))
-    await page.getByLabel(auth.name, { exact: true }).fill('Jane Doe')
-    await page.getByRole('textbox', { name: auth.email, exact: true }).fill('jane@example.com')
-    const password = page.locator('input[name="password"]')
-    await page
-      .getByRole('button', { name: messagesForLocale(locale).common.showPassword, exact: true })
-      .click()
-    await expect(password).toHaveAttribute('type', 'text')
-    await password.fill('Correct1Horse')
-    await page.locator('form button[type="submit"]').click()
+      await page.setViewportSize(size)
+      await page.goto(productPath('/register', locale))
+      await page.getByLabel(auth.name, { exact: true }).fill('Jane Doe')
+      await page.getByRole('textbox', { name: auth.email, exact: true }).fill('jane@example.com')
+      const password = page.locator('input[name="password"]')
+      await page
+        .getByRole('button', { name: messagesForLocale(locale).common.showPassword, exact: true })
+        .click()
+      await expect(password).toHaveAttribute('type', 'text')
+      await password.fill('Correct1Horse')
+      await page.locator('form button[type="submit"]').click()
 
-    // Scoped to our own `data-slot="alert"`: Next's route announcer is also a `role="alert"`.
-    const notice = page.locator('[data-slot="alert"]')
-    await expect(notice).toHaveCount(1)
-    await expect(notice).toHaveAttribute('role', 'status')
-    await expect(notice).toBeFocused()
-    await expect(page.locator('input[name="password"]')).toBeDisabled()
-    await expect(page.locator('input[name="password"]')).toHaveValue('')
-    await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
-    await expect(page.locator('form a[href$="/login"]')).toHaveCount(1)
-    expect(submissions).toBe(1)
+      // Scoped to our own `data-slot="alert"`: Next's route announcer is also a `role="alert"`.
+      const notice = page.locator('[data-slot="alert"]')
+      await expect(notice).toHaveCount(1)
+      await expect(notice).toHaveAttribute('role', 'status')
+      await expect(notice).toBeFocused()
+      await expect(page.locator('input[name="password"]')).toBeDisabled()
+      await expect(page.locator('input[name="password"]')).toHaveValue('')
+      await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
+      await expect(page.locator('form a[href$="/login"]')).toHaveCount(1)
+      expect(submissions).toBe(1)
 
-    await expectNoAxeViolations(page)
-  })
+      await expectNoAxeViolations(page)
+    }
+  )
 }
