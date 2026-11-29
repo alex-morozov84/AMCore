@@ -333,7 +333,9 @@ flow to request a new link.
 4. Add the locale's notification copy in
    `apps/api/src/core/notifications/definitions/account-notification-copy.ts` and
    `apps/api/src/core/notifications/channels/telegram/telegram-messages.ts`.
-5. Add the locale's display name under `locale.<code>` in every web catalogue.
+5. Add the locale's display name in every web catalogue. Set `locale.<code>`
+   for the site switcher and `console.organizationSetup.languages.<code>` for
+   organization setup.
 6. Run `pnpm --filter web test:run` and `pnpm --filter api test` — the
    parity and coverage guards will name anything missing.
 

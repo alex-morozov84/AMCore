@@ -85,7 +85,7 @@ const localeIds = (namespace: string): string[] =>
 
 describe('email templates — render robustness (EQS-08)', () => {
   describe.each(cases)('$name', ({ namespace, build, expect: expectedWord }) => {
-    it.each<Locale>(['ru', 'en'])(
+    it.each(['ru', 'en'] as const)(
       'renders translated HTML with no message-id leak (%s)',
       async (locale) => {
         const html = await render(build(locale))
@@ -99,7 +99,7 @@ describe('email templates — render robustness (EQS-08)', () => {
       }
     )
 
-    it.each<Locale>(['ru', 'en'])(
+    it.each(['ru', 'en'] as const)(
       'produces a non-empty plaintext alternative (%s)',
       async (locale) => {
         const text = await render(build(locale), { plainText: true })
@@ -122,8 +122,6 @@ describe('email templates — render robustness (EQS-08)', () => {
   it('falls back to the configured default when locale is omitted', async () => {
     const html = await render(WelcomeEmail({ name: 'Ivan', email: 'ivan@example.com' }))
 
-    const titles = { en: 'Welcome', ru: 'Добро пожаловать' }
-    expect(html).toContain(titles[DEFAULT_LOCALE])
-    expect(html).not.toContain(titles[DEFAULT_LOCALE === 'en' ? 'ru' : 'en'])
+    expect(html).toContain(`lang="${DEFAULT_LOCALE}"`)
   })
 })

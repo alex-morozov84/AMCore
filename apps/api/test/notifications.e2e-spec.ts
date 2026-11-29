@@ -1,9 +1,10 @@
 import type { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
-import { DEFAULT_LOCALE } from '@amcore/shared'
+import { type CatalogueLocale, DEFAULT_LOCALE } from '@amcore/shared'
 
 import { TokenManagerService } from '../src/core/auth/token-manager.service'
+import { profileUpdatedCopy } from '../src/core/notifications/definitions/account-notification-copy'
 import {
   NotificationCategory,
   NotificationChannel,
@@ -37,7 +38,7 @@ function uniqueIdempotencyKey(prefix = 'occ'): string {
 
 async function registerUser(
   app: INestApplication,
-  opts: { locale?: 'ru' | 'en' } = {}
+  opts: { locale?: CatalogueLocale } = {}
 ): Promise<RegisteredUser> {
   const email = uniqueEmail()
   const res = await request(app.getHttpServer())
@@ -124,11 +125,8 @@ describe('Notifications (e2e)', () => {
 
     it('returns server-rendered items in DESC order, scoped to the caller', async () => {
       const user = await registerUser(app, { locale: DEFAULT_LOCALE })
-      const title = DEFAULT_LOCALE === 'en' ? 'Profile updated' : 'Профиль обновлён'
-      const body = (count: number) =>
-        DEFAULT_LOCALE === 'en'
-          ? `You updated ${count} profile field(s).`
-          : `Вы изменили полей профиля: ${count}.`
+      const title = profileUpdatedCopy(1)[DEFAULT_LOCALE].title
+      const body = (count: number) => profileUpdatedCopy(count)[DEFAULT_LOCALE].body
       const foreign = await registerUser(app)
       await seed(user.userId, { updatedFields: ['name'] })
       await settle()

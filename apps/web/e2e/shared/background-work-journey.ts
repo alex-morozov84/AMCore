@@ -15,11 +15,6 @@ import {
 import { expectNoAxeViolations } from './axe'
 import { messages, translate } from './product-settings'
 
-const workNames = {
-  en: { default: 'Default queue', email: 'Email delivery' },
-  ru: { default: 'Общая очередь', email: 'Отправка писем' },
-}[DEFAULT_LOCALE]
-
 export const QUEUES_ROUTE = /\/api\/(?:console\/)?background-work\/queues$/
 
 /**
@@ -42,7 +37,8 @@ export async function backgroundWorkJourney(page: Page, url: string): Promise<vo
     // First snapshot: server-rendered, with the paused default queue counted as waiting.
     const queue = page
       .getByRole('table', { name: messages.console.backgroundWork.tableLabel })
-      .getByRole('row', { name: workNames.default })
+      .getByRole('row')
+      .filter({ has: page.locator('[data-console-source="queue:default"]') })
     await expect(queue).toContainText(messages.console.backgroundWork.paused)
     await expect(queue.getByRole('cell').nth(2)).toHaveText('3')
     await expect(queue).toContainText(
@@ -53,7 +49,8 @@ export async function backgroundWorkJourney(page: Page, url: string): Promise<vo
     await expect(
       page
         .getByRole('table', { name: messages.console.backgroundWork.tableLabel })
-        .getByRole('row', { name: workNames.email })
+        .getByRole('row')
+        .filter({ has: page.locator('[data-console-source="queue:email"]') })
     ).toContainText(messages.console.backgroundWork.notPaused)
     await expect(
       page.getByText(messages.console.backgroundWork.unavailable, { exact: true })
@@ -92,7 +89,7 @@ export async function backgroundWorkJourney(page: Page, url: string): Promise<vo
     })
     const external = controls
       .getByRole('article')
-      .filter({ has: page.getByRole('heading', { name: workNames.default }) })
+      .filter({ has: page.locator('[data-console-source="work:default"]') })
     await expect(
       external.getByText(messages.console.backgroundWork.control.unsupportedQueue)
     ).toBeVisible()
@@ -109,9 +106,12 @@ export async function backgroundWorkJourney(page: Page, url: string): Promise<vo
           })
         )
     ).toHaveCount(0)
-    const work = controls
-      .getByRole('article')
-      .filter({ has: page.getByRole('heading', { name: workNames.email }) })
+    const emailHeading = page.locator('[data-console-source="work:email"]')
+    const work = controls.getByRole('article').filter({ has: emailHeading })
+    const workName = await emailHeading.evaluate((element) =>
+      element.firstChild?.textContent?.trim()
+    )
+    expect(workName).toBeTruthy()
     await expect(
       work.getByRole('button', {
         name: messages.console.backgroundWork.control.actions.pause,
@@ -133,7 +133,7 @@ export async function backgroundWorkJourney(page: Page, url: string): Promise<vo
     const confirmation = page.getByRole('dialog', {
       name: translate('console.backgroundWork.control.confirmTitle', {
         operation: messages.console.backgroundWork.control.actions.pause,
-        work: workNames.email,
+        work: workName!,
       }),
     })
     await confirmation
@@ -170,7 +170,7 @@ export async function backgroundWorkJourney(page: Page, url: string): Promise<vo
       page.getByRole('dialog', {
         name: translate('console.backgroundWork.control.confirmTitle', {
           operation: messages.console.backgroundWork.control.actions.pause,
-          work: workNames.email,
+          work: workName!,
         }),
       }),
       work.getByRole('button', {
@@ -187,7 +187,7 @@ export async function backgroundWorkJourney(page: Page, url: string): Promise<vo
       page.getByRole('dialog', {
         name: translate('console.backgroundWork.control.confirmTitle', {
           operation: messages.console.backgroundWork.control.actions.resume,
-          work: workNames.email,
+          work: workName!,
         }),
       }),
       work.getByRole('button', {
@@ -251,7 +251,7 @@ const boardCopy = {
     logsHidden: 'Журналы в этой панели не отображаются.',
     actions: /повторить|очистить|переместить|приостановить|возобновить|добавить задачу|удалить/i,
   },
-}[DEFAULT_LOCALE]
+}[DEFAULT_LOCALE === 'ru' ? 'ru' : 'en']
 
 export const queueBoardReadOnlyLabel = boardCopy.readOnly
 

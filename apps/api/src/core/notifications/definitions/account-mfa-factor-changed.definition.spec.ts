@@ -1,5 +1,3 @@
-import { coerceSupportedLocale } from '@amcore/shared'
-
 import { NotificationChannel } from '../notification.constants.js'
 import { validateDefinition } from '../notification-definition.validation.js'
 
@@ -36,25 +34,17 @@ describe('Factor-change security notification', () => {
 
   it('explains factor change and a safe response in supported languages', () => {
     const payload = { change: 'enrolled' as const, changedAt: '2026-10-26T12:00:00.000Z' }
-    expect(definition.renderInApp(payload, coerceSupportedLocale('en')).body).toContain(
-      safeResponse[coerceSupportedLocale('en')]
-    )
-    expect(definition.renderInApp(payload, coerceSupportedLocale('ru')).body).toContain(
-      safeResponse[coerceSupportedLocale('ru')]
-    )
-    expect(definition.renderExternal!.email!(payload, coerceSupportedLocale('en'))).toEqual(
-      definition.renderInApp(payload, coerceSupportedLocale('en'))
+    expect(definition.renderInApp(payload, 'en').body).toContain(safeResponse['en'])
+    expect(definition.renderInApp(payload, 'ru').body).toContain(safeResponse['ru'])
+    expect(definition.renderExternal!.email!(payload, 'en')).toEqual(
+      definition.renderInApp(payload, 'en')
     )
   })
 
   it('explains offline recovery without putting the ticket or operator reason in the notification', () => {
     const payload = { change: 'recovery_started' as const, changedAt: '2026-10-26T12:00:00.000Z' }
-    expect(definition.renderInApp(payload, coerceSupportedLocale('en')).body).toContain(
-      recoveredResponse[coerceSupportedLocale('en')]
-    )
-    expect(definition.renderInApp(payload, coerceSupportedLocale('ru')).body).toContain(
-      recoveredResponse[coerceSupportedLocale('ru')]
-    )
+    expect(definition.renderInApp(payload, 'en').body).toContain(recoveredResponse['en'])
+    expect(definition.renderInApp(payload, 'ru').body).toContain(recoveredResponse['ru'])
     for (const field of ['ticket', 'reason', 'password', 'secret'])
       expect(
         definition.payloadSchema.safeParse({ ...payload, [field]: 'fake-private-value' }).success
