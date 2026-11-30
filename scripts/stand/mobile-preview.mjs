@@ -6,6 +6,7 @@ import { networkInterfaces } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { mobilePortalPaths } from './mobile-portal-paths.mjs'
 import { ensurePreviewAuthority, issuePreviewCertificate } from './preview-ca.mjs'
+import { standHostnames } from './hostnames.mjs'
 
 export function assertMobileInterface(address, interfaces = networkInterfaces()) {
   const privateAddress = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/.test(address)
@@ -129,7 +130,11 @@ export async function startMobilePreview(stand, address) {
   if (stand.topology !== 'host' || !stand.mobileNames || Number(origin.port) !== stand.ports.tls)
     throw new Error('Mobile portal requires its own managed HTTPS stand')
   const target = { port: stand.ports.tls, root: await readFile(stand.caFile) }
-  const credentials = await issuePreviewCertificate(authority, origin.hostname)
+  const credentials = await issuePreviewCertificate(
+    authority,
+    origin.hostname,
+    standHostnames(stand).product
+  )
   const allowed = mobilePortalPaths(stand.exercisedSettings)
   const edge = createServer(credentials, (req, res) =>
     relayRequest(origin, target, allowed, req, res)

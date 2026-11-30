@@ -5,15 +5,16 @@ export function localSummary(stand) {
   const administration = settings['product-admin']
   const consolePath = stand.consoleTopology === 'host' ? '' : `/${stand.consoleSlug}`
   const staffUrl = stand.productAdminHost
-    ? `${origins.staff}/`
+    ? `${origins.staff}${localePrefix}/login`
     : `${origins.product}${localePrefix}/${administration.alias}`
   const consoleUrl = stand.consoleEnabled
     ? `${origins.console ?? origins.product}${localePrefix}${consolePath}`
     : tr('Disabled', 'Отключена')
 
-  const consoleSignIn = stand.consoleTopology === 'host'
-    ? `${consoleUrl}/login`
-    : `${origins.product}${localePrefix}/login`
+  const consoleSignIn =
+    stand.consoleTopology === 'host'
+      ? `${consoleUrl}/login`
+      : `${origins.product}${localePrefix}/login`
 
   const rows = (entries) => entries.map(([label, value]) => `  ${label.padEnd(20)} ${value}`)
   return [

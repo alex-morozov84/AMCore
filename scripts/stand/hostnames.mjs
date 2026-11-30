@@ -1,6 +1,25 @@
 import { createHash } from 'node:crypto'
 
-export function standHostnames({ uuid, worktree, id, productAdminHost, mobileNames }) {
+export function panelHostnameLabel(alias) {
+  if (typeof alias !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(alias))
+    throw new Error('Invalid panel alias for managed hostname')
+  return alias.replaceAll('_', '-').replace(/-+$/, '')
+}
+
+export function standHostnames({
+  uuid,
+  worktree,
+  id,
+  productAdminHost,
+  mobileNames,
+  panelAliases,
+  consoleEnabled,
+  consoleTopology,
+}) {
+  const staff = panelAliases ? panelHostnameLabel(panelAliases.staff) : 'staff'
+  const consoleHost = consoleEnabled && consoleTopology === 'host'
+  const consoleLabel =
+    panelAliases && consoleHost ? panelHostnameLabel(panelAliases.console) : 'console'
   const suffix = mobileNames
     ? createHash('sha256')
         .update(JSON.stringify([worktree, id]))
@@ -9,10 +28,30 @@ export function standHostnames({ uuid, worktree, id, productAdminHost, mobileNam
     : uuid.replaceAll('-', '').slice(0, 12)
   const domain = mobileNames ? 'local' : 'localhost'
   const product = `app-${suffix}.${domain}`
-  return {
+  const names = {
     product,
-    console: productAdminHost ? `console.${product}` : `console-${suffix}.${domain}`,
+    console: productAdminHost
+      ? `${consoleLabel}.${product}`
+      : `${consoleLabel}-${suffix}.${domain}`,
     api: productAdminHost ? `api.${product}` : `api-${suffix}.${domain}`,
-    ...(productAdminHost && { staff: `staff.${product}` }),
+    ...(productAdminHost && { staff: `${staff}.${product}` }),
   }
+  const panels = [...(productAdminHost ? ['staff'] : []), ...(consoleHost ? ['console'] : [])]
+  for (const panel of panels) {
+    const hostname = names[panel]
+    // The aliases are ASCII. Reserve the IDNA prefix regardless of the URL parser's version.
+    if (
+      panelAliases &&
+      (hostname.startsWith('xn--') || URL.parse(`https://${hostname}/`)?.hostname !== hostname)
+    )
+      throw new Error(
+        `Panel alias "${panelAliases[panel]}" gives an invalid HTTPS address: ${hostname}`
+      )
+  }
+  const active = [names.product, names.api, ...panels.map((panel) => names[panel])]
+  if (panelAliases && new Set(active).size !== active.length)
+    throw new Error(
+      `Conflicting managed hostname for panel aliases "${panelAliases.staff}" and "${panelAliases.console}" (portal and API names are reserved)`
+    )
+  return names
 }

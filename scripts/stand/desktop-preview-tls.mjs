@@ -16,7 +16,7 @@ export function desktopTlsDirectory(stand) {
 }
 
 export async function prepareDesktopPreviewTls(stand) {
-  const names = standHostnames({ uuid: stand.uuid, productAdminHost: stand.productAdminHost })
+  const names = standHostnames(stand)
   const authority = await ensurePreviewAuthority()
   const folder = desktopTlsDirectory(stand)
   await mkdir(folder, { recursive: true, mode: 0o700 })
@@ -28,7 +28,7 @@ export async function prepareDesktopPreviewTls(stand) {
     const url = new URL(origin)
     if (url.protocol !== 'https:' || url.hostname !== names[surface])
       throw new Error(`Unexpected HTTPS preview origin for ${surface}`)
-    const { cert, key } = await issuePreviewCertificate(authority, url.hostname)
+    const { cert, key } = await issuePreviewCertificate(authority, url.hostname, names[surface])
     await writeFile(join(folder, `${surface}.crt`), cert, { mode: 0o600 })
     await writeFile(join(folder, `${surface}.key`), key, { mode: 0o600 })
     caddyfile = caddyfile.replace(

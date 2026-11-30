@@ -68,6 +68,24 @@ If a stand still has an interrupted per-stand operation, recover its ID with
 the stand recovery procedure below. Recovery preserves datasets unless you
 explicitly request a purge through the stand recovery procedure.
 
+### Local panel hostnames
+
+A new stand uses each panel's configured alias for its separate HTTPS host.
+For example, the Console alias `ops_team` becomes `ops-team` in a hostname
+such as `ops-team.app-<stand-suffix>.localhost`. The stand replaces underscores
+with hyphens and removes trailing hyphens from the hostname label. In path mode
+the same alias gives `/ops_team`. If two active hostnames would match, choose a
+distinct alias before starting the stand. If the stand reports an invalid HTTPS
+address, choose a different alias in that panel's placement settings. For
+example, use `ops-team` for a separate host. Local hostname labels cannot
+begin with the reserved `xn--` prefix. Path mode supports aliases such as
+`xn__a` because the alias stays in the URL path.
+
+Open the panel HTTPS links printed by `pnpm local`. Follow the
+[Browser trust](#browser-trust) instructions on first use. An existing stand
+keeps its original addresses and data when you update its checkout, keep
+`.amcore` and retain the same product settings. A mobile preview publishes the portal link on the private network.
+
 ## Prerequisites and commands
 
 Install the repository's frozen dependencies. Use its supported Node/pnpm versions

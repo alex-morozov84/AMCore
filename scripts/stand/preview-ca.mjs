@@ -80,11 +80,10 @@ export async function ensurePreviewAuthority(directory = previewAuthorityDirecto
   }
 }
 
-export async function issuePreviewCertificate(authority, hostname) {
+export async function issuePreviewCertificate(authority, hostname, expectedHostname) {
   if (
-    !/^(?:staff\.|console\.)?(?:app|console)-[a-f0-9]{16}\.local$|^(?:staff\.|console\.|api\.)?(?:app|console|api)-[a-f0-9]{12}\.localhost$/.test(
-      hostname
-    )
+    hostname !== expectedHostname ||
+    !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,2}(?:localhost|local)$/.test(hostname)
   )
     throw new Error('Certificate requires an exact managed preview hostname')
   const draft = await mkdtemp(join(authority.root, '..', '.leaf-'))

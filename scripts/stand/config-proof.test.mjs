@@ -5,6 +5,7 @@ import { rm, readFile, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { composeArguments, engine } from './docker.mjs'
+import { panelHostnameLabel } from './hostnames.mjs'
 import { create } from './create.mjs'
 import { configuration, validateModel, labels, builtServices } from './config.mjs'
 import { directory } from './state.mjs'
@@ -307,8 +308,18 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
       }
       assert.equal(m.topology, expectedTopology)
       assert.equal(m.productAdminHost, staffMode === 'host')
-      if (profile.startsWith('product-admin-'))
-        assert.equal(m.consoleTopology, profile === 'product-admin-three-host' ? 'host' : 'path')
+      assert.equal(m.consoleTopology, consoleMode)
+      if (consoleMode === 'host' && staffMode === 'path') {
+        const alias = panelHostnameLabel(m.sourceSettings['admin-console'].alias)
+        assert.equal(
+          m.hostnames.console,
+          `${alias}-${m.uuid.replaceAll('-', '').slice(0, 12)}.localhost`
+        )
+        assert.equal(
+          rendered.services.caddy.environment.ADMIN_CONSOLE_HOSTNAME,
+          m.hostnames.console
+        )
+      }
       for (const name of ['api', 'worker']) {
         assert.equal(rendered.services[name].environment.HEALTH_DISK_THRESHOLD_PERCENT, '0.9')
         assert.equal(rendered.services[name].environment.EMAIL_PROVIDER, provider)
@@ -393,7 +404,13 @@ test('mobile preview renders stable HTTPS origins without publishing Docker port
     )
     await configuration(m)
     assert.match(m.origins.product, /^https:\/\/app-[a-f0-9]{16}\.local:\d+$/)
-    assert.equal(m.origins.staff, m.origins.product.replace('https://', 'https://staff.'))
+    assert.equal(
+      m.origins.staff,
+      m.origins.product.replace(
+        'https://',
+        `https://${panelHostnameLabel(m.sourceSettings['product-admin'].alias)}.`
+      )
+    )
     assert.equal(m.model.services.caddy.ports[0].host_ip, '127.0.0.1')
     assert.equal(m.model.services.web.environment.FRONTEND_URL, m.origins.product)
     assert.deepEqual(m.model.services.web.environment.AMCORE_PREVIEW_DEV_HOSTS.split(','), [

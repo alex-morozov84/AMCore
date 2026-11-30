@@ -5,6 +5,8 @@ access boundary. This page covers topology and deployment. Complete required
 [MFA setup and sign-in](../auth/mfa-browser.md); a system role alone does not
 grant access from a prepared deployment.
 
+See [local panel hostnames](../operations/local-stands.md#local-panel-hostnames) for managed stands.
+
 ## Topology
 
 The build chooses how the Console is served in
