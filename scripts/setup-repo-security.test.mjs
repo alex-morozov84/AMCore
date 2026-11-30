@@ -103,6 +103,7 @@ function assertProfile(result, allowMerge) {
     allow_squash_merge: true,
     allow_merge_commit: allowMerge,
     allow_rebase_merge: false,
+    delete_branch_on_merge: true,
     security_and_analysis: {
       secret_scanning: { status: 'enabled' },
       secret_scanning_push_protection: { status: 'enabled' },
@@ -148,10 +149,13 @@ test('unflagged strict and flexible/custom settings cause no remote calls', (t) 
   assert.match(strict.stderr, /must use --fork-updates/)
   assert.deepEqual(strict.calls, [])
   for (const mode of ['flexible', 'custom']) {
-    const result = fixture(t, downstream.replace('`strict`', `\`${mode}\``)).run(['--fork-updates'])
-    assert.equal(result.status, 0)
-    assert.match(result.stdout, /settings unchanged/)
-    assert.deepEqual(result.calls, [])
+    const product = fixture(t, downstream.replace('`strict`', `\`${mode}\``))
+    for (const args of [[], ['--fork-updates']]) {
+      const result = product.run(args)
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stdout, /settings unchanged/)
+      assert.deepEqual(result.calls, [])
+    }
   }
 })
 
@@ -199,6 +203,7 @@ test('private strict setup adds only core checks and preserves existing optional
   const initial = f.run(['--fork-updates'], { MOCK_PRIVATE: '1' })
   assert.equal(initial.status, 0, initial.stderr)
   const patch = initial.calls.find((call) => call.args.includes('PATCH')).payload
+  assert.equal(patch.delete_branch_on_merge, true)
   assert.equal(patch.security_and_analysis, undefined)
   const checks = (result) =>
     result.calls
