@@ -59,6 +59,11 @@ export async function create(
   topology ??= consoleSummary ? 'path' : pathOAuth || productAdminHost ? 'host' : choices.topology
   if (productAdminHost && topology !== 'host')
     throw new Error('Staff rehearsal requires HTTPS transport')
+  const forceConsoleHost =
+    settingsPolicy !== 'preserve' &&
+    topology === 'host' &&
+    (!productAdminHost || (choices.consoleEnabled && consoleTopology === 'host'))
+  if (forceConsoleHost) consoleTopology = 'host'
   const mockTls =
     mocked && topology === 'host' ? await readMockTls(process.env.AMCORE_MOCK_TLS_DIR) : undefined
   const uuid = randomUUID()
@@ -66,12 +71,22 @@ export async function create(
   const suffix = uuid.replaceAll('-', '').slice(0, 12)
   if (mobileNames && (purpose !== 'preview' || topology !== 'host' || mocked))
     throw new Error('Mobile hostnames require an HTTPS preview')
+  const panelAliases =
+    !mocked && topology === 'host'
+      ? {
+          staff: originalSettings['product-admin'].alias,
+          console: originalSettings['admin-console'].alias,
+        }
+      : undefined
   const hostnames = standHostnames({
     uuid,
     worktree: root,
     id,
     productAdminHost,
     mobileNames,
+    panelAliases,
+    consoleEnabled: choices.consoleEnabled,
+    consoleTopology,
   })
   if (
     consoleSummary &&
@@ -140,6 +155,7 @@ export async function create(
     project: `amcore-${createHash('sha256').update(root).digest('hex').slice(0, 8)}-${purpose}-${suffix}`,
     engine: mocked ? undefined : await engine(),
     ports,
+    ...(panelAliases && { panelAliases }),
     hostnames,
     origins,
     dbPassword: randomBytes(24).toString('hex'),
@@ -159,13 +175,8 @@ export async function create(
   if (['support-mail-path', 'support-mail-host'].includes(fixtureProfile)) {
     await setConsoleMode(m.snapshot, consoleTopology, 'Support mail Console disabled')
   }
-  if (
-    settingsPolicy !== 'preserve' &&
-    topology === 'host' &&
-    (!productAdminHost || (choices.consoleEnabled && consoleTopology === 'host'))
-  ) {
-    await setConsoleMode(m.snapshot, 'host', 'Console host lane unavailable in this fork')
-  }
+  if (forceConsoleHost)
+    await setConsoleMode(m.snapshot, consoleTopology, 'Console host lane unavailable in this fork')
   await prepareProductAdminSource(m)
   if (fixtureProfile === closedSignupOAuthProfile && !productAdminHost)
     await prepareAppleOAuthFixture(m)

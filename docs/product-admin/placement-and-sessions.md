@@ -5,6 +5,8 @@ when a buyer and an administrator must stay signed in independently.
 Organization membership and permissions still control access on the API.
 The public login form does not grant administrative access.
 
+See [local panel hostnames](../operations/local-stands.md#local-panel-hostnames) for managed stands.
+
 ## Public addresses
 
 The checked-in source is `packages/shared/src/config/product-admin.json`:

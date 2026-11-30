@@ -22,6 +22,7 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- Use the configured panel aliases for HTTPS addresses on new local stands.
 - Save the invitation registration page language in the new profile.
 - Local development images prepare the pnpm executable during the build so
   preview services can start without downloading it.
