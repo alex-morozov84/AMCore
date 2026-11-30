@@ -39,7 +39,11 @@ export function standHostnames({
   const panels = [...(productAdminHost ? ['staff'] : []), ...(consoleHost ? ['console'] : [])]
   for (const panel of panels) {
     const hostname = names[panel]
-    if (panelAliases && URL.parse(`https://${hostname}/`)?.hostname !== hostname)
+    // The aliases are ASCII. Reserve the IDNA prefix regardless of the URL parser's version.
+    if (
+      panelAliases &&
+      (hostname.startsWith('xn--') || URL.parse(`https://${hostname}/`)?.hostname !== hostname)
+    )
       throw new Error(
         `Panel alias "${panelAliases[panel]}" gives an invalid HTTPS address: ${hostname}`
       )

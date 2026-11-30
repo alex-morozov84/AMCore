@@ -77,7 +77,8 @@ with hyphens and removes trailing hyphens from the hostname label. In path mode
 the same alias gives `/ops_team`. If two active hostnames would match, choose a
 distinct alias before starting the stand. If the stand reports an invalid HTTPS
 address, choose a different alias in that panel's placement settings. For
-example, use `ops-team` for a separate host. Path mode supports aliases such as
+example, use `ops-team` for a separate host. Local hostname labels cannot
+begin with the reserved `xn--` prefix. Path mode supports aliases such as
 `xn__a` because the alias stays in the URL path.
 
 Open the panel HTTPS links printed by `pnpm local`. Follow the
