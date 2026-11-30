@@ -1,42 +1,34 @@
-/**
- * i18n / render-robustness integration tests (EQS-08).
- *
- * Real React Email rendering (no mocks), Vitest + happy-dom. Covers the welcome,
- * secret-bearing (reset/verification/invite) templates in both locales and asserts:
- *  - non-empty HTML with the expected localized content,
- *  - NO raw message-id leakage (a missing key would render its literal id),
- *  - a non-empty plaintext alternative (`render(node, { plainText: true })`)
- *    that contains the localized words and no HTML tags,
- *  - locale fallback to the configured default when `locale` is omitted.
- *
- * @see https://react.email/docs/introduction#testing
- */
-
 import { render } from '@react-email/render'
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_LOCALE } from '@amcore/shared'
+import { DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 
 import { emailMessages, type Locale } from '../messages'
 
 import { EmailVerificationEmail } from './email-verification'
+import { NotificationEmail } from './notification'
 import { OrgInviteEmail } from './org-invite'
 import { PasswordResetEmail } from './password-reset'
 import { WelcomeEmail } from './welcome'
+
+declare const DOMParser: typeof import('happy-dom').DOMParser
 
 type RenderCase = {
   name: string
   namespace: string
   build: (locale?: Locale) => Parameters<typeof render>[0]
-  expect: { ru: string; en: string }
+  messageId: keyof (typeof emailMessages)[Locale]
 }
+
+const notificationTitle = 'Account event'
+const notificationBody = 'The account event details.'
 
 const cases: RenderCase[] = [
   {
     name: 'welcome',
     namespace: 'welcome',
     build: (locale) => WelcomeEmail({ name: 'Иван', email: 'ivan@example.com', locale }),
-    expect: { ru: 'Добро пожаловать', en: 'Welcome' },
+    messageId: 'welcome.intro',
   },
   {
     name: 'password-reset',
@@ -48,7 +40,7 @@ const cases: RenderCase[] = [
         expiresInMinutes: 15,
         locale,
       }),
-    expect: { ru: 'Сброс пароля', en: 'Password Reset' },
+    messageId: 'passwordReset.title',
   },
   {
     name: 'email-verification',
@@ -60,7 +52,7 @@ const cases: RenderCase[] = [
         expiresInHours: 48,
         locale,
       }),
-    expect: { ru: 'Подтвердите', en: 'Verify' },
+    messageId: 'emailVerification.title',
   },
   {
     name: 'org-invite',
@@ -76,52 +68,64 @@ const cases: RenderCase[] = [
         expiresInDays: 7,
         locale,
       }),
-    expect: { ru: 'пригласил', en: 'invited' },
+    messageId: 'orgInvite.ctaSignIn',
+  },
+  {
+    name: 'notification',
+    namespace: 'notification',
+    build: (locale) =>
+      NotificationEmail({ title: notificationTitle, body: notificationBody, locale }),
+    messageId: 'notification.footer',
   },
 ]
 
-const localeIds = (namespace: string): string[] =>
-  Object.keys(emailMessages.ru).filter((id) => id.startsWith(`${namespace}.`))
+const localeCases = [
+  ...SERVED_LOCALES.map((locale) => ({ label: locale, locale })),
+  { label: `default (${DEFAULT_LOCALE})`, locale: undefined },
+]
+
+const localeIds = (locale: Locale, namespace: string): string[] =>
+  Object.keys(emailMessages[locale]).filter((id) => id.startsWith(`${namespace}.`))
 
 describe('email templates — render robustness (EQS-08)', () => {
-  describe.each(cases)('$name', ({ namespace, build, expect: expectedWord }) => {
-    it.each(['ru', 'en'] as const)(
-      'renders translated HTML with no message-id leak (%s)',
-      async (locale) => {
-        const html = await render(build(locale))
+  describe.each(cases)('$name', ({ namespace, build, messageId }) => {
+    it.each(localeCases)('renders localized HTML ($label)', async ({ locale }) => {
+      const expectedLocale = locale ?? DEFAULT_LOCALE
+      const html = await render(build(locale))
+      const document = new DOMParser().parseFromString(html, 'text/html')
+      const visibleText = Array.from(document.body.querySelectorAll('h1, p, a'), (element) =>
+        element.textContent?.trim()
+      )
 
-        expect(html).toBeTruthy()
-        expect(html).toContain(expectedWord[locale])
-        // A missing translation would render the literal id (e.g. "welcome.title").
-        for (const id of localeIds(namespace)) {
-          expect(html, `unresolved message id "${id}" leaked into HTML`).not.toContain(id)
-        }
+      expect(visibleText).toContain(emailMessages[expectedLocale][messageId])
+      expect(document.documentElement.lang, 'html.lang').toBe(expectedLocale)
+      expect(document.body.lang, 'body.lang').toBe(expectedLocale)
+      for (const id of localeIds(expectedLocale, namespace)) {
+        expect(html, `unresolved message id "${id}" leaked into HTML`).not.toContain(id)
       }
-    )
+    })
 
-    it.each(['ru', 'en'] as const)(
-      'produces a non-empty plaintext alternative (%s)',
-      async (locale) => {
-        const text = await render(build(locale), { plainText: true })
-        // html-to-text uppercases headings, so compare case-insensitively.
-        const lower = text.toLowerCase()
+    it.each(SERVED_LOCALES)('produces a localized plaintext alternative (%s)', async (locale) => {
+      const text = await render(build(locale), { plainText: true })
+      // html-to-text uppercases headings and wraps long lines.
+      const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, ' ')
 
-        expect(text).toBeTruthy()
-        expect(text.length).toBeGreaterThan(0)
-        expect(lower).toContain(expectedWord[locale].toLowerCase())
-        // Plaintext must not carry HTML tags.
-        expect(text).not.toMatch(/<[a-z!/][^>]*>/i)
-        // ...and still not leak message ids (ids are lowercase).
-        for (const id of localeIds(namespace)) {
-          expect(lower).not.toContain(id.toLowerCase())
-        }
+      expect(normalize(text)).toContain(normalize(emailMessages[locale][messageId]))
+      expect(text).not.toMatch(/<[a-z!/][^>]*>/i)
+      for (const id of localeIds(locale, namespace)) {
+        expect(text.toLowerCase()).not.toContain(id.toLowerCase())
       }
-    )
+    })
   })
 
-  it('falls back to the configured default when locale is omitted', async () => {
-    const html = await render(WelcomeEmail({ name: 'Ivan', email: 'ivan@example.com' }))
+  it('preserves the notification title and body supplied by the caller', async () => {
+    const html = await render(
+      NotificationEmail({ title: notificationTitle, body: notificationBody })
+    )
+    const document = new DOMParser().parseFromString(html, 'text/html')
 
-    expect(html).toContain(`lang="${DEFAULT_LOCALE}"`)
+    expect(document.body.querySelector('h1')?.textContent).toBe(notificationTitle)
+    const paragraphs = Array.from(document.body.querySelectorAll('p'), (node) => node.textContent)
+    expect(paragraphs).toContain(notificationBody)
   })
 })

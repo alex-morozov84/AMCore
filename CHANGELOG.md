@@ -12,6 +12,10 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Fixed
+
+- Built-in HTML emails declare the language used to render their text.
+
 ## [0.13.0] - 2026-11-30
 
 ### Updating an existing fork

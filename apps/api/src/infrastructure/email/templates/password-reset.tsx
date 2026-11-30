@@ -35,10 +35,10 @@ export const PasswordResetEmail = ({
   })
 
   return (
-    <Html>
+    <Html lang={locale}>
       <Head />
       <Preview>{intl.formatMessage({ id: 'passwordReset.preview' })}</Preview>
-      <Body style={main}>
+      <Body lang={locale} style={main}>
         <Container style={container}>
           <Heading style={h1}>{intl.formatMessage({ id: 'passwordReset.title' })}</Heading>
 

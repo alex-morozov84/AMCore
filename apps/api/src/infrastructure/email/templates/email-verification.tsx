@@ -35,10 +35,10 @@ export const EmailVerificationEmail = ({
   })
 
   return (
-    <Html>
+    <Html lang={locale}>
       <Head />
       <Preview>{intl.formatMessage({ id: 'emailVerification.preview' })}</Preview>
-      <Body style={main}>
+      <Body lang={locale} style={main}>
         <Container style={container}>
           <Heading style={h1}>{intl.formatMessage({ id: 'emailVerification.title' })}</Heading>
 
