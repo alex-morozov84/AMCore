@@ -12,6 +12,9 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+- Clarified product task registration and verified closeout. Strict repository
+  setup now enables automatic deletion of merged head branches.
+
 ## [0.13.0] - 2026-11-30
 
 ### Updating an existing fork

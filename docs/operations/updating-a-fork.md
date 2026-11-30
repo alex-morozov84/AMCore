@@ -197,6 +197,7 @@ bash scripts/setup-repo-security.sh --fork-updates
 ```
 
 This enables merge and squash, disables rebase, and removes required linear history from the rendered main ruleset.
+It also enables [automatic deletion of merged head branches](ci-security.md#strict-security-setup-after-forking).
 Other required checks and protections remain. Feature PRs may squash; source-update PRs must preserve merge parents.
 The script cannot enforce which method belongs to each PR. Strict products must
 pass `--fork-updates` each time. An unflagged command stops before changing

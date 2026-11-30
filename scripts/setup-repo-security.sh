@@ -170,7 +170,7 @@ tags_plan=$(plan_ruleset "$owner" "$repo" "$RULESET_DIR/tags-release.json")
 echo "setup-repo-security: applying security settings to $repo_full_name"
 
 jq -n --argjson fork "$fork_updates" --arg visibility "$visibility" '
-  {allow_squash_merge: true, allow_merge_commit: $fork, allow_rebase_merge: false} +
+  {allow_squash_merge: true, allow_merge_commit: $fork, allow_rebase_merge: false, delete_branch_on_merge: true} +
   (if $visibility == "public" then
     {security_and_analysis: {secret_scanning: {status: "enabled"},
       secret_scanning_push_protection: {status: "enabled"}}}

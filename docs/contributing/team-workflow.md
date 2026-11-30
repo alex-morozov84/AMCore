@@ -7,17 +7,21 @@ use [contributor instructions](../../CONTRIBUTING.md).
 
 ## Record the task and its owner
 
-Use one queue. The owner or a designated coordinator keeps it current and agrees
-priorities and dependencies. An idea in the queue still needs a decision to start.
-Before work, the author records the expected result, limits, authority and who
-acts next. Use an existing tracker and its IDs, or this [Git task example](examples/task.md).
+Use one permanent task register. The owner or a designated coordinator keeps it
+current and agrees priorities and dependencies. An idea in the register still
+needs a decision to start. The owner can appoint Agent 1 as the author and
+authorize registration in the same assignment. The author registers the task
+before creating its branch. Record the expected result, limits, authority and
+next actor. Keep the existing tracker and its IDs, or use the
+[Git task example](examples/task.md).
 
 ### Assign numbers without a tracker
 
-The coordinator creates the queue and first card in the product repository when
-the first task starts. Record the queue branch and location in Project Context.
+The authorized author or coordinator creates the register and first card in
+the product repository when the first task starts. Record the register branch
+and location in Project Context.
 The suggested branch is `team/task-register`, with `team/tasks/README.md` as the
-queue and permanent number ledger. Keep feature commits on their task branches.
+register and permanent number ledger. Keep feature commits on their task branches.
 In a public repository, published task records are public. Use an authorized
 private tracker for sensitive work. Create the register branch in a separate
 working copy. For example, from the product repository:
@@ -29,22 +33,25 @@ git worktree add -b team/task-register ../product-register HEAD
 Use an unused local directory in place of `../product-register`. If the branch
 already exists, use its existing authoring checkout.
 
-1. The coordinator checks the current register commit and is its sole writer
-   while assigning numbers. In one commit, add the next number and its card,
+1. For parallel work, designate one coordinator to assign numbers. The person
+   assigning numbers checks the current register commit and is its sole writer
+   during allocation. In one commit, add the next number and its card,
    with the author, intended branch, base commit and branch status. Start at
    `T001`, then increment the last allocated number. Retain all numbers in the
    ledger, including closed and canceled ones.
-2. Hand off the register commit and task ID before creating the feature branch.
-   From any linked worktree, read the shared record with
+2. Confirm the register commit and task ID before creating the feature branch.
+   If the coordinator and author are different people, the coordinator passes
+   the commit and ID to the author. From any linked worktree, read the record with
    `git show team/task-register:team/tasks/README.md`. In separate clones,
-   synchronize the agreed register through authorized Git operations first.
-   If the authoritative record is unavailable, wait for the coordinator's
-   record before allocating another number.
+   confirm the card and number in the shared register before handing off the
+   number or creating the branch. If publication fails, check the current
+   shared register before resuming. If the record is unavailable, wait for the
+   coordinator to confirm it.
 3. After an interruption, check the card, pinned base and whether the named
    branch exists. Resume the same task and have the coordinator record the
    result. For a pending branch, run `git worktree add -b <branch> <directory> <base>`
    with the reserved branch, an unused directory and the recorded base commit.
-   Never allocate a new number to recover the same task.
+   Reuse the existing task number during recovery.
 
 ## Choose the route by impact
 
@@ -181,12 +188,26 @@ trailers. Choose checks by risk and compare CI evidence with the exact revision.
 When the base changes, revisit affected interactions and recheck them.
 Apply the declared Git delivery mode and verify live protections separately.
 
-Keep permissions for push, PR, merge, release and deployment distinct. After
-delivery, verify the resulting revision. The author records evidence and
-proposes updates to the queue. The coordinator closes the delivered scope and
-keeps any remainder with a reason, owner, restart condition and link. Retain
-significant decisions. Clean up only resources owned by this task, following
-the agreed data retention and [stand closeout procedure](../operations/local-stands.md#closeout-before-removing-a-checkout).
+Keep permissions for push, PR, merge, release and deployment distinct. In
+`flexible` and `custom`, follow the product's Git rules, including delivery
+without a PR where allowed. For `custom`, find those rules through
+`Workflow reference` in Project Context.
+
+After authorized delivery, the author completes these steps.
+
+1. Verify the delivered commit in the target branch. For a squash merge, use
+   the PR to identify the resulting commit. Record the delivered commit,
+   decisions and check results on the card in the permanent register.
+2. Remove the task's temporary resources under the agreed retention rules.
+   Follow the [stand closeout procedure](../operations/local-stands.md#closeout-before-removing-a-checkout)
+   before removing the task's working copy. Remove the working copy and the
+   task's local and remote branches. In `strict`, check whether
+   [GitHub already removed the remote branch](../operations/ci-security.md#strict-security-setup-after-forking).
+3. Verify that the task resources are gone and that the permanent register and
+   shared stands are intact. Record the cleanup result on the card. The
+   coordinator or an authorized author then closes the card. If cleanup is
+   incomplete, keep the card open with the reason, responsible person and next
+   action. Record any deferred work with its restart condition and link.
 
 Assign ownership for ordinary, major and urgent dependency updates. Use the
 existing [CI and security guide](../operations/ci-security.md). Keep product
