@@ -207,7 +207,8 @@ After authorized delivery, the author completes these steps.
    shared stands are intact. Record the cleanup result on the card. The
    coordinator or an authorized author then closes the card. If cleanup is
    incomplete, keep the card open with the reason, responsible person and next
-   action. Record any deferred work with its restart condition and link.
+   action. For each deferred item, record the reason, responsible person,
+   restart condition and link.
 
 Assign ownership for ordinary, major and urgent dependency updates. Use the
 existing [CI and security guide](../operations/ci-security.md). Keep product
