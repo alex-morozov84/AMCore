@@ -68,7 +68,8 @@ When adding or changing templates, update tests in the same PR:
 - `email.service.spec.ts` for render/queue/direct behavior.
 - `queued-email.handler.spec.ts` for worker semantics.
 - `templates/*.integration.spec.ts` for real React Email render in supported
-  locales. The shared robustness test checks localized text and HTML language
-  attributes for each served locale and for an omitted locale.
+  locales. Check HTML, plaintext, and behavior specific to each template. The
+  shared robustness test checks localized text and HTML language attributes for
+  each served locale and for an omitted locale.
 - `apps/api/test/email-secrets.e2e-spec.ts` when touching secret boundaries.
 - Notification specs when using `NotificationsService` or changing definitions.
