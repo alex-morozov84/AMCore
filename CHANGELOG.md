@@ -12,6 +12,27 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-30
+
+### Updating an existing fork
+
+- After publication, verify the fetched tag against the full commit SHA in the
+  release notes. Merge the verified tag into a product update branch and retain
+  its ancestry with a merge commit. Follow [Updating a fork](docs/operations/updating-a-fork.md).
+- Keep your product locale and panel settings. Check default and alternate
+  locales, invitation registration, and post-sign-in navigation using the
+  product's settings. Check the printed HTTPS URLs on a new managed local stand
+  if you use custom panel aliases. See [Browser testing](docs/frontend/testing.md)
+  and [Local panel hostnames](docs/operations/local-stands.md#local-panel-hostnames).
+- If you replaced mandatory browser cases, declare their successors and verify
+  them in required CI. See [CI security](docs/operations/ci-security.md#replace-a-mandatory-browser-case-in-a-fork).
+- Review custom refresh handling for `503 REFRESH_TRANSACTION_TIMEOUT`. Keep the
+  session and avoid automatic retries for that response. Verify that normal
+  refresh and Console sign-out still work with the updated API and web app.
+  See [Sessions](docs/auth/sessions.md).
+- The update from v0.12.1 adds no upstream SQL migrations. Review and validate
+  your product's migration history and rollback plan before rollout.
+
 ### Added
 
 - Open a managed HTTPS portal preview on a private Wi-Fi network from macOS.
@@ -2956,7 +2977,8 @@ production-readiness work and the platform foundation built so far.
 
 ---
 
-[unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.12.1...HEAD
+[unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/alex-morozov84/AMCore/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/alex-morozov84/AMCore/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/alex-morozov84/AMCore/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/alex-morozov84/AMCore/compare/v0.10.1...v0.11.0
