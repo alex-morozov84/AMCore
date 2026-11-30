@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals'
 import { type INestApplication, Injectable } from '@nestjs/common'
 import { ScheduleModule, SchedulerRegistry } from '@nestjs/schedule'
 import { Test } from '@nestjs/testing'
@@ -22,6 +23,8 @@ const everyTick: ScheduledJobDefinition = {
   graceMs: 5000,
   staleAfterMs: 5000,
 }
+
+const startTime = Date.parse('2026-01-01T00:00:00.000Z')
 
 const seen = {
   cronStarts: [] as number[],
@@ -52,7 +55,7 @@ class Probe {
   }
 }
 
-describe('ScheduledJob on the real scheduler', () => {
+describe('ScheduledJob on the real scheduler with a controlled clock', () => {
   let app: INestApplication
   let registry: SchedulerRegistry
 
@@ -62,15 +65,20 @@ describe('ScheduledJob on the real scheduler', () => {
       providers: [Probe],
     }).compile()
     app = module.createNestApplication()
+    jest.useFakeTimers({ now: startTime })
     await app.init()
     registry = app.get(SchedulerRegistry)
-    await new Promise((resolve) => setTimeout(resolve, 3600))
-  }, 10_000)
+    await jest.advanceTimersByTimeAsync(3600)
+  })
 
   afterAll(async () => {
-    await app.close()
-    // The last slow run is still sleeping: let it end so no timer outlives the test.
-    await new Promise((resolve) => setTimeout(resolve, 1600))
+    try {
+      await app.close()
+      // The last slow run is still sleeping. Finish it after unregistering both jobs.
+      await jest.advanceTimersByTimeAsync(1500)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('is mounted under its id as soon as the application has started', () => {
@@ -79,13 +87,10 @@ describe('ScheduledJob on the real scheduler', () => {
   })
 
   it('fires on the schedule it declares, one tick per period', () => {
-    expect(seen.cronStarts.length).toBeGreaterThanOrEqual(2)
-    expect(seen.cronStarts.length).toBeLessThanOrEqual(4)
-    // Cron schedules calendar seconds, not a minimum delay after the last callback.
-    // A delayed tick and the following on-time tick can start less than 800 ms apart.
-    const calendarSeconds = seen.cronStarts.map((start) => Math.floor(start / 1000))
-    expect(new Set(calendarSeconds).size).toBe(calendarSeconds.length)
-    expect(seen.intervalStarts.length).toBeGreaterThanOrEqual(10)
+    expect(seen.cronStarts.map((start) => start - startTime)).toEqual([1000, 2000, 3000])
+    expect(seen.intervalStarts.map((start) => start - startTime)).toEqual(
+      Array.from({ length: 18 }, (_, index) => (index + 1) * 200)
+    )
   })
 
   it('does not add waiting: a run longer than the period overlaps the next tick as before', () => {
