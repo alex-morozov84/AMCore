@@ -48,10 +48,10 @@ export const OrgInviteEmail = ({
   const ctaId = hasAccount ? 'orgInvite.ctaSignIn' : 'orgInvite.ctaSignUp'
 
   return (
-    <Html>
+    <Html lang={locale}>
       <Head />
       <Preview>{intl.formatMessage({ id: 'orgInvite.preview' }, { inviterName, orgName })}</Preview>
-      <Body style={main}>
+      <Body lang={locale} style={main}>
         <Container style={container}>
           <Heading style={h1}>{intl.formatMessage({ id: 'orgInvite.title' }, { orgName })}</Heading>
 

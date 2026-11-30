@@ -28,10 +28,10 @@ export const WelcomeEmail = ({ name, email, locale = DEFAULT_LOCALE }: WelcomeEm
   })
 
   return (
-    <Html>
+    <Html lang={locale}>
       <Head />
       <Preview>{intl.formatMessage({ id: 'welcome.preview' })}</Preview>
-      <Body style={main}>
+      <Body lang={locale} style={main}>
         <Container style={container}>
           <Heading style={h1}>{intl.formatMessage({ id: 'welcome.title' }, { name })}</Heading>
 

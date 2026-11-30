@@ -40,10 +40,10 @@ export const NotificationEmail = ({
   const intl = createIntl({ locale, messages: emailMessages[locale] })
 
   return (
-    <Html>
+    <Html lang={locale}>
       <Head />
       <Preview>{intl.formatMessage({ id: 'notification.preview' })}</Preview>
-      <Body style={main}>
+      <Body lang={locale} style={main}>
         <Container style={container}>
           <Heading style={h1}>{title}</Heading>
 

@@ -52,6 +52,8 @@ Rules:
   An emailed link cannot depend on a browser cookie the recipient may not have. A test
   (`frontend-url-coverage.spec.ts`) fails any `FRONTEND_URL` read outside that
   helper. Full rules: [`docs/frontend/i18n-and-errors.md`](../frontend/i18n-and-errors.md).
+- Use the same locale for translated text and the `lang` props of `Html` and
+  `Body`. Use `DEFAULT_LOCALE` when the caller omits `locale`.
 - Render HTML and plaintext from the same React Email component.
 - Notification definitions own their own copy and content policy; they do not
   need to use the infrastructure email message catalog.
@@ -66,6 +68,8 @@ When adding or changing templates, update tests in the same PR:
 - `email.service.spec.ts` for render/queue/direct behavior.
 - `queued-email.handler.spec.ts` for worker semantics.
 - `templates/*.integration.spec.ts` for real React Email render in supported
-  locales, HTML, plaintext, and template-specific assertions.
+  locales. Check HTML, plaintext, and behavior specific to each template. The
+  shared robustness test checks localized text and HTML language attributes for
+  each served locale and for an omitted locale.
 - `apps/api/test/email-secrets.e2e-spec.ts` when touching secret boundaries.
 - Notification specs when using `NotificationsService` or changing definitions.
