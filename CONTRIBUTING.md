@@ -184,7 +184,9 @@ chore: unify github repository url
 
 Find the [selected rules](PROJECT_CONTEXT.md#team-process) before task work.
 The [AMCore process](docs/contributing/team-workflow.md) covers a small repair,
-a consequential change and parallel pairs. Git delivery uses the mode below.
+a consequential change and parallel pairs. It also explains
+[task registration](docs/contributing/team-workflow.md#record-the-task-and-its-owner) and
+[verified closeout](docs/contributing/team-workflow.md#deliver-and-close). Git delivery uses the mode below.
 
 ## Report a finding to AMCore
 

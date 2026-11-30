@@ -816,6 +816,11 @@ use the manual route there. Then:
 4. For an initialized downstream, apply `bash ./scripts/setup-repo-security.sh --fork-updates`
    (also needs `jq`). AMCore upstream runs the command without the flag.
 
+The upstream and `--fork-updates` strict profiles both enable GitHub’s
+**Automatically delete head branches** setting. Rerun the applicable command
+to enable it on an existing repository. Verify the setting in the target
+repository after setup. The author still verifies branch removal at closeout.
+
 For public repositories this also enables native **secret scanning** and
 **push protection**. For private repositories, check availability and configure
 these separately if supported. The script enables the **dependency graph** + Dependabot alerts + **Dependabot security updates** (auto-PRs that fix
