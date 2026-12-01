@@ -55,6 +55,9 @@ unavailable page; streamed Next responses can already have HTTP status 200.
 4. Run `node scripts/render-product-admin-edge.mjs --write`, then
    `node scripts/check-product-admin-placement.mjs`. Review the generated Caddy
    and nginx snippets under `docker/`. Path mode needs no separate-host mapping.
+   After adding a public file in host mode, run
+   `node scripts/render-product-admin-edge.mjs --check`. If it reports a stale
+   snippet, run the regeneration command from the message and repeat the check.
 5. Rebuild shared, API and web artifacts from the same source configuration.
    Deploy the matching edge mapping, runtime origins and confidential key together.
    Configure DNS/TLS and same-origin trusted-origin allowlists before exposing traffic.

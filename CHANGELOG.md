@@ -17,6 +17,9 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- Preserve product caches when the service worker removes obsolete AMCore caches.
+- Show the regeneration command when the product administration edge check finds stale output.
+
 - Built-in HTML emails declare the language used to render their text.
 
 ## [0.13.0] - 2026-11-30
