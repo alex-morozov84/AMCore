@@ -150,6 +150,11 @@ preconditions, atomic version updates and a controlled operator procedure; see
 `db:migrate:prod` ([`deployment.md`](../operations/deployment.md)), never on app
 startup.
 
+With separate database roles, follow [the runtime grant rule and disposable check](../operations/database-role-separation.md#verify-first-use-of-a-schema)
+when you add the first table in a schema. This includes schemas already listed
+in Prisma or already present in PostgreSQL. Verify access before starting API
+and worker processes that use the schema.
+
 ### 2. Contract (shared Zod)
 
 Define request/response schemas in
