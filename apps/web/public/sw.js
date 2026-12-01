@@ -1,3 +1,4 @@
+const VERSIONED_CACHE_NAME = /^amcore-v[0-9]+$/u
 const CACHE_NAME = 'amcore-v2'
 
 // Assets to cache on install
@@ -18,7 +19,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
-        cacheNames.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name))
+        cacheNames
+          .filter((name) => VERSIONED_CACHE_NAME.test(name) && name !== CACHE_NAME)
+          .map((name) => caches.delete(name))
       )
     })
   )
@@ -48,7 +51,7 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => {
         // Fallback to cache
-        return caches.match(event.request)
+        return caches.match(event.request, { cacheName: CACHE_NAME })
       })
   )
 })

@@ -143,6 +143,8 @@ export function productAdminEdgeFiles(root, write = false) {
   for (const [file, content] of planProductAdminEdgeFiles(root)) {
     if (write) writeFileSync(join(root, file), content)
     else if (readFileSync(join(root, file), 'utf8') !== content)
-      throw new Error(`Stale product-admin edge output: ${file}`)
+      throw new Error(
+        `Stale product-admin edge output: ${file}\nRegenerate with node scripts/render-product-admin-edge.mjs --write`
+      )
   }
 }
