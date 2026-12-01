@@ -12,6 +12,10 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Changed
+
+- Guide first-time VPS deployments through file storage, backups and email choices before configuration.
+
 ## [0.13.1] - 2026-12-01
 
 ### Updating an existing fork

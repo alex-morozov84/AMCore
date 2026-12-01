@@ -32,13 +32,43 @@ Use [Deployment & migrations](deployment.md) for rollback and other topologies, 
   obtains certificates over 80); UDP 443 too if you want HTTP/3.
 - SSH limited to your own addresses in the provider firewall. Bots probe public SSH
   continuously; allow key login only.
-- An email provider for production mail; see [Email](../email/README.md).
 - For registry images: the publisher's source repository URL, matching source revision,
   expected web deployment version and three image digests. Use that repository and
   revision for `<org>/<repo>` and `<release-tag>` below; a revision may be a commit.
 - Before account actions: approved mail budget, diagnostic authority and the
   [mail prerequisites](../email/delivery.md#verify-delivery-on-a-deployed-stack),
   including tracking, log redaction and queued-mail uncertainty and recovery.
+
+### Choose files, backups and email
+
+Use the product's existing decisions. Before configuring the VPS, settle the
+choices that affect costs, data and access:
+
+1. **Files.** Estimate volume and growth. A persistent local volume fits one VPS
+   with enough disk space. S3-compatible storage keeps files outside the VPS
+   and can serve multiple hosts. Check the [provider matrix](../storage/providers/README.md)
+   and [private file access](../storage/configuration.md). If you start with a
+   local volume, set a disk threshold or a move to multiple hosts as the point
+   to reconsider. Moving later requires transferring the files already stored.
+2. **Backups.** Agree how much data you can lose, how long recovery can take and
+   how long to keep copies. Choose [a backup and recovery path](backup-restore.md)
+   that covers both the database and any files. Keep copies outside the VPS and
+   test recovery before accepting valuable data. A working S3 bucket holds live
+   files and needs its own backup plan. If backups wait, use a closed trial with
+   disposable data and revisit before the first valuable write. Losing the VPS
+   can destroy everything stored only there.
+3. **Email.** Check which flows need email, including the first owner sign-in,
+   plus the sending domain, monthly volume and daily peak. Choose a Resend plan
+   using [current transactional pricing](https://resend.com/pricing?product=transactional)
+   and [verify delivery](../email/delivery.md#verify-delivery-on-a-deployed-stack).
+   Mock email sends nothing to recipients. If you defer real email, enable it
+   before the first flow that requires it, including a password reset for owner access.
+
+Agree on one configuration and its estimated monthly total in the owner's
+currency. Confirm whether the cap includes the VPS. Include file storage,
+requests and transfer, backup retention and email. If a price is unknown, state
+the most that item can cost within the cap. If the total exceeds the cap,
+show the difference and what would need to change.
 
 In the commands below, `/srv/amcore` is the source checkout and `/srv/amcore-tls`
 holds certificates. Replace the example domains and addresses with yours.
