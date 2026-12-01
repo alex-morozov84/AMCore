@@ -111,15 +111,18 @@ process. Follow the product's selected team process for approval and handoff.
    the command can reuse the common preview CA. If the owner approves a trust
    change, the author prepares it and the owner confirms any operating system
    prompt. Use the [platform instructions](../operations/local-stands.md#open-an-https-preview-on-the-mac).
-3. When review requires a phone, the author prepares the
+3. When the agreed screen supports phone access, prepare the
    [private Wi-Fi portal](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
    Reuse trust from earlier previews on the same Mac. On a new phone, provide
-   the public certificate or profile and the exact steps the owner needs.
+   the public certificate or profile and the steps the owner needs.
    Ask the owner to confirm the browser result when the author cannot verify it.
-4. Send the checked URL, role, test credentials, source hash and steps in the
-   handoff. State which device and role were checked. For a new build of the
-   same preview, keep the worktree, stand ID and data. Tell the owner when
-   the saved link or installed icon is ready again.
+4. Send the checked links, role, test credentials, source hash and steps.
+   Include both links and [open the phone QR](../operations/local-stands.md#handoff-a-preview-with-a-phone-qr)
+   on the owner's computer during the handoff. Do this when the process calls
+   for an owner preview and when the owner requests one. State which device
+   and role were checked.
+   For a new build of the same preview, keep the worktree, stand ID and data.
+   Tell the owner when the saved link or installed icon is ready again.
 
 ### Check the operation in review
 
