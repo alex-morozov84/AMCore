@@ -18,6 +18,7 @@ versions they name. For current source-update instructions, see
 ### Fixed
 
 - Preserve product caches when the service worker removes obsolete AMCore caches.
+  Offline install icons come from the current AMCore cache.
 - Show the regeneration command when the product administration edge check finds stale output.
 
 - Built-in HTML emails declare the language used to render their text.

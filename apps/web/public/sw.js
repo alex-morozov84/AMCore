@@ -51,7 +51,7 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => {
         // Fallback to cache
-        return caches.match(event.request)
+        return caches.match(event.request, { cacheName: CACHE_NAME })
       })
   )
 })
