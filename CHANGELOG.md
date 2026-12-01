@@ -12,6 +12,27 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-01
+
+### Updating an existing fork
+
+- Verify and merge the release tag using [Updating a fork](docs/operations/updating-a-fork.md).
+- If your product has a custom service worker, keep its offline routes,
+  assets, and fallback responses when merging `apps/web/public/sw.js`. Keep
+  product cache names outside the reserved `amcore-v<digits>` namespace.
+  During activation, delete only obsolete caches owned by the worker.
+  Resolve each offline fallback from its intended cache. AMCore install
+  icons use the current AMCore cache.
+- Test activation with caches from the previous product version. Check that
+  obsolete owned caches are removed and unrelated caches survive. Disconnect
+  the browser and verify that product offline flows and install icons still work.
+- This update adds no upstream SQL migrations. For product-owned schemas,
+  verify runtime grants using [Database roles](docs/operations/database-role-separation.md).
+
+### Changed
+
+- Update BullMQ and other runtime and development dependencies.
+- Open the QR code by default for managed phone previews.
 - Clarified product task registration and verified closeout. Strict repository
   setup now enables automatic deletion of merged head branches.
 
@@ -2989,7 +3010,8 @@ production-readiness work and the platform foundation built so far.
 
 ---
 
-[unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.0...HEAD
+[unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/alex-morozov84/AMCore/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/alex-morozov84/AMCore/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/alex-morozov84/AMCore/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/alex-morozov84/AMCore/compare/v0.11.0...v0.12.0
