@@ -12,6 +12,11 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Fixed
+
+- Check PostgreSQL HBA file access before the first single-host Compose start and
+  document how to resume an interrupted database setup on the existing volume.
+
 ## [0.13.1] - 2026-12-01
 
 ### Updating an existing fork

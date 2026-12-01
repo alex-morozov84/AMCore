@@ -86,6 +86,7 @@ name `postgres`, the address every container uses:
 
 ```bash
 mkdir -p /srv/amcore-tls/ca-private /srv/amcore-tls/ca /srv/amcore-tls/server
+chmod 755 /srv/amcore-tls/server /srv/amcore-tls/ca
 chmod 700 /srv/amcore-tls/ca-private
 cd /srv/amcore-tls
 openssl req -x509 -newkey rsa:3072 -nodes -days 825 -subj "/CN=amcore-db-ca" \
@@ -106,6 +107,9 @@ sudo chown "$PG_UID" server/server.key && sudo chmod 600 server/server.key
 chmod 644 ca/ca.crt server/server.crt
 cd /srv/amcore
 ```
+
+The explicit directory modes let PostgreSQL and its clients reach their TLS files
+even after setup with a restrictive umask. The CA private directory stays private.
 
 The mounted directories now hold only `ca/ca.crt` and `server/server.{crt,key}`.
 Verify a safe offline copy of `/srv/amcore-tls/ca-private/ca.key` before deleting
@@ -230,8 +234,31 @@ for the measured reference environment.
 
 ## 5. Start infrastructure and create the roles
 
+Run this block with the saved `COMPOSE_FILE`. The first command checks the
+mounted HBA file, which controls PostgreSQL client authentication. It runs as
+`postgres` without invoking the entrypoint. A failed check stops the block before
+PostgreSQL can initialize the data directory.
+
 ```bash
-docker compose up -d --no-build --wait --wait-timeout 180 postgres redis &&
+docker compose run --rm --no-deps -T --user postgres --entrypoint sh postgres -ec '
+  file=/etc/postgresql/pg_hba.tls.conf
+  if ! test -f "$file" || ! head -c 1 "$file" >/dev/null; then
+    echo "PostgreSQL cannot read $file" >&2
+    exit 1
+  fi
+' &&
+docker compose up -d --no-build --wait --wait-timeout 180 postgres redis
+```
+
+If the check fails because the archive left the HBA file readable only by its
+owner, run `chmod 644 docker/postgres/pg_hba.tls.conf` and retry. Apply this mode
+only to the HBA file. Keep `server.key` owned by `postgres` with mode `0600`.
+If PostgreSQL already attempted to start, use
+[Continue after an interrupted database setup](#continue-after-an-interrupted-database-setup).
+
+After infrastructure starts successfully, create the application roles:
+
+```bash
 (
   set -o pipefail
   sed -n '1,/^-- Step 2:/p' docker/postgres/setup-roles.sql \
@@ -687,7 +714,57 @@ do not repeat CREATE ROLE over existing roles. Any failure keeps ingress closed.
 - Back up the database and local files: [Backup & restore](backup-restore.md). To
   restore the database, see [Restore a database dump](#restore-a-database-dump).
 
+## Continue after an interrupted database setup
+
+1. Keep the same Compose project, overlays and data volume. Read the PostgreSQL
+   logs with `docker compose logs postgres`. If PostgreSQL created the cluster
+   before it failed, the entrypoint skips initialization on restart. A healthy
+   server can still be missing the application database. If the logs and volume
+   history do not establish which cluster you have, stop and confirm them before
+   proceeding. Preserve the volume.
+2. Fix the file permissions. Run only the first command block from
+   [step 5](#5-start-infrastructure-and-create-the-roles).
+   Stop before the role setup. Connect through the local socket to the
+   maintenance database `postgres` and check for the application database:
+
+   ```bash
+   docker compose exec -T postgres psql -X -U amcore -d postgres -v ON_ERROR_STOP=1 \
+     -c "SELECT datname, pg_get_userbyid(datdba) AS owner FROM pg_database WHERE datname = 'amcore';"
+   ```
+
+3. If the query returns zero rows and the logs confirm that this first
+   installation stopped before creating `amcore`, create the database:
+
+   ```bash
+   docker compose exec -T postgres psql -X -U amcore -d postgres -v ON_ERROR_STOP=1 \
+     -c 'CREATE DATABASE amcore OWNER amcore;'
+   ```
+
+   If `amcore` already exists with owner `amcore`, keep it. If the owner differs
+   or a previously used volume is missing the database, stop and check its
+   history and backup before making changes.
+
+4. If role setup already started, connect to `amcore` and inspect the roles
+   and direct grants:
+
+   ```bash
+   docker compose exec -T postgres psql -X -U amcore -d amcore -v ON_ERROR_STOP=1 \
+     -c '\du amcore_*' -c '\l+ amcore' -c '\dn+ public'
+   ```
+
+   Compare the output with Step 1 of
+   [setup-roles.sql](../../docker/postgres/setup-roles.sql). Check each role's
+   direct grants on the database and schema. The `PUBLIC` grant can allow
+   `CONNECT` even when the direct grant is missing. Run only the missing
+   statements in the template. For an unfinished role, set its password with
+   `\password` before enabling `LOGIN`. If role setup never started, complete
+   it with the role setup block in step 5. Continue at the first unfinished step.
+   If migration or seeding already started, verify its result before retrying.
+
 ## Troubleshooting
+
+If PostgreSQL logs `could not load … pg_hba.tls.conf`, see
+[Continue after an interrupted database setup](#continue-after-an-interrupted-database-setup).
 
 | Symptom                                                     | Action                                                                                                                                                                                                                                                                                                                 |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
