@@ -1281,6 +1281,80 @@ proxy that is _not_ on this compose network — you re-open that condition
 yourself and must firewall the port independently; don't pair a broad
 `TRUSTED_WEB_PEERS` range with that override unless you have.
 
+### Add a fork to an existing containerized nginx
+
+Use the [four-host example](../../docker/nginx/existing-nginx.conf.example) with
+an nginx container that already serves HTTPS in a separate Compose project. Keep
+its existing listeners and default servers. Choose four unused DNS names on
+that edge for the portal, API, product administration and Operations Console.
+Use directories already mounted into the running container for the include
+files, ACME webroot and certificates. Adding a bind mount requires recreating
+the container. Arrange that separately before this procedure if needed.
+
+1. Before building web, select `host` for both panels using the
+   [product administration settings](../product-admin/placement-and-sessions.md)
+   and [Console settings](../operations-console/configuration.md). The example
+   uses aliases `manage` and `admin`, and locales `en` and `ru` with `en` as
+   default. Match the explicit path guards to your build if these values differ.
+   Set `FRONTEND_URL`, `PRODUCT_ADMIN_ORIGIN`, `ADMIN_CONSOLE_HOSTNAME` and
+   `ADMIN_CONSOLE_ORIGIN` to the corresponding public values. Keep web's
+   `API_URL=http://api:5002`. Generate the edge files from the same source
+   revision as the web image.
+
+   ```bash
+   node scripts/render-product-admin-edge.mjs --write
+   node scripts/render-console-edge.mjs --write
+   node scripts/render-product-admin-edge.mjs --check
+   node scripts/render-console-edge.mjs --check
+   ```
+
+2. Save the active nginx files, its `nginx -T` output and its network settings.
+   Create a dedicated network with
+   `docker network create --subnet <unused-cidr> <network>`. Declare it as an
+   external network in both Compose projects. Attach only nginx, API and web.
+   Preserve API and web's existing application networks. Set `ports: !reset []`
+   for API and web in a fork override. Keep the saved production overlay order
+   and leave the bundled `edge` profile off. Check the result with
+   `docker compose config`. Do not publish database or Redis ports publicly.
+   Save a fixed address for nginx on the new network and connect the live
+   container with `docker network connect --ip <nginx-ip> <network> <container>`.
+   Use the [ordered rollout](#production-rollout-via-registry-image-pull-path).
+   Inside nginx, resolve `web` and `api` and compare their IPs with the fork's
+   containers on the dedicated network. Set API's `TRUST_PROXY` to the fixed
+   nginx peer address before starting the API. Verify the actual peer during
+   the HTTPS check.
+3. Replace the example names. Save only its HTTP server in a new file under
+   nginx's active HTTP include directory. Mount the ACME webroot at
+   `/var/www/acme`. Run `docker exec <container> nginx -T` and
+   `docker exec <container> nginx -t`. Stop on errors or name conflicts, even
+   if nginx exits successfully. Run `docker exec <container> nginx -s reload`.
+   Confirm the existing site still answers. Place a test file under
+   `.well-known/acme-challenge/` in the webroot. Fetch it on port 80 by all four
+   names with `curl --fail http://<name>/.well-known/acme-challenge/<file>`.
+   Compare the response to the file. Use your ACME client's webroot mode with those
+   names, or install an existing certificate that covers them.
+4. Save the TLS portion in a second file in the same include directory. Mount
+   the two generated product administration files at the example's include
+   paths. Append only the last `server` from the generated
+   `docker/nginx/operations-console.conf` and apply the edits noted in the example.
+   Keep the Console's URI check and leave the example's other servers in its
+   source file. Mount the certificate and key at the TLS paths shown. Repeat
+   `nginx -T`, `nginx -t` and reload in the same container. Repeat this validation
+   and reload after replacing an upstream if nginx still resolves its old address.
+5. Check HTTPS with certificate validation by name. Open `/en/login` on the
+   portal, `/api/v1/health/ready` on the API (HTTP 200, JSON `status: "ok"`),
+   `/` on the product administration host (its own sign-in form), and
+   `/en/login` on the Console host (the Console sign-in form). Check that
+   `/en/admin/login` and `/en/manage/login` return 404 on all three web hosts.
+   Confirm that the existing site still answers with its expected content.
+   Run `docker port <container>` for API and web and expect no published ports.
+
+If either phase fails, remove the new include files and restore the saved
+configuration. Validate it in the running nginx container. Reload if you
+previously applied either phase. Confirm the existing site still answers and
+the four new sites are gone. Restore the saved network attachments after nginx
+stops using the added network.
+
 ### Reference nginx config
 
 This example runs nginx attached to the API's Compose network, where `api:5002`
