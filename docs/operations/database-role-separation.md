@@ -117,6 +117,57 @@ Staging and production need their own credentials. Keep the production owner URL
 in production's secret scope; never give that production credential to staging or
 the running application. See [promotion secrets](production-deploy-profile.md#secrets-and-variables-checklist).
 
+### Verify first use of a schema
+
+Use a fresh, disposable PostgreSQL instance with a database named `amcore`.
+Select it explicitly in libpq connection settings, including the host and port
+or socket. Use Step 1 to provision the roles and configure their logins.
+Use the same check for the first table in a schema already listed in Prisma,
+including when the schema already exists in PostgreSQL.
+
+1. Connect as the migrator. This SQL stands in for the migration in the drill:
+
+   ```sh
+   psql -X -v ON_ERROR_STOP=1 -d amcore -U amcore_migrator <<'SQL'
+   SELECT current_user, current_database();
+   CREATE SCHEMA IF NOT EXISTS module_probe;
+   CREATE TABLE module_probe.entries (id integer PRIMARY KEY);
+   SQL
+   ```
+
+   Expect `amcore_migrator` in `amcore` and successful table creation.
+
+2. Before granting access to the schema, use a separate runtime connection:
+
+   ```sh
+   psql -X -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -d amcore -U amcore_runtime <<'SQL'
+   SELECT current_user, current_database();
+   SELECT id FROM module_probe.entries;
+   SQL
+   ```
+
+   Expect `amcore_runtime` in `amcore`, then SQLSTATE `42501` on the second
+   statement and psql exit status 3. Stop if the identity or error differs.
+
+3. As the administrator, apply [Step 3 above](#setup). For this drill, use the
+   template's `core` grant block with `module_probe` in place of `core`.
+   Keep the surrounding role selection and membership cleanup.
+
+4. Reconnect as runtime and check the same table:
+
+   ```sh
+   psql -X -v ON_ERROR_STOP=1 -d amcore -U amcore_runtime <<'SQL'
+   SELECT current_user, current_database();
+   INSERT INTO module_probe.entries VALUES (1);
+   SELECT id FROM module_probe.entries;
+   SQL
+   ```
+
+   Expect `amcore_runtime` in `amcore`, one insert and a single row with ID
+   `1`. This checks access to the existing table. To check default privileges,
+   [create a probe table after the grants](backup-restore.md#verify-a-role-separated-restore).
+   Remove the disposable instance after the drill.
+
 ## Adopting this on an existing database
 
 Close affected writers and verify a restorable backup before changing ownership,
