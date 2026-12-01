@@ -470,12 +470,23 @@ references other buckets, include them in the recovery point before using it.
    Block changes from external clients, outstanding signed write URLs and
    lifecycle actions for the entire pause. Verify that database and bucket writes
    and deletes have stopped, then record the start time. Record expected rows,
-   storage keys and migration names/checksums. Create an empty, private directory
-   named `bundle`. Take a custom-format dump using the
-   [one-shot DB dump above](#capture-a-recovery-set) or run
-   `pg_dump --dbname="$SOURCE_DB_URL" -Fc -f bundle/database.dump` with the native
-   owner connection and verified TLS settings. Include the expected rows and
-   migration evidence in the bundle. For the conversation example, read the
+   storage keys and migration names/checksums. In a private working directory,
+   set `SOURCE_DB_URL` to the verified native owner connection with TLS settings.
+   Run these commands in Bash:
+
+   ```bash
+   set -euo pipefail
+   umask 077
+   mkdir bundle
+   pg_dump --dbname="$SOURCE_DB_URL" -Fc -f bundle/database.dump
+   pg_restore --file=/dev/null bundle/database.dump
+   ```
+
+   The last command reads the archive and sends the generated SQL to
+   `/dev/null`. It needs no database connection. If either command fails, keep
+   the write pause in effect and treat the bundle as incomplete. Continue to
+   object capture only after both commands succeed. Include the expected rows
+   and migration evidence in the bundle. For the conversation example, read the
    test row from the paused source:
 
    ```sql
