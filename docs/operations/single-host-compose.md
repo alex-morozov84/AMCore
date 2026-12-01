@@ -9,6 +9,10 @@ reachable from the internet.
 Use [Deployment & migrations](deployment.md) for rollback and other topologies, and
 [Capacity](capacity.md) to size the host.
 
+If the host already runs containerized nginx, use the
+[four-host nginx procedure](deployment.md#add-a-fork-to-an-existing-containerized-nginx)
+instead of enabling the bundled Caddy edge.
+
 ## Before you start
 
 - Your build settings, chosen and committed **before the first image build**: which languages
