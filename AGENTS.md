@@ -1,6 +1,10 @@
 # AGENTS.md
 
 [Agent development, owner previews and Playwright](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews.
+For every owner preview, prepare both computer and phone links when the screen
+supports mobile access. Open the phone QR in the owner's computer
+browser as part of the [preview handoff](docs/operations/local-stands.md#handoff-a-preview-with-a-phone-qr).
+
 API e2e uses its own isolated Testcontainers as described in that guide.
 For owner review in the starter or a fork, follow
 [Prepare the owner preview](docs/contributing/team-workflow.md#prepare-the-owner-preview)

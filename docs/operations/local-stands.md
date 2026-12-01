@@ -413,6 +413,41 @@ Chrome or Safari. Check Wi-Fi, name resolution and the exact address before
 changing certificate trust. If the browser works but the icon fails, capture
 the address and error so the agent can diagnose the installed app.
 
+### Handoff a preview with a phone QR
+
+When the process calls for an owner preview or the owner requests one, check
+the computer and phone links for the agreed screen after both stands report
+readiness. Send both links and open the QR without a separate request.
+Use the same phone URL
+for the link and the QR, including the locale, path, query and fragment.
+For a screen outside mobile portal access, explain the limit and give the
+checked computer link. If you use a separate mobile HTTPS rehearsal, use its
+checked screen URL for the QR and report any changed settings.
+
+Generate the QR locally with `qrcode` from the web package. Use an installed
+checkout of the same product. If needed, install the checkout's workspace
+dependencies first. On the Mac, use a temporary directory for the SVG.
+
+```bash
+qr_dir=$(mktemp -d)
+phone_url='https://preview.example.local:4443/ru/example?tab=recent#summary'
+pnpm --filter web exec qrcode -t svg -o "$qr_dir/preview.svg" -- "$phone_url"
+```
+
+Replace the example URL with the checked phone URL. If the screen requires
+sign-in, add a text area to the local SVG beside the QR. Show the mobile
+stand's test login and password. Escape any XML special characters in those
+values and keep the QR's quiet zone clear. Put only the URL in the QR.
+
+Open the SVG in the owner's computer browser, for example with
+`open -a Safari "$qr_dir/preview.svg"`. Check that the QR and any sign-in labels
+are visible before handing off the preview. For a screen that requires sign-in,
+verify that the displayed account reaches the agreed screen from a fresh phone
+session. If you cannot complete the phone check, ask the owner to confirm it.
+If the browser cannot open, report
+the issue with the checked links. Keep the SVG local and remove the temporary
+directory when the preview ends.
+
 ### Open an HTTPS preview in Windows Chrome
 
 **Unverified on a real Windows computer.** Use this procedure with an agent for
