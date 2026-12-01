@@ -32,10 +32,16 @@ if (
   )
 }
 
+const standHostnames = [
+  process.env.FRONTEND_URL,
+  process.env.PRODUCT_ADMIN_ORIGIN,
+  process.env.ADMIN_CONSOLE_ORIGIN,
+].map((origin) => URL.parse(origin ?? '')?.hostname)
 const previewDevHosts = (process.env.AMCORE_PREVIEW_DEV_HOSTS ?? '')
   .split(',')
-  .filter((hostname) =>
-    /^(?:staff\.|console\.)?(?:app|console)-[a-f0-9]{16}\.local$/.test(hostname)
+  .filter(
+    (hostname) =>
+      /^[a-z][a-z0-9.-]*-[a-f0-9]{16}\.local$/.test(hostname) && standHostnames.includes(hostname)
   )
 
 const nextConfig: NextConfig = {
