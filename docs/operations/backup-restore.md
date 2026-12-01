@@ -449,6 +449,179 @@ public keys already start `public/`, so public copies can live under
    Recreate only the application containers and verify persistence again. A failed
    check keeps ingress closed. A successful storage health probe alone is insufficient.
 
-This procedure demonstrates a coordinated DB/files recovery point. It does not
-implement PITR, S3 recovery, Redis backup, post-backup session revocation or universal
-message replay safety. See [local production storage](../storage/configuration.md#local-production).
+This procedure covers the local storage volume. For a closed S3 bucket, use the example below.
+PITR, Redis backup, post-backup session revocation and message replay are outside this example. See [local production storage](../storage/configuration.md#local-production).
+
+## Recover PostgreSQL and a closed S3 bucket
+
+Use this example for a small, dedicated bucket with current private objects.
+Budget one write pause long enough to download and verify all objects. Prepare
+a restricted workspace, matching PostgreSQL tools, a supported Python 3 version with Boto3, OpenSSL,
+and read/write access to a separate private off-host archive location. Verify TLS,
+bucket identity and permissions with the selected provider. Prepare separate
+source and target client credentials. Keep a record of the source database,
+bucket, deployment revision, and required recovery configuration. If the database
+references other buckets, include them in the recovery point before using it.
+
+1. Before the pause, create a test conversation with a synthetic PDF using the
+   [private artifact controls](../ai/artifacts.md#upload-and-download-rules).
+   Record the conversation and artifact IDs and SHA-256 of the PDF before upload.
+2. Close ingress and finish in-flight uploads. Stop API, workers and other writers.
+   Block changes from external clients, outstanding signed write URLs and
+   lifecycle actions for the entire pause. Verify that database and bucket writes
+   and deletes have stopped, then record the start time. Record expected rows,
+   storage keys and migration names/checksums. In a private working directory,
+   set `SOURCE_DB_URL` to the verified native owner connection with TLS settings.
+   Run these commands in Bash:
+
+   ```bash
+   set -euo pipefail
+   umask 077
+   mkdir bundle
+   pg_dump --dbname="$SOURCE_DB_URL" -Fc -f bundle/database.dump
+   pg_restore --file=/dev/null bundle/database.dump
+   ```
+
+   The last command reads the archive and sends the generated SQL to
+   `/dev/null`. It needs no database connection. If either command fails, keep
+   the write pause in effect and treat the bundle as incomplete. Continue to
+   object capture only after both commands succeed. Include the expected rows
+   and migration evidence in the bundle. For the conversation example, read the
+   test row from the paused source:
+
+   ```sql
+   SELECT id, "conversationId", "storageKey", hash, "sizeBytes"
+   FROM ai.ai_artifacts
+   WHERE id = '<artifact-id>';
+   ```
+
+   Replace the placeholder with the recorded ID. Keep secrets in the separate
+   protected recovery configuration.
+
+3. Save the example below as `objects.py`. Set `S3_BUCKET` to the verified source
+   bucket. Use standard AWS SDK credentials and set `AWS_DEFAULT_REGION` for the bucket.
+   Set `S3_ENDPOINT` to the provider's S3 API URL for a compatible service.
+   Run `python3 objects.py capture bundle` and compare the captured list with
+   the database references. Verify that the entry for the test PDF matches its
+   size and original hash. Record the end time and resume source writes only
+   after the dump, object copy and checks succeed. A failed or partial capture
+   is ineligible for restore.
+
+   ```python
+   import hashlib
+   import json
+   import os
+   import sys
+   from pathlib import Path
+
+   import boto3
+
+   mode, directory = sys.argv[1:]
+   bundle = Path(directory)
+   bucket = os.environ["S3_BUCKET"]
+   s3 = boto3.client("s3", endpoint_url=os.environ.get("S3_ENDPOINT"))
+   fields = ("ContentType", "ContentDisposition", "ContentEncoding",
+             "ContentLanguage", "CacheControl", "Metadata")
+
+   def listing():
+       pages = s3.get_paginator("list_objects_v2").paginate(Bucket=bucket)
+       return {o["Key"]: o["Size"] for page in pages for o in page.get("Contents", [])}
+
+   def read(key):
+       response = s3.get_object(Bucket=bucket, Key=key)
+       with response["Body"] as stream:
+           data = stream.read()
+       metadata = {field: response[field] for field in fields if field in response}
+       return data, metadata
+
+   def digest(data):
+       return hashlib.sha256(data).hexdigest()
+
+   manifest = bundle / "objects.json"
+   if mode == "capture":
+       inventory = listing()
+       objects = bundle / "objects"
+       objects.mkdir()
+       entries = []
+       for number, (key, size) in enumerate(sorted(inventory.items())):
+           data, metadata = read(key)
+           if len(data) != size:
+               raise ValueError(f"S3 size changed for {key!r}")
+           path = objects / str(number)
+           path.write_bytes(data)
+           entry = dict(key=key, size=size, sha256=digest(data), metadata=metadata)
+           if digest(path.read_bytes()) != entry["sha256"]:
+               raise ValueError(f"Local copy differs for {key!r}")
+           entries.append(entry)
+       if listing() != inventory:
+           raise ValueError("Source listing changed during capture")
+       manifest.write_text(json.dumps(entries), encoding="utf-8")
+   elif mode == "restore":
+       if listing():
+           raise ValueError("Target bucket must be empty")
+       entries = json.loads(manifest.read_text(encoding="utf-8"))
+       for number, entry in enumerate(entries):
+           data = (bundle / "objects" / str(number)).read_bytes()
+           if len(data) != entry["size"] or digest(data) != entry["sha256"]:
+               raise ValueError(f"Invalid copy for {entry['key']!r}")
+           s3.put_object(Bucket=bucket, Key=entry["key"], Body=data, **entry["metadata"])
+       if listing() != {entry["key"]: entry["size"] for entry in entries}:
+           raise ValueError("Target listing differs from the manifest")
+       for entry in entries:
+           data, metadata = read(entry["key"])
+           if digest(data) != entry["sha256"] or metadata != entry["metadata"]:
+               raise ValueError(f"Restored object differs for {entry['key']!r}")
+   else:
+       raise ValueError("Use capture or restore")
+   ```
+
+   The manifest stores exact keys, sizes, SHA-256 of full bytes, and download
+   metadata. Numbered files keep object keys out of local paths. The example
+   reads one object into memory and uses one PUT per object. Use it only when
+   each object fits memory and the provider's single-PUT limit. It captures
+   current objects and leaves bucket access rules to the operator.
+
+4. Encrypt and upload the bundle to a private location outside the source stand.
+   Use an independently stored passphrase and keep the SHA-256 of the encrypted
+   archive in a trusted record separate from the archive. For example, in a
+   restricted directory with `bundle` in it, run:
+
+   ```bash
+   set -euo pipefail
+   umask 077
+   tar -cf - bundle | openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 -out recovery.enc
+   openssl dgst -sha256 recovery.enc
+   ```
+
+   Use your archive service’s authenticated client to upload `recovery.enc`.
+   Download that exact archive into a new restricted directory. Compare its
+   SHA-256 with the trusted record before decrypting or extracting:
+
+   ```bash
+   set -euo pipefail
+   umask 077
+   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in recovery.enc | tar -xf -
+   pg_restore --list bundle/database.dump >/dev/null
+   ```
+
+   Proceed to the update only after verifying the downloaded copy. Use that
+   downloaded bundle for the restore.
+
+5. Verify the destination is an isolated, empty database and an isolated, empty,
+   closed bucket. Use separate credentials and Redis. Disable public access at
+   the provider and keep application consumers stopped. Restore the downloaded
+   dump with `pg_restore --exit-on-error --dbname="$TARGET_DB_URL" bundle/database.dump`.
+   Follow [role verification](#verify-a-role-separated-restore) where applicable.
+   Set the SDK credentials, endpoint and `S3_BUCKET` to the target, then run
+   `python3 objects.py restore bundle`. Compare the restored database references
+   and migration history with the source record. If import or verification fails,
+   preserve the archive, keep consumers stopped and retry in a fresh empty target.
+6. Apply the [admission sequence](single-host-compose.md#restore-a-database-dump).
+   Connect the test application only to target resources. Sign in again as the
+   owner and open the original conversation. Download the same attachment and
+   compare its SHA-256 with the source PDF hash. Request that download route
+   without a session and confirm access is denied. Use an authorized read to
+   confirm the exact key exists in the target bucket. Then send a direct GET for
+   that key without a signature or credentials and confirm a storage access
+   denial. Record both responses. DNS and TLS errors and a wrong key leave the
+   privacy check incomplete.
