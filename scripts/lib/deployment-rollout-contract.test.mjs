@@ -100,8 +100,9 @@ test('single-host starts bundled Redis before no-deps worker startup', () => {
   const infrastructure = section(singleHost, '## 5. Start infrastructure', '## 6. Migrate')
   const starts = infrastructure.split('\n').filter((line) => /^docker compose up /.test(line))
   assert.equal(starts.length, 1)
-  assert.match(starts[0], /--no-build --wait --wait-timeout 180 postgres redis &&$/)
+  const bundledInfrastructure = /--no-build --wait --wait-timeout 180 postgres redis$/
+  assert.match(starts[0], bundledInfrastructure)
   assert.throws(() =>
-    assert.match(starts[0].replace(' postgres redis', ' postgres'), /postgres redis &&$/)
+    assert.match(starts[0].replace(' postgres redis', ' postgres'), bundledInfrastructure)
   )
 })
