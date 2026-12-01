@@ -22,6 +22,7 @@ versions they name. For current source-update instructions, see
 - Show the regeneration command when the product administration edge check finds stale output.
 
 - Built-in HTML emails declare the language used to render their text.
+- Managed HTTPS previews allow development assets from the configured panel hostnames.
 
 ## [0.13.0] - 2026-11-30
 
