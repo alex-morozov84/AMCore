@@ -129,14 +129,14 @@ process. Follow the product's selected team process for approval and handoff.
    agreed to review that version. Start the
    [managed preview](../operations/local-stands.md#what-an-agent-gives-the-reviewer)
    from the matching working copy. Use separate stand IDs for parallel tasks.
-2. The stand's `preview-verified` status records managed checks. Browser
-   trust must be checked on the device used for review. For HTTPS, open the
-   exact URL in an ordinary browser and verify sign-in for the intended
-   role and scenario. If the browser displays a certificate warning, stop
-   before sign-in. Follow the
+2. The stand's `preview-verified` status records managed checks. For HTTPS,
+   first open the exact URL in an ordinary browser on the review device.
+   Check that the browser shows no certificate warning before signing in.
+   If a warning appears, stop before sign-in and follow the
    [platform instructions](../operations/local-stands.md#open-an-https-preview-on-the-mac).
    If the owner approves a trust change, prepare it and let the owner confirm
-   any operating system prompt.
+   any operating system prompt. For every preview, verify sign-in for the
+   required role and check the agreed screen before handoff.
 3. When the agreed screen supports phone access, prepare the
    [private Wi-Fi portal](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
    Reuse trust from earlier previews on the same Mac. On a new phone, provide
