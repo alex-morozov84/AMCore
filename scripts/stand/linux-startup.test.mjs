@@ -15,6 +15,8 @@ test(
   async () => {
     const uuid = randomUUID()
     const fixture = await mkdtemp(join(tmpdir(), 'amcore-linux-proof-'))
+    const evidence = await mkdtemp(join(tmpdir(), 'amcore-linux-evidence-'))
+    console.log(`Linux proof browser evidence: ${evidence}`)
     await snapshot(root, fixture)
     const { context } = await engine()
     const name = `amcore-linux-proof-${uuid}`
@@ -31,7 +33,13 @@ test(
       'pnpm install --frozen-lockfile',
       'node --test scripts/stand/supervisor.test.mjs scripts/stand/control-socket.test.mjs scripts/stand/lease.test.mjs scripts/stand/descendant.test.mjs scripts/stand/descendant-recovery.test.mjs scripts/stand/descendant-escape.test.mjs',
       'pnpm --filter web exec playwright install --with-deps chromium',
-      "pnpm stand e2e --lane mocked --id linux-proof -- --workers=1 --grep='an unrecognized API failure|hides the Google entry point'",
+      'unset AMCORE_MOCK_TLS_DIR',
+      'tls_dir=$(sh scripts/stand/prepare-mock-tls.sh /tmp --install-openssl)',
+      'set -- AMCORE_LINUX_PROOF_REPORT=/proof-evidence/playwright.json',
+      'if [ -n "$tls_dir" ]; then set -- "$@" AMCORE_MOCK_TLS_DIR="$tls_dir"; else echo "Running mocked E2E without AMCORE_MOCK_TLS_DIR"; fi',
+      "trap 'if [ -d .amcore/stands/linux-proof/test-results ]; then cp -R .amcore/stands/linux-proof/test-results /proof-evidence/; fi' EXIT",
+      'env "$@" ' +
+        "pnpm stand e2e --lane mocked --id linux-proof -- --workers=1 --reporter=line,json --grep='an unrecognized API failure|hides the Google entry point'",
     ].join(' && ')
     try {
       await docker([
@@ -45,6 +53,8 @@ test(
         `org.amcore.worktree=${root}`,
         '--mount',
         `type=bind,source=${fixture},target=/proof`,
+        '--mount',
+        `type=bind,source=${evidence},target=/proof-evidence`,
         '--workdir',
         '/proof',
         '--env',
@@ -74,7 +84,7 @@ test(
         ''
       )
       if (verified) await rm(fixture, { recursive: true })
-      else console.error(`Linux proof failed; source/reports retained: ${fixture}`)
+      else console.error(`Linux proof failed; source retained: ${fixture}`)
     }
   }
 )
