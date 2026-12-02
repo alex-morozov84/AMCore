@@ -12,6 +12,8 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-02
+
 ### Added
 
 - Document how to attach a fork and both administration panels to an existing
@@ -3028,7 +3030,8 @@ production-readiness work and the platform foundation built so far.
 
 ---
 
-[unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.1...HEAD
+[unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.2...HEAD
+[0.13.2]: https://github.com/alex-morozov84/AMCore/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/alex-morozov84/AMCore/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/alex-morozov84/AMCore/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/alex-morozov84/AMCore/compare/v0.12.0...v0.12.1
