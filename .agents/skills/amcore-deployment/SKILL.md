@@ -11,6 +11,14 @@ Use [single-host Compose](../../../docs/operations/single-host-compose.md) or th
 [production deploy profile](../../../docs/operations/production-deploy-profile.md)
 for the actual topology. Source integration belongs to fork-update, not deployment.
 
+## Choose first-install settings with the owner
+
+Before planning the final configuration for a first VPS install, read the
+product context and follow [Choose files, backups and email](../../../docs/operations/single-host-compose.md#choose-files-backups-and-email).
+Use decisions already recorded for this product. Ask only for missing facts that
+change the recommendation. Explain applicable options and recommend one combined
+configuration within the owner's budget. Confirm the choice before applying it.
+
 ## Establish authority and evidence
 
 Name the target environment, release, allowed actions and complete serving topology.
