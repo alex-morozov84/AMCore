@@ -626,6 +626,8 @@ references other buckets, include them in the recovery point before using it.
    select a new empty database explicitly and verify the database-level access
    needed for the restore and application checks. In the same cluster, reuse
    the existing roles. Repeat the import and verification before admission.
+   If object restoration stops after writing any objects, select a new empty,
+   private target bucket before rerunning `objects.py restore`.
 
 6. Apply the [admission sequence](single-host-compose.md#restore-a-database-dump).
    Connect the test application only to target resources. Sign in again as the
