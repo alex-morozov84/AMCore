@@ -1129,18 +1129,10 @@ jobs:
       - name: Prepare mocked HTTPS
         if: matrix.lane == 'configured-mocked'
         run: |
-          topology="$(node --input-type=module -e '
-            import { projectChoices } from "./scripts/stand/project.mjs"
-            console.log((await projectChoices(process.cwd())).topology)
-          ')"
-          if [[ "$topology" == host ]]; then
-            umask 077
-            AMCORE_MOCK_TLS_DIR="$(mktemp -d "$RUNNER_TEMP/amcore-mocked-tls.XXXXXX")"
-            openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
-              -subj '/CN=app.mocked.localhost' \
-              -addext 'subjectAltName=DNS:app.mocked.localhost,DNS:staff.app.mocked.localhost,DNS:console.app.mocked.localhost,IP:127.0.0.1' \
-              -keyout "$AMCORE_MOCK_TLS_DIR/key.pem" -out "$AMCORE_MOCK_TLS_DIR/cert.pem"
-            printf 'AMCORE_MOCK_TLS_DIR=%s\n' "$AMCORE_MOCK_TLS_DIR" >> "$GITHUB_ENV"
+          unset AMCORE_MOCK_TLS_DIR
+          tls_dir="$(sh scripts/stand/prepare-mock-tls.sh "$RUNNER_TEMP")"
+          if [[ -n "$tls_dir" ]]; then
+            printf 'AMCORE_MOCK_TLS_DIR=%s\n' "$tls_dir" >> "$GITHUB_ENV"
           fi
 
       - name: Run isolated E2E lane

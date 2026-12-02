@@ -12,6 +12,11 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Fixed
+
+- Prepare HTTPS automatically in the Linux startup proof for forks with
+  administration panels on separate hosts.
+
 ## [0.13.2] - 2026-12-02
 
 ### Added
