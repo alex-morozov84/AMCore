@@ -19,6 +19,8 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- Allow avatar uploads through the portal in the existing nginx example.
+
 - Check PostgreSQL HBA file access before the first single-host Compose start and
   document how to resume an interrupted database setup on the existing volume.
 

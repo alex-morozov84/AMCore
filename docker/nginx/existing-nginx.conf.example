@@ -21,6 +21,12 @@ server {
     ssl_certificate_key /etc/nginx/amcore/tls/privkey.pem;
     access_log /var/log/nginx/access.log amcore_existing;
 
+    # 7m covers AMCore's built-in avatar upload, including multipart overhead.
+    # For larger uploads through the portal, size this limit for the largest
+    # allowed request, including multipart overhead. Keep an existing fork limit
+    # that already covers its uploads.
+    client_max_body_size 7m;
+
     location ~ ^/(?:(?:en|ru)/)?admin(?:/|$) { return 404; }
     location = /api/console { return 404; }
     location ^~ /api/console/ { return 404; }

@@ -1348,6 +1348,10 @@ the container. Arrange that separately before this procedure if needed.
    `/en/admin/login` and `/en/manage/login` return 404 on all three web hosts.
    Confirm that the existing site still answers with its expected content.
    Run `docker port <container>` for API and web and expect no published ports.
+6. Sign in to the portal with a test account. Open the profile and upload a
+   valid PNG larger than 1 MiB and no larger than 2 MiB. Reload the page and
+   reopen the profile. Verify that it shows the selected photo. nginx checks
+   the request body size on the portal host before forwarding the upload.
 
 If either phase fails, remove the new include files and restore the saved
 configuration. Validate it in the running nginx container. Reload if you
