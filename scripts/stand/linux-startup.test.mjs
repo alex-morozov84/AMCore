@@ -37,8 +37,9 @@ test(
       'tls_dir=$(sh scripts/stand/prepare-mock-tls.sh /tmp --install-openssl)',
       'set -- AMCORE_LINUX_PROOF_REPORT=/proof-evidence/playwright.json',
       'if [ -n "$tls_dir" ]; then set -- "$@" AMCORE_MOCK_TLS_DIR="$tls_dir"; else echo "Running mocked E2E without AMCORE_MOCK_TLS_DIR"; fi',
+      "trap 'if [ -d .amcore/stands/linux-proof/test-results ]; then cp -R .amcore/stands/linux-proof/test-results /proof-evidence/; fi' EXIT",
       'env "$@" ' +
-        "pnpm stand e2e --lane mocked --id linux-proof -- --workers=1 --reporter=line,json --output=/proof-evidence/test-results --grep='an unrecognized API failure|hides the Google entry point'",
+        "pnpm stand e2e --lane mocked --id linux-proof -- --workers=1 --reporter=line,json --grep='an unrecognized API failure|hides the Google entry point'",
     ].join(' && ')
     try {
       await docker([
