@@ -24,6 +24,8 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- Refresh the API and web base images and update pnpm to 12.26.0.
+- Update zlib and Zstandard from Debian security in the API runtime image.
 - Guide first-time VPS deployments through file storage, backups and email choices before configuration.
 
 ## [0.13.1] - 2026-12-01
