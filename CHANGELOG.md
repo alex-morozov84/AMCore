@@ -12,6 +12,16 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Added
+
+- Document how to attach a fork and both administration panels to an existing
+  containerized nginx without replacing its current sites.
+
+### Fixed
+
+- Check PostgreSQL HBA file access before the first single-host Compose start and
+  document how to resume an interrupted database setup on the existing volume.
+
 ### Changed
 
 - Guide first-time VPS deployments through file storage, backups and email choices before configuration.
