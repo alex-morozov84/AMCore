@@ -15,6 +15,26 @@ before creating its branch. Record the expected result, limits, authority and
 next actor. Keep the existing tracker and its IDs, or use the
 [Git task example](examples/task.md).
 
+### Choose the base for a new task
+
+If the owner specified a base, resolve it to a commit. Otherwise, fetch the
+target branch from the product's remote. This example uses `origin` for the
+product remote and `main` for the target branch:
+
+```sh
+git fetch origin refs/heads/main && git rev-parse --verify 'FETCH_HEAD^{commit}'
+```
+
+Use the product's remote name and target branch. If the required fetch fails,
+resolve the failure before registering the task. Record the full commit ID
+in the task card before creating the task branch.
+
+### Create the task working copy
+
+After registration, run `git worktree add -b <branch> <directory> <base>`.
+Use the task branch, an unused directory, and the commit ID from the card.
+Start task work in that directory. The primary working copy keeps its changes.
+
 ### Assign numbers without a tracker
 
 The authorized author or coordinator creates the register and first card in
@@ -47,11 +67,10 @@ already exists, use its existing authoring checkout.
    number or creating the branch. If publication fails, check the current
    shared register before resuming. If the record is unavailable, wait for the
    coordinator to confirm it.
-3. After an interruption, check the card, pinned base and whether the named
-   branch exists. Resume the same task and have the coordinator record the
-   result. For a pending branch, run `git worktree add -b <branch> <directory> <base>`
-   with the reserved branch, an unused directory and the recorded base commit.
-   Reuse the existing task number during recovery.
+3. After an interruption, check the task card and whether its branch exists.
+   Reuse the task number. If the branch exists, continue from its current HEAD.
+   If the branch is pending, [create its working copy](#create-the-task-working-copy)
+   from the base in the card. Have the coordinator record the result.
 
 ## Choose the route by impact
 
@@ -201,7 +220,9 @@ After authorized delivery, the author completes these steps.
 1. Verify the delivered commit in the target branch. For a squash merge, use
    the PR to identify the resulting commit. Record the delivered commit,
    decisions and check results on the card in the permanent register.
-2. Remove the task's temporary resources under the agreed retention rules.
+2. After you verify the delivered commit, complete routine cleanup without
+   waiting for a separate instruction from the owner. Remove the task's
+   temporary resources under the agreed retention rules.
    Follow the [stand closeout procedure](../operations/local-stands.md#closeout-before-removing-a-checkout)
    before removing the task's working copy. Remove the working copy and the
    task's local and remote branches. In `strict`, check whether
