@@ -942,6 +942,11 @@ For the explicit Linux startup proof, run
 `pnpm test:stands --linux-startup-proof --test-name-pattern='Linux managed'`.
 This requires an already-cached `node:24-slim` Docker image and provisions a
 separate Linux fixture container; ordinary safety runs skip it.
+The container reads the checkout's panel settings. It prepares its own HTTPS
+certificate for host topology and skips TLS preparation for path topology.
+The command prints the directory that holds the Playwright JSON report and
+any test artifacts. It keeps this directory after the run. Redirect the command's
+output to a separate file if you need to keep the full log.
 
 ## Compose files
 

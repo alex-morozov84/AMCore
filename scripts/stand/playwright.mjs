@@ -60,6 +60,8 @@ export async function test(m, lane, token, extra = [], group, auditOnly = false)
         AMCORE_STAND_TOKEN: token,
       }),
     }
+    if (mocked && process.env.AMCORE_LINUX_PROOF_REPORT)
+      options.env.PLAYWRIGHT_JSON_OUTPUT_FILE = process.env.AMCORE_LINUX_PROOF_REPORT
     const evidence = process.env.AMCORE_BROWSER_EVIDENCE
       ? JSON.parse(process.env.AMCORE_BROWSER_EVIDENCE)
       : undefined
