@@ -15,6 +15,26 @@ before creating its branch. Record the expected result, limits, authority and
 next actor. Keep the existing tracker and its IDs, or use the
 [Git task example](examples/task.md).
 
+### Choose the base for a new task
+
+If the owner specified a base, resolve it to a commit. Otherwise, fetch the
+target branch from the product's remote. This example uses `origin` for the
+product remote and `main` for the target branch:
+
+```sh
+git fetch origin refs/heads/main && git rev-parse --verify 'FETCH_HEAD^{commit}'
+```
+
+Use the product's remote name and target branch. If the required fetch fails,
+resolve the failure before registering the task. Record the full commit ID
+in the task card before creating the task branch.
+
+### Create the task working copy
+
+After registration, run `git worktree add -b <branch> <directory> <base>`.
+Use the task branch, an unused directory, and the commit ID from the card.
+Start task work in that directory. The primary working copy keeps its changes.
+
 ### Assign numbers without a tracker
 
 The authorized author or coordinator creates the register and first card in
@@ -47,11 +67,10 @@ already exists, use its existing authoring checkout.
    number or creating the branch. If publication fails, check the current
    shared register before resuming. If the record is unavailable, wait for the
    coordinator to confirm it.
-3. After an interruption, check the card, pinned base and whether the named
-   branch exists. Resume the same task and have the coordinator record the
-   result. For a pending branch, run `git worktree add -b <branch> <directory> <base>`
-   with the reserved branch, an unused directory and the recorded base commit.
-   Reuse the existing task number during recovery.
+3. After an interruption, check the task card and whether its branch exists.
+   Reuse the task number. If the branch exists, continue from its current HEAD.
+   If the branch is pending, [create its working copy](#create-the-task-working-copy)
+   from the base in the card. Have the coordinator record the result.
 
 ## Choose the route by impact
 
@@ -104,23 +123,34 @@ See the [plan and review example](examples/plan-and-review.md).
 Use this step for review in the starter and in products that use the included
 process. Follow the product's selected team process for approval and handoff.
 
-1. The author starts the [managed preview](../operations/local-stands.md#what-an-agent-gives-the-reviewer)
-   for the task. Use separate stand IDs for parallel tasks. Verify the intended
-   role and scenario before sending the preview.
-2. For HTTPS, the author checks the exact URL in an ordinary browser. On macOS,
-   the command can reuse the common preview CA. If the owner approves a trust
-   change, the author prepares it and the owner confirms any operating system
-   prompt. Use the [platform instructions](../operations/local-stands.md#open-an-https-preview-on-the-mac).
+1. Before starting the stand, check that the working copy and commit match
+   the version the owner agreed to review. Use the task's working version
+   when that is the agreed target. Use the latest `main` only when the owner
+   agreed to review that version. Start the
+   [managed preview](../operations/local-stands.md#what-an-agent-gives-the-reviewer)
+   from the matching working copy. Use separate stand IDs for parallel tasks.
+2. The stand's `preview-verified` status records managed checks. For HTTPS,
+   first open the exact URL in an ordinary browser on the review device.
+   Check that the browser shows no certificate warning before signing in.
+   If a warning appears, stop before sign-in and follow the
+   [platform instructions](../operations/local-stands.md#open-an-https-preview-on-the-mac).
+   If the owner approves a trust change, prepare it and let the owner confirm
+   any operating system prompt. For every preview, verify sign-in for the
+   required role and check the agreed screen before handoff.
 3. When the agreed screen supports phone access, prepare the
    [private Wi-Fi portal](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
    Reuse trust from earlier previews on the same Mac. On a new phone, provide
    the public certificate or profile and the steps the owner needs.
-   Ask the owner to confirm the browser result when the author cannot verify it.
-4. Send the checked links, role, test credentials, source hash and steps.
-   Include both links and [open the phone QR](../operations/local-stands.md#handoff-a-preview-with-a-phone-qr)
-   on the owner's computer during the handoff. Do this when the process calls
-   for an owner preview and when the owner requests one. State which device
-   and role were checked.
+   If you cannot use the phone, ask the owner to confirm that the exact
+   phone URL opens without a certificate warning and that the required role
+   can sign in and reach the agreed screen.
+4. Send the computer link and any phone link together. Include the role,
+   test credentials, source hash and steps. State which device and role
+   you checked. If an address changed, identify the previous link as stale.
+   [Open the phone QR](../operations/local-stands.md#handoff-a-preview-with-a-phone-qr)
+   on the owner's computer during the handoff. If you cannot use the phone,
+   still open the QR on the Mac. Do this when the process calls for an owner
+   preview and when the owner requests one.
    For a new build of the same preview, keep the worktree, stand ID and data.
    Tell the owner when the saved link or installed icon is ready again.
 
@@ -201,7 +231,9 @@ After authorized delivery, the author completes these steps.
 1. Verify the delivered commit in the target branch. For a squash merge, use
    the PR to identify the resulting commit. Record the delivered commit,
    decisions and check results on the card in the permanent register.
-2. Remove the task's temporary resources under the agreed retention rules.
+2. After you verify the delivered commit, complete routine cleanup without
+   waiting for a separate instruction from the owner. Remove the task's
+   temporary resources under the agreed retention rules.
    Follow the [stand closeout procedure](../operations/local-stands.md#closeout-before-removing-a-checkout)
    before removing the task's working copy. Remove the working copy and the
    task's local and remote branches. In `strict`, check whether
