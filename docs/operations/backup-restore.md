@@ -609,13 +609,24 @@ references other buckets, include them in the recovery point before using it.
 
 5. Verify the destination is an isolated, empty database and an isolated, empty,
    closed bucket. Use separate credentials and Redis. Disable public access at
-   the provider and keep application consumers stopped. Restore the downloaded
-   dump with `pg_restore --exit-on-error --dbname="$TARGET_DB_URL" bundle/database.dump`.
-   Follow [role verification](#verify-a-role-separated-restore) where applicable.
+   the provider and keep application consumers stopped. For a role-separated
+   archive, follow the preparation in [Verify a role-separated restore](#verify-a-role-separated-restore)
+   before importing. Create the source roles referenced by archive ownership and
+   grants. Use the role and connection setup from step 1 of
+   `docker/postgres/setup-roles.sql` as applicable. Keep the database empty and
+   defer migrations and object grants. Confirm that the restore administrator
+   can assign the archived owners and restore grants on the target.
+
+   Import with `pg_restore --exit-on-error --dbname="$TARGET_DB_URL" bundle/database.dump`.
+   Verify ownership and application access before reapplying grants.
    Set the SDK credentials, endpoint and `S3_BUCKET` to the target, then run
    `python3 objects.py restore bundle`. Compare the restored database references
    and migration history with the source record. If import or verification fails,
-   preserve the archive, keep consumers stopped and retry in a fresh empty target.
+   preserve the archive and keep consumers stopped. For a database import retry,
+   select a new empty database explicitly and verify the database-level access
+   needed for the restore and application checks. In the same cluster, reuse
+   the existing roles. Repeat the import and verification before admission.
+
 6. Apply the [admission sequence](single-host-compose.md#restore-a-database-dump).
    Connect the test application only to target resources. Sign in again as the
    owner and open the original conversation. Download the same attachment and

@@ -1295,7 +1295,13 @@ the container. Arrange that separately before this procedure if needed.
    [product administration settings](../product-admin/placement-and-sessions.md)
    and [Console settings](../operations-console/configuration.md). The example
    uses aliases `manage` and `admin`, and locales `en` and `ru` with `en` as
-   default. Match the explicit path guards to your build if these values differ.
+   default. On the portal and administration hosts, substitute the Console alias
+   in the manual path guards. In the Console host's added guards, substitute
+   each alias by panel. For example, with Console `console` and administration
+   `admin`, replace the example Console `admin` with `console` and the example
+   administration `manage` with `admin`. Use the served locales from the build
+   in these rules. For one served locale, use bare paths. Keep the guards for
+   `/api/console` and `/api/product-admin` and their subpaths.
    Set `FRONTEND_URL`, `PRODUCT_ADMIN_ORIGIN`, `ADMIN_CONSOLE_HOSTNAME` and
    `ADMIN_CONSOLE_ORIGIN` to the corresponding public values. Keep web's
    `API_URL=http://api:5002`. Generate the edge files from the same source
@@ -1341,13 +1347,21 @@ the container. Arrange that separately before this procedure if needed.
    source file. Mount the certificate and key at the TLS paths shown. Repeat
    `nginx -T`, `nginx -t` and reload in the same container. Repeat this validation
    and reload after replacing an upstream if nginx still resolves its old address.
-5. Check HTTPS with certificate validation by name. Open `/en/login` on the
-   portal, `/api/v1/health/ready` on the API (HTTP 200, JSON `status: "ok"`),
-   `/` on the product administration host (its own sign-in form), and
-   `/en/login` on the Console host (the Console sign-in form). Check that
-   `/en/admin/login` and `/en/manage/login` return 404 on all three web hosts.
+5. Check HTTPS with certificate validation by name. Open
+   `/api/v1/health/ready` on the API (HTTP 200, JSON `status: "ok"`). On each
+   of the three web hosts, open `/<locale>/login` for every served locale.
+   Use `/login` for a single-locale build. Also open `/` on the administration
+   host. Follow navigation to the form and confirm the final host, URL and the
+   expected portal, administration or Console form.
+
+   On each web host, request the login path under each panel alias for every
+   served locale. For example, check `/en/admin/login` and `/en/console/login`
+   for English with administration `admin` and Console `console`. In a
+   single-locale build, check `/admin/login` and `/console/login` in this
+   example. Expect HTTP 404 on the first response to every request.
    Confirm that the existing site still answers with its expected content.
    Run `docker port <container>` for API and web and expect no published ports.
+
 6. Sign in to the portal with a test account. Open the profile and upload a
    valid PNG larger than 1 MiB and no larger than 2 MiB. Reload the page and
    reopen the profile. Verify that it shows the selected photo. nginx checks
