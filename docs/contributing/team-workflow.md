@@ -123,23 +123,34 @@ See the [plan and review example](examples/plan-and-review.md).
 Use this step for review in the starter and in products that use the included
 process. Follow the product's selected team process for approval and handoff.
 
-1. The author starts the [managed preview](../operations/local-stands.md#what-an-agent-gives-the-reviewer)
-   for the task. Use separate stand IDs for parallel tasks. Verify the intended
-   role and scenario before sending the preview.
-2. For HTTPS, the author checks the exact URL in an ordinary browser. On macOS,
-   the command can reuse the common preview CA. If the owner approves a trust
-   change, the author prepares it and the owner confirms any operating system
-   prompt. Use the [platform instructions](../operations/local-stands.md#open-an-https-preview-on-the-mac).
+1. Before starting the stand, check that the working copy and commit match
+   the version the owner agreed to review. Use the task's working version
+   when that is the agreed target. Use the latest `main` only when the owner
+   agreed to review that version. Start the
+   [managed preview](../operations/local-stands.md#what-an-agent-gives-the-reviewer)
+   from the matching working copy. Use separate stand IDs for parallel tasks.
+2. The stand's `preview-verified` status records managed checks. Browser
+   trust must be checked on the device used for review. For HTTPS, open the
+   exact URL in an ordinary browser and verify sign-in for the intended
+   role and scenario. If the browser displays a certificate warning, stop
+   before sign-in. Follow the
+   [platform instructions](../operations/local-stands.md#open-an-https-preview-on-the-mac).
+   If the owner approves a trust change, prepare it and let the owner confirm
+   any operating system prompt.
 3. When the agreed screen supports phone access, prepare the
    [private Wi-Fi portal](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
    Reuse trust from earlier previews on the same Mac. On a new phone, provide
    the public certificate or profile and the steps the owner needs.
-   Ask the owner to confirm the browser result when the author cannot verify it.
-4. Send the checked links, role, test credentials, source hash and steps.
-   Include both links and [open the phone QR](../operations/local-stands.md#handoff-a-preview-with-a-phone-qr)
-   on the owner's computer during the handoff. Do this when the process calls
-   for an owner preview and when the owner requests one. State which device
-   and role were checked.
+   If you cannot use the phone, ask the owner to confirm that the exact
+   phone URL opens without a certificate warning and that the required role
+   can sign in and reach the agreed screen.
+4. Send the computer link and any phone link together. Include the role,
+   test credentials, source hash and steps. State which device and role
+   you checked. If an address changed, identify the previous link as stale.
+   [Open the phone QR](../operations/local-stands.md#handoff-a-preview-with-a-phone-qr)
+   on the owner's computer during the handoff. If you cannot use the phone,
+   still open the QR on the Mac. Do this when the process calls for an owner
+   preview and when the owner requests one.
    For a new build of the same preview, keep the worktree, stand ID and data.
    Tell the owner when the saved link or installed icon is ready again.
 
