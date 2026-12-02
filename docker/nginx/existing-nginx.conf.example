@@ -27,6 +27,7 @@ server {
     # that already covers its uploads.
     client_max_body_size 7m;
 
+    # Use the Console alias from admin-console.json here.
     location ~ ^/(?:(?:en|ru)/)?admin(?:/|$) { return 404; }
     location = /api/console { return 404; }
     location ^~ /api/console/ { return 404; }
@@ -41,6 +42,7 @@ server {
     ssl_certificate_key /etc/nginx/amcore/tls/privkey.pem;
     access_log /var/log/nginx/access.log amcore_existing;
 
+    # Use the Console alias from admin-console.json here.
     location ~ ^/(?:(?:en|ru)/)?admin(?:/|$) { return 404; }
 
     include /etc/nginx/amcore/product-admin.generated.conf;
@@ -72,7 +74,12 @@ server {
 
 # Append the last server from the generated operations-console.conf here.
 # Set the same TLS paths and access_log as above. Insert these directives before
-# AMCORE_ADMIN_CONSOLE_LOCATIONS_START, after the existing request_uri guard:
+# AMCORE_ADMIN_CONSOLE_LOCATIONS_START, after the existing request_uri guard.
+# Use the product administration alias (manage below) from product-admin.json
+# and the Console alias (admin below) from admin-console.json. These files and
+# locales.json live in packages/shared/src/config/. Use the served locale prefixes
+# from locales.json. For a single-locale build, use bare paths in the alias rules.
+# Keep the exact and subtree guards for /api/console and /api/product-admin.
 #
 # location ~ ^/(?:(?:en|ru)/)?manage(?:/|$) { return 404; }
 # location ~ ^/(?:en|ru)/admin(?:/|$) { return 404; }
