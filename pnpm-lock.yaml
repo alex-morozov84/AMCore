@@ -378,7 +378,7 @@ importers:
         specifier: ^5.0.9
         version: 5.1.0
       nestjs-cls:
-        specifier: ^7.0.1
+        specifier: 7.0.1
         version: 7.0.1(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       nestjs-pino:
         specifier: ^5.3.1
