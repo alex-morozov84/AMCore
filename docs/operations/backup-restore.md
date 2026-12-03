@@ -290,12 +290,9 @@ your archive. Managed PITR and WAL restores need the equivalent provider-specifi
 
 ## Not covered here
 
-- **Object storage** (uploaded files/media under `STORAGE_DRIVER=s3` or the
-  `local` driver) is a separate concern from the Postgres backups above.
-  Both S3-compatible and local storage are supported in production. Provider
-  durability does not replace an operator retention/recovery policy; configure
-  versioning or backups appropriate to the selected backend. For a local
-  deployment, follow [Local file storage](#local-file-storage) below.
+- **Provider storage durability and lifecycle configuration** are deployment
+  concerns. For coordinated file recovery, use [local file storage](#local-file-storage)
+  or [closed S3 recovery](#recover-postgresql-and-a-closed-s3-bucket).
 - **Secret rotation** (JWT secret, database/Redis credentials, OAuth
   credentials, storage/AI provider keys) is a separate operator runbook — see
   [Secret rotation](secret-rotation.md).
@@ -638,3 +635,89 @@ references other buckets, include them in the recovery point before using it.
    that key without a signature or credentials and confirm a storage access
    denial. Record both responses. DNS and TLS errors and a wrong key leave the
    privacy check incomplete.
+
+### Keep dated copies of a small closed S3 bucket
+
+Use the [dated backup example](examples/dated-backup.py) when repeated downloads
+make the full-copy pause too long. Each captured date has a new dump and a full
+object manifest. Choose the full-copy procedure above when it fits your pause
+budget or your provider cannot reliably distinguish replacements. These are
+discrete capture dates. Choose a saved date explicitly.
+
+Use Python 3 and Boto3 with conditional PUT support, matching PostgreSQL tools,
+and a separate private, encrypted archive bucket. Before using the example,
+prove on disposable buckets that the source reader can read exact versions
+and distinguish equal-size replacements. Prove that the archive policy
+requires conditional creation and denies replacement and deletion by the
+archive writer. Try an unconditional PUT as that writer. A failed
+conditional PUT alone proves only that the client used a condition. For AWS,
+see [enforce conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes-enforce.html).
+If your provider cannot enforce these permissions, use the full-copy procedure.
+
+Set `SOURCE_BUCKET`, `ARCHIVE_BUCKET` and `TARGET_BUCKET` for their respective
+operations. Use separate SDK profiles selected through `SOURCE_PROFILE`,
+`ARCHIVE_PROFILE` and `TARGET_PROFILE`. Set the matching `*_ENDPOINT` for a
+compatible service. Use a read-only database backup role in `SOURCE_DB_URL`.
+Reserve restore credentials and `TARGET_DB_URL` for the isolated target.
+The application has no archive access. Use a separate identity for cleanup.
+
+1. Choose a unique UTC capture ID, such as `20261203T020000Z`. Serialize runs
+   and record which services need to resume before closing ingress. Follow
+   the write pause above and record expected rows, migration evidence and
+   file references under the pause. The input JSON must contain a `files`
+   array with `key`, `size` and `sha256` for each live reference. Use the
+   synthetic attachment and source SQL above to prepare the first entry.
+   Preserve expected rows and migration evidence in the same JSON for
+   explicit comparison during recovery.
+2. Run `python3 dated-backup.py capture attempt-1 expected.json` while writes
+   are paused. On the next capture, add `--previous 20261203T020000Z
+--previous-pin date-1.sha256`. The previous manifest links each named
+   version to a verified archive body, even after loss of local state.
+   The example fetches metadata every date. It reads legacy objects with a
+   null version every time. Before any separately authorized conversion to
+   named versions, save a verified full copy. Check bytes, metadata and tags
+   after conversion. A provider may report versioning enabled before all
+   current objects have named versions.
+3. Return the source application to service once capture finishes or aborts.
+   Arrange an independent recovery action before scheduling this procedure.
+   It must detect a saved pause after a timeout, forced exit or reboot. Stop
+   the capture process before restarting writers. Check the ingress endpoint
+   before clearing the pause. Alert the operator if the application stays
+   unavailable or the date misses its deadline. After an interrupted capture,
+   use a new directory and take a new dump and list in a new pause.
+4. Run `python3 dated-backup.py publish attempt-1 20261203T020000Z`. The
+   example reads the external objects back and creates the ready record last.
+   Save the printed SHA-256 as `date-1.sha256` in a trusted owner location
+   outside the archive writer's authority. A date is ready once the owner
+   record binds that date to the verified ready record. Preserve a partial
+   publication for inspection and choose a fresh capture ID for a retry.
+5. Verify the isolated target database is empty and the target bucket is empty
+   and closed. Provision the original roles as above. Run
+   `python3 dated-backup.py restore restored-1 20261203T020000Z date-1.sha256`
+   with archive read access. Compare source expectations, migration history,
+   target rights and both authenticated and anonymous access as above.
+   Keep the target closed if a check fails. Retry partial restores in fresh
+   empty targets.
+
+Set the schedule, time zone and two retention periods for your installation.
+Keep source versions long enough for any capture that still uses them. Before
+manual archive cleanup, stop concurrent publication and restoration.
+
+1. For each date you will retain, compare the SHA-256 of `ready.json` with
+   the owner's trusted record for that date. Check that the ready record names
+   the same date. Then compare the SHA-256 of `manifest.json` with the hash in
+   that verified ready record.
+2. Stop before calculating a removal list if any required record is missing,
+   unreadable, or fails verification. A manifest can still parse as JSON after
+   someone removes a reference. Use only verified manifests to collect all
+   body references that must remain.
+3. Review the removal list before using the cleanup identity. Keep a body
+   while any retained date refers to it. Never expire shared bodies by age alone.
+
+The example reads one body or one dump at a time into memory and uses single
+PUTs. Both S3 examples preserve the listed download metadata. If you need other
+object properties, such as S3 tags, use a procedure that saves and verifies those
+properties through a restore drill. Capture reports
+source list requests, metadata requests, attempted body reads and delivered
+body bytes. Archive reads are reported separately. Use an external request
+trace for counts and partial bytes when a process dies before printing metrics.
