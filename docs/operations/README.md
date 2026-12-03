@@ -30,8 +30,8 @@ the matrix does not certify a provider or supply a complete platform recipe.
 - [Interrupted or unknown migration](migrator-image.md): stop rollout, establish
   actual ledger/SQL state and follow the linked recovery contract.
 
-- [Backup and restore](backup-restore.md): database/local-file consistency,
-  role-aware verification and the limits of scratch restore drills.
+- [Backup and restore](backup-restore.md): coordinated database and file recovery,
+  dated copies of closed S3 buckets and role-aware restore checks.
 - [PostgreSQL major-version upgrade](postgresql-major-upgrade.md): choose a transfer
   method, close writers and respect rollback limits. Application/consumer validation
   must follow the guide; a restored database alone is insufficient.
