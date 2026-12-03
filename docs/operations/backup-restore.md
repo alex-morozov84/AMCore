@@ -701,14 +701,23 @@ The application has no archive access. Use a separate identity for cleanup.
 
 Set the schedule, time zone and two retention periods for your installation.
 Keep source versions long enough for any capture that still uses them. Before
-manual archive cleanup, stop concurrent publication and restoration. Read every
-retained manifest and retain the union of all their body references. Stop
-cleanup if any retained manifest is missing or unreadable. Review the removal
-list before using the cleanup identity. Never expire shared bodies by age alone.
+manual archive cleanup, stop concurrent publication and restoration.
+
+1. For each date you will retain, compare the SHA-256 of `ready.json` with
+   the owner's trusted record for that date. Check that the ready record names
+   the same date. Then compare the SHA-256 of `manifest.json` with the hash in
+   that verified ready record.
+2. Stop before calculating a removal list if any required record is missing,
+   unreadable, or fails verification. A manifest can still parse as JSON after
+   someone removes a reference. Use only verified manifests to collect all
+   body references that must remain.
+3. Review the removal list before using the cleanup identity. Keep a body
+   while any retained date refers to it. Never expire shared bodies by age alone.
 
 The example reads one body or one dump at a time into memory and uses single
-PUTs. It preserves download metadata. Use the full-copy path or a separately
-validated procedure if you need additional object properties. Capture reports
+PUTs. Both S3 examples preserve the listed download metadata. If you need other
+object properties, such as S3 tags, use a procedure that saves and verifies those
+properties through a restore drill. Capture reports
 source list requests, metadata requests, attempted body reads and delivered
 body bytes. Archive reads are reported separately. Use an external request
 trace for counts and partial bytes when a process dies before printing metrics.
