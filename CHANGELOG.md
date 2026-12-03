@@ -12,6 +12,11 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Added
+
+- Show how to capture and restore dated PostgreSQL and closed S3 copies while
+  reusing verified bodies for unchanged object versions.
+
 ### Fixed
 
 - Prepare HTTPS automatically in the Linux startup proof for forks with
