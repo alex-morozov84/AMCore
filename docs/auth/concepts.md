@@ -260,9 +260,9 @@ A custom browser client should keep access tokens out of persistent browser stor
 Bundled web clients keep them server-side, not in browser memory.
 
 This cookie table describes `apps/api`'s own `refresh_token` cookie for a
-direct API consumer. `apps/web` additionally sets its own `amcore_session`
-cookie on its own origin — see
-[Sessions → How sessions work](./sessions.md#how-sessions-work) — and keeps backend tokens server-side.
+direct API consumer. The bundled product web app uses `amcore_session` and
+`amcore_browser_context` on its own origin and keeps backend tokens server-side.
+See [How sessions work](./sessions.md#how-sessions-work).
 The brief OAuth callback nonce is the exception to ordinary cookie routing;
 it is not a refresh credential.
 

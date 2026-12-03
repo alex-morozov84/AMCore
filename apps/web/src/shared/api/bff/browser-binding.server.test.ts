@@ -265,6 +265,10 @@ describe('Primary browser-vault binding verification', () => {
   })
 
   it('uses a stable session cookie with separate secure host audiences', () => {
+    expect(browserAnchorCookie('product').options).toMatchObject({
+      httpOnly: true,
+      sameSite: 'lax',
+    })
     expect(browserAnchorCookie('product').options).not.toHaveProperty('maxAge')
     expect(browserAnchorCookie('staff')).toMatchObject({
       name: '__Host-amcore_staff_context',

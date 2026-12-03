@@ -34,6 +34,11 @@ const base = z
     origin: z.string(),
     audience: z.enum(['product', 'staff', 'console']),
     anchorHash: z.string().regex(/^[a-f0-9]{64}$/),
+    initialSessionHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .nullable()
+      .optional(),
     browser: browserRevisionSchema,
     expiresAt: z.number().int().positive(),
     cancelled: z.boolean().optional(),
@@ -83,6 +88,7 @@ const staged = flow
   .extend({
     state: z.enum(['staged', 'published']),
     vaultId: credential,
+    sidExpiresAt: z.iso.datetime().optional(),
     receipt: credential.nullable(),
     familyId: z.string().min(1).max(128),
     securityVersion: z.number().int().nonnegative(),
@@ -103,8 +109,10 @@ export async function markBrowserAuthCancelled(
 }
 
 export function pendingAuthCookie(context: ProductWebContext) {
+  const anchor = browserAnchorCookie(context.audience)
   return {
-    ...browserAnchorCookie(context.audience),
+    ...anchor,
+    options: { ...anchor.options, sameSite: 'strict' as const },
     name:
       context.audience === 'product'
         ? 'amcore_auth_pending'
@@ -135,7 +143,8 @@ export async function createBrowserAuthAttempt(
   view: BrowserContextView,
   invitation?: InvitedBrowserAttempt,
   identity?: { handle: string; id: string },
-  consoleEntry?: BrowserAuthAttempt['consoleEntry']
+  consoleEntry?: BrowserAuthAttempt['consoleEntry'],
+  initialSession?: string | null
 ) {
   const handle = identity
     ? credential.parse(identity.handle)
@@ -148,6 +157,11 @@ export async function createBrowserAuthAttempt(
     origin: context.origin,
     audience: context.audience,
     anchorHash: anchorHash(anchor),
+    ...(initialSession === undefined
+      ? {}
+      : {
+          initialSessionHash: initialSession ? anchorHash(initialSession) : null,
+        }),
     browser: { contextId: view.contextId, generation: view.generation },
     expiresAt: Math.min(Date.parse(view.expiresAt), Date.now() + 900000),
     ...(consoleEntry ? { consoleEntry } : {}),
@@ -254,6 +268,15 @@ export async function readBrowserAuthAttempt(
     record.data.audience !== context.audience
   )
     throw changedBrowserContext()
+  if (record.data.initialSessionHash !== undefined) {
+    const current = readBrowserCapability(source, context.cookieName)
+    const published = record.data.state === 'published' ? record.data.vaultId : null
+    if (
+      (current ? anchorHash(current) : null) !== record.data.initialSessionHash &&
+      (!published || current !== published)
+    )
+      throw changedBrowserContext()
+  }
   if (record.data.expiresAt <= Date.now()) {
     if (options.allowExpired) return null
     throw changedBrowserContext()

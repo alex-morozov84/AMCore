@@ -80,7 +80,8 @@ regenerate both areas' edge files before rebuilding, as described in
 
 ## Session and account behavior
 
-Path mode shares the website's opaque `amcore_session` cookie and backend session.
+Path mode shares the website's session and browser binding cookies and the
+associated backend session.
 Logging out from the website or administration also logs out the other area.
 Host mode uses `__Host-amcore_staff_session`: Secure, HttpOnly, SameSite=Strict,
 Path=/, with no Domain attribute. Its Redis vault and refresh locks are separate

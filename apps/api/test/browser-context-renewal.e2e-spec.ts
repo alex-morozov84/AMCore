@@ -5,6 +5,7 @@ import { BrowserPublicationService } from '../src/core/auth/mfa/browser-publicat
 import { mfaCredential } from '../src/core/auth/mfa/mfa-secrets.js'
 import type { MfaSourceLimiterService } from '../src/core/auth/mfa/mfa-source-limiter.service.js'
 import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
+import type { EnvService } from '../src/env/env.service.js'
 import type { PrismaService } from '../src/prisma/index.js'
 
 import { createAuthorityAccount } from './mfa-authority.fixture.js'
@@ -16,7 +17,8 @@ describe('Known expired browser binding renewal on PostgreSQL', () => {
   const service = (index = 0): BrowserPublicationService =>
     new BrowserPublicationService(
       fixture.clients[index]! as unknown as PrismaService,
-      { consume } as unknown as MfaSourceLimiterService
+      { consume } as unknown as MfaSourceLimiterService,
+      { get: () => 7 } as unknown as EnvService
     )
   beforeAll(() => fixture.start(), 120000)
   afterAll(() => fixture.close(), 60000)

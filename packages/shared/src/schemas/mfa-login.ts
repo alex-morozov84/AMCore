@@ -16,6 +16,7 @@ export const loginPublicationSchema = z
       .nullable(),
     familyId: z.string().min(1).max(128),
     securityVersion: z.number().int().nonnegative(),
+    sidExpiresAt: z.iso.datetime().optional(),
     browser: browserRevisionSchema.extend({ audience: browserAudienceSchema }).strict().nullable(),
   })
   .strict()

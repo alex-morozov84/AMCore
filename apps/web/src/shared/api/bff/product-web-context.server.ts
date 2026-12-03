@@ -56,7 +56,10 @@ export function resolveProductWebContext(source: Headers, routeKind: ProductRout
     siteOrigin: config.site,
     placementFingerprint: config.placementFingerprint,
     cookieName: staff ? '__Host-amcore_staff_session' : 'amcore_session',
-    cookieOptions: Object.freeze({ ...sessionCookieOptions(), ...(staff ? { secure: true } : {}) }),
+    cookieOptions: Object.freeze({
+      ...sessionCookieOptions(staff ? 'staff' : 'product'),
+      ...(staff ? { secure: true } : {}),
+    }),
     namespace: staff ? 'web:staff-session:v1' : 'web:session:v1',
     store: staff ? staffStore : redisVaultStore,
     lock: staff ? staffLock : redisVaultLock,

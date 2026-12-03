@@ -27,11 +27,25 @@ For a direct API client, the raw refresh token is sent as an `httpOnly` cookie.
 The session record only holds the hash — even if someone got direct database
 access, they couldn't reconstruct the raw token.
 
-`apps/web` uses ADR-068's BFF session vault instead: the browser holds only
-`amcore_session`, while the Next.js server stores the raw backend refresh token
-in Redis and sends it to `apps/api` only on server-to-server calls. The session
-model below is still the backend source of truth; the difference is where the
-raw token lives in the bundled web client.
+`apps/web` uses ADR-068's BFF session vault. The browser sends the opaque
+`amcore_session` cookie and the `amcore_browser_context` binding. The Next.js
+server holds the backend refresh token in Redis and sends it to the API on
+server-to-server calls. The product session and binding cookies use
+`SameSite=Lax`, so a top-level GET to the portal can carry them when opened from
+another site. Both cookies must be present and pass server checks.
+
+The product binding cookie expires 14 days after creation. Its date does not
+move when the browser reuses the binding. The product session cookie expires
+at the earliest of its server session deadline, seven days after issuance, and
+the binding deadline. Refresh and repeated delivery of the same session keep
+that original browser deadline.
+
+If the browser can still prove its session, opening the portal follows normal
+admission and refresh. If it has lost the binding, open the ordinary sign-in
+form. The first submission may prepare a new binding and show the form again.
+Submit the password again and complete MFA when required. Site data can remain
+in place. A temporary `503` means the check is unavailable. Retry once the
+service recovers.
 
 The web server schedules access-token refresh from the expiry in each token issued
 by the API. When 30 seconds or less remain, a protected request enters the normal
@@ -74,11 +88,11 @@ See [OAuth completion](oauth.md#how-oauth-login-works) for privacy and recovery.
 
 ## Operations Console host mode
 
-The optional Operations Console host is a separate browser-session audience,
-not another URL for the product session. Its browser holds only
-`__Host-amcore_console_session`; the `__Host-` prefix requires `Secure`,
-`Path=/`, and no `Domain`, so the cookie is host-only and cannot be shared with
-a sibling product host. The opaque identifier resolves only in Redis keys under
+The optional Operations Console host has a separate browser-session audience.
+It uses `__Host-amcore_console_session` to select the session and
+`__Host-amcore_console_context` to verify its browser binding. The `__Host-`
+prefix requires `Secure`, `Path=/`, and no `Domain`. These host-only cookies
+stay on the Console host. The session identifier resolves in Redis keys under
 `web:console-session:v1:*`, whose entries persist `audience: 'console'`.
 
 The product `amcore_session` and `web:session:v1:*` remain unchanged. Neither

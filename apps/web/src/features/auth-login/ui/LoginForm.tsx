@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { type LoginInput, loginSchema, type MfaBrowserSignInPending } from '@amcore/shared'
 
+import { PendingBrowserFlowError } from '@/shared/api/auth-api'
 import { useLocalizedForm } from '@/shared/hooks'
 import type { CredentialFormAdapter } from '@/shared/lib/credential-form-adapter'
 import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
@@ -47,7 +48,16 @@ export function LoginForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
-        <ApiErrorAlert error={error} />
+        {error instanceof PendingBrowserFlowError && !adapter ? (
+          <div className="space-y-2">
+            <p role="status">{t('existingSignInHelp')}</p>
+            <RouteProgressLink href={`/mfa?flow=${encodeURIComponent(error.flowBinding)}`}>
+              {t('existingSignInAction')}
+            </RouteProgressLink>
+          </div>
+        ) : (
+          <ApiErrorAlert error={error} />
+        )}
 
         <FormField
           control={form.control}

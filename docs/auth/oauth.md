@@ -249,6 +249,12 @@ GET /api/v1/auth/oauth/apple
 ```
 
 The server redirects to the provider's consent screen. Your frontend just needs a link or button that points to this URL — in `apps/web`'s reference implementation, that's its own `/api/auth/oauth/:provider` proxy path (see the ADR-068 note above), not this URL directly.
+Start the product BFF authorization from a page on the same origin. Opening the
+BFF URL directly from another site does not initiate a new OAuth attempt.
+The protected product start checks the remaining binding lifetime. If a new
+binding is needed and the browser has no live pair or pending proof, the start
+can create the binding before navigating to the provider. A callback uses
+the binding of that attempt.
 
 ---
 

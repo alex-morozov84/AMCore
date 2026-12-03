@@ -16,6 +16,12 @@ async function terminal(page: Page, match: (url: URL) => boolean) {
   }
 }
 
+async function startSiteApple(page: Page, product: string) {
+  await page.goto(`${product}${productPath('/login')}`)
+  // The site UI exposes Google. Start Apple's transport from a same-origin document.
+  await page.evaluate(() => window.location.assign('/api/auth/oauth/apple'))
+}
+
 function accountCounts(email: string) {
   return guardedSql(
     `SELECT (SELECT count(*) FROM core.users WHERE "emailCanonical"=:'email'),
@@ -23,6 +29,35 @@ function accountCounts(email: string) {
       (SELECT count(*) FROM core.sessions s JOIN core.users u ON u.id=s."userId" WHERE u."emailCanonical"=:'email');`,
     { email }
   ).trim()
+}
+
+async function ageProductAnchor(page: Page, product: string) {
+  const context = page.context()
+  const originalEmail = uniqueEmail('apple-old-binding')
+  await registerViaUi(page, originalEmail)
+  const previousAnchor = (await context.cookies(product)).find(
+    (cookie) => cookie.name === 'amcore_browser_context'
+  )
+  expect(Boolean(previousAnchor)).toBe(true)
+  expect(
+    guardedSql(
+      `UPDATE core.browser_auth_contexts AS context
+       SET "createdAt" = clock_timestamp() - interval '13 days'
+       FROM core.auth_session_families AS family
+       JOIN core.users AS actor ON actor.id = family."userId"
+       WHERE family.id = context."currentFamilyId" AND actor."emailCanonical" = :'email';`,
+      { email: originalEmail }
+    ).trim()
+  ).toBe('UPDATE 1')
+  await logoutViaApi(context.request, product)
+  await context.clearCookies({ name: 'amcore_session' })
+  await context.clearCookies({ name: 'amcore_auth_pending' })
+  expect(
+    (await context.cookies(product)).some(
+      (cookie) => cookie.name === 'amcore_browser_context' && cookie.value === previousAnchor?.value
+    )
+  ).toBe(true)
+  return previousAnchor?.value
 }
 
 test('site Apple completion creates one verified identity and preserves first form_post name', async ({
@@ -37,9 +72,9 @@ test('site Apple completion creates one verified identity and preserves first fo
   const email = uniqueEmail('apple-first-profile')
   try {
     const page = await context.newPage()
+    const previousAnchor = await ageProductAnchor(page, product)
     const seen = await appleBrowserFixture(context, product, email, true, { surface: 'site' })
-    // The website UI currently exposes Google only; test its existing Apple transport directly.
-    await page.goto(`${product}/api/auth/oauth/apple`)
+    await startSiteApple(page, product)
     await terminal(page, (url) => url.origin === product && isProductHome(url))
     expect(seen()).toBe(true)
     const response = await context.request.get(`${product}/api/auth/me`)
@@ -50,6 +85,11 @@ test('site Apple completion creates one verified identity and preserves first fo
       name: 'Fixture Member',
       verified: true,
     })
+    const cookies = await context.cookies(product)
+    const anchor = cookies.find((cookie) => cookie.name === 'amcore_browser_context')
+    const sid = cookies.find((cookie) => cookie.name === 'amcore_session')
+    expect(Boolean(anchor && anchor.value !== previousAnchor)).toBe(true)
+    expect((sid?.expires ?? 0) - Date.now() / 1000).toBeGreaterThan(7 * 86400 - 120)
     expect(accountCounts(email)).toBe('1|1|1')
     expect((await context.cookies(product)).some((cookie) => cookie.name === 'refresh_token')).toBe(
       false
@@ -102,7 +142,7 @@ for (const scenario of [
         },
         { timeout: 15000 }
       )
-      await page.goto(`${product}/api/auth/oauth/apple`)
+      await startSiteApple(page, product)
       expect((await rejected).status()).toBeGreaterThanOrEqual(400)
       expect(seen()).toBe(true)
       expect((await context.request.get(`${product}/api/auth/me`)).status()).toBe(401)

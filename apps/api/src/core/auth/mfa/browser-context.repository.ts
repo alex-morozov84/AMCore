@@ -35,6 +35,7 @@ export async function bootstrapBrowserContext(
       generation: context.generation,
       state: context.state,
       expiresAt: context.expiresAt.toISOString(),
+      createdAt: context.createdAt.toISOString(),
     }),
   }
 }

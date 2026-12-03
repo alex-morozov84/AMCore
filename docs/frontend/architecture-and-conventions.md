@@ -487,10 +487,10 @@ guide.
 
 All browser-side calls go through this app's own same-origin `/api/*` Route
 Handlers (ADR-068) — never a `next.config.ts` `rewrites()` proxy, and never
-a direct cross-origin client against `apps/api`. Same-origin avoids a class
-of CORS/cookie problems for free, and it's what lets the browser hold only
-one opaque `amcore_session` cookie instead of a backend access token in any
-form.
+a direct cross-origin client against `apps/api`. The product browser uses the
+opaque `amcore_session` cookie and the `amcore_browser_context` binding.
+The BFF keeps backend tokens server-side. See
+[Sessions](../auth/sessions.md#how-sessions-work) for admission and recovery.
 
 The main Route Handler shapes live under
 `apps/web/src/app/api/`:
@@ -499,7 +499,7 @@ The main Route Handler shapes live under
   backend `refresh_token` server-side
   (`/api/auth/{login,register,logout}`, the OAuth init/callback/exchange
   routes) — see `shared/api/bff/credential-auth-handler.ts`. OAuth briefly
-  relays a temporary HttpOnly/Strict refresh cookie. The localized callback is
+  relays a temporary HttpOnly callback nonce. The localized callback is
   a public document; its native form posts to the literal site/admin completion
   Route Handler. That admitted POST consumes/deletes the temporary cookie;
   see [OAuth](../auth/oauth.md). Dedicated session list/revoke handlers attach
@@ -511,8 +511,9 @@ The main Route Handler shapes live under
   have **no** `amcore_session` cookie at all, which the generic catch-all
   below requires and 401s without.
 - **The generic catch-all** (`/api/[...path]`) for everything else that
-  has a session and is safe to forward: reads `amcore_session`, refreshes the
-  access token if needed (`ensureFreshSession`), and proxies to `apps/api`
+  has a session and is safe to forward: verifies the session and its browser
+  binding, refreshes the access token if needed (`ensureFreshSession`), and
+  proxies to `apps/api`
   with `Authorization: Bearer` attached server-side.
 
 The catch-all rejects JWT issuance before reading a session or contacting the API:

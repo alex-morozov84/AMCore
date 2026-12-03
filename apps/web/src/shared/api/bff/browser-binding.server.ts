@@ -26,7 +26,7 @@ export const browserVaultBindingSchema = browserRevisionSchema
 export type BrowserVaultBinding = z.infer<typeof browserVaultBindingSchema>
 
 export function browserAnchorCookie(audience: BrowserAudience) {
-  const policy = sessionCookieOptions()
+  const policy = sessionCookieOptions(audience === 'product' ? 'product' : 'staff')
   const options = {
     httpOnly: policy.httpOnly,
     secure: policy.secure,

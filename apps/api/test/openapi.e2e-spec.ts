@@ -304,6 +304,15 @@ describe('OpenAPI success surface (e2e)', () => {
   let context: E2ETestContext
   let document: OpenAPIObject
 
+  it('documents browser lifetime metadata on existing bootstrap and completion routes', () => {
+    const bootstrap = document.paths['/auth/browser-publications/bootstrap']!.post!
+    expect(bootstrap.description).toContain('createdAt and sidLifetimeMs')
+    const completed = document.paths['/auth/mfa/complete']!.post!.responses['200']
+    expect(completed).toMatchObject({
+      description: expect.stringContaining('sidExpiresAt'),
+    })
+  })
+
   it('documents optional frontend proof and fail-closed responses without changing native auth', () => {
     const operation = document.paths['/auth/login']!.post!
     const headers =
