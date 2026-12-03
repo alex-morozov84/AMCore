@@ -78,13 +78,13 @@ updates:
       # (#148), but the repo's been inactive since 2026-04-20 with no ETA.
       # Remove this entry once a clean version is confirmed and re-pinned.
       - dependency-name: 'jest-mock-extended'
-      # 7.0.2 clears its process-wide CLS hooks host when the newest Nest app
+      # These releases clear the process-wide CLS hooks host when the newest Nest app
       # closes, breaking requests in another still-running app in the same process.
       # Keep 7.0.1 until a release preserves concurrent application lifecycles.
       - dependency-name: 'nestjs-cls'
-        versions: ['7.0.2']
+        versions: ['7.0.2', '7.1.0']
     commit-message:
-      prefix: 'chore(deps)'
+      prefix: 'chore'
       include: 'scope'
 
   - package-ecosystem: 'github-actions'
