@@ -1,16 +1,18 @@
+import { randomUUID } from 'node:crypto'
+
 import { expect, test } from '@playwright/test'
 
 import { isProductHome, messages, productPath } from '../shared/product-settings'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
 import { preparePasswordAccount } from '../support/password-account'
 
-import { loginViaUi, logoutViaApi, TEST_PASSWORD, uniqueEmail } from './helpers'
+import { loginViaUi, logoutViaApi, TEST_PASSWORD } from './helpers'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
 test('two tabs switch accounts and never restore the signed-out identity', async ({ context }) => {
-  const accountA = uniqueEmail('t148-account-a')
-  const accountB = uniqueEmail('t148-account-b')
+  const accountA = `t148-account-a-${randomUUID()}@e2e.amcore.test`
+  const accountB = `t148-account-b-${randomUUID()}@e2e.amcore.test`
   await preparePasswordAccount(accountA, TEST_PASSWORD)
   await preparePasswordAccount(accountB, TEST_PASSWORD)
 
@@ -53,7 +55,7 @@ test('two tabs switch accounts and never restore the signed-out identity', async
 test('sign-in-again can renew credentials with a live session near the binding deadline', async ({
   page,
 }) => {
-  const account = uniqueEmail('t148-explicit-reentry')
+  const account = `t148-explicit-reentry-${randomUUID()}@e2e.amcore.test`
   await preparePasswordAccount(account, TEST_PASSWORD)
   await loginViaUi(page, account)
   await page.waitForURL((url) => isProductHome(url))
