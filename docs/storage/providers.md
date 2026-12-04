@@ -82,6 +82,7 @@ return storageDownload.streamObject(key, response)
 ```
 
 This keeps authorization close to the domain that owns the object.
+For image lists and previews, follow [Show photos from private storage](../media/private-photos.md).
 
 ## Migration Between Providers
 

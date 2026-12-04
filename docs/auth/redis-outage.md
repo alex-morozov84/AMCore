@@ -181,10 +181,17 @@ non-operator sessions, and an authorized `SUPER_ADMIN` gets the Console again. H
 no cookie and a non-empty unverified cookie during vault unavailability.
 Copied product/staff cookies do not become Console authority.
 
-**What to watch in the web server.** It logs `Vault Redis client generation replaced` with the reason,
-`Vault Redis alert` (with the same alert names as the API list below; lines that start with `Vault Redis` come from the web server, lines that start with `Auth Redis` from the API) and `Vault Redis client error`. It exports no metric for this connection and
-installs no shutdown hook for it. The heartbeat check is a diagnostic, not a defense against
-arbitrary stream corruption.
+**What to watch in the web server.** The `[bff] Vault Redis client error` entry includes
+`generation` and `code`. Use the code to identify what the web server observed:
+
+- `ConnectionTimeoutError`: the time limit for establishing the connection expired.
+- `SocketClosedUnexpectedlyError`: the socket closed unexpectedly.
+- `unknown`: the Redis client reported another error.
+
+The web server also logs `Vault Redis client generation replaced` with the reason and
+`Vault Redis alert` with the same alert names as the API list below. It exports no metric
+for this connection and installs no shutdown hook for it. The heartbeat check is a diagnostic,
+not a defense against arbitrary stream corruption.
 
 ## What to watch in the API
 

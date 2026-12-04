@@ -40,6 +40,13 @@ const TRANSPORT_CODES = new Set([
 const OPERATIONAL_REPLY = /^(LOADING|BUSY|MASTERDOWN|TRYAGAIN|CLUSTERDOWN|OOM)\b/
 const MAX_CAUSE_DEPTH = 4
 
+/** Return a fixed label for the web connection log. */
+export function vaultRedisClientErrorCode(error: unknown): string {
+  if (error instanceof ConnectionTimeoutError) return 'ConnectionTimeoutError'
+  if (error instanceof SocketClosedUnexpectedlyError) return 'SocketClosedUnexpectedlyError'
+  return 'unknown'
+}
+
 /**
  * True only when the failure proves Redis is unavailable, slow or saturated. Programming and
  * schema errors (`TypeError`, `WRONGTYPE`, script errors, any other server reply) return false,
