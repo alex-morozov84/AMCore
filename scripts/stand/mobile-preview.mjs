@@ -30,7 +30,18 @@ function forwardedHeaders(headers, upgrading = false) {
   )
 }
 
-function upstreamRequest(origin, { port, root }, request, upgrading) {
+function upstreamRequest(
+  origin,
+  { port, root },
+  request,
+  { upgrading = false, publicStorage = false } = {}
+) {
+  const headers = forwardedHeaders(request.headers, upgrading)
+  if (publicStorage) {
+    headers.host = origin.host
+    delete headers.cookie
+    delete headers.authorization
+  }
   return httpsRequest({
     hostname: '127.0.0.1',
     port,
@@ -38,12 +49,12 @@ function upstreamRequest(origin, { port, root }, request, upgrading) {
     ca: root,
     path: request.url,
     method: request.method,
-    headers: forwardedHeaders(request.headers, upgrading),
+    headers,
     timeout: 25_000,
   })
 }
 
-function relayRequest(origin, target, allowed, request, response) {
+export function relayRequest(origin, apiOrigin, target, allowed, request, response) {
   if (
     request.headers.host !== origin.host ||
     !request.url?.startsWith('/') ||
@@ -56,7 +67,12 @@ function relayRequest(origin, target, allowed, request, response) {
     response.writeHead(404).end()
     return
   }
-  const upstream = upstreamRequest(origin, target, request, false)
+  const publicStorage =
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    request.url.split('?', 1)[0] === '/api/v1/storage/public'
+  const upstream = upstreamRequest(publicStorage ? apiOrigin : origin, target, request, {
+    publicStorage,
+  })
   upstream.on('response', (reply) => {
     response.writeHead(reply.statusCode, reply.headers)
     reply.on('error', () => response.destroy())
@@ -81,7 +97,7 @@ function relayUpgrade(origin, target, request, socket, head) {
     socket.destroy()
     return
   }
-  const upstream = upstreamRequest(origin, target, request, true)
+  const upstream = upstreamRequest(origin, target, request, { upgrading: true })
   upstream.on('timeout', () => upstream.destroy())
   upstream.on('error', () => socket.destroy())
   upstream.on('response', (response) => {
@@ -126,6 +142,7 @@ export async function startMobilePreview(stand, address) {
     throw new Error('Managed Wi-Fi announcement currently requires macOS')
   assertMobileInterface(address)
   const origin = new URL(stand.origins.product)
+  const apiOrigin = new URL(stand.origins.api)
   const authority = await ensurePreviewAuthority()
   if (stand.topology !== 'host' || !stand.mobileNames || Number(origin.port) !== stand.ports.tls)
     throw new Error('Mobile portal requires its own managed HTTPS stand')
@@ -137,7 +154,7 @@ export async function startMobilePreview(stand, address) {
   )
   const allowed = mobilePortalPaths(stand.exercisedSettings)
   const edge = createServer(credentials, (req, res) =>
-    relayRequest(origin, target, allowed, req, res)
+    relayRequest(origin, apiOrigin, target, allowed, req, res)
   )
   const sockets = new Set()
   edge.on('connection', (socket) => {
