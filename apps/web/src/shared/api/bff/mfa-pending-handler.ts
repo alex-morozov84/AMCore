@@ -31,6 +31,7 @@ import { commandMfaRotation } from './mfa-rotation-command'
 import { settingsSource, startMfaSettings } from './mfa-settings-handler'
 import { commandSetupMfa } from './mfa-setup-command'
 import type { ProductWebContext } from './product-web-context.server'
+import { publishedSessionCookieOptions } from './published-session-cookie'
 
 import 'server-only'
 
@@ -118,7 +119,12 @@ export async function inspectPendingMfa(
       true
     )
     for (const cookie of settled.cookies.getAll()) response.cookies.set(cookie)
-  } else response.cookies.set(context.cookieName, record.vaultId, context.cookieOptions)
+  } else
+    response.cookies.set(
+      context.cookieName,
+      record.vaultId,
+      publishedSessionCookieOptions(context, record.sidExpiresAt)
+    )
   return response
 }
 

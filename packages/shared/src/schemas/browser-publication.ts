@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+export const PRODUCT_BROWSER_SESSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000
+export const PRODUCT_BROWSER_BINDING_LIFETIME_MS = 2 * PRODUCT_BROWSER_SESSION_LIFETIME_MS
+
 export const BROWSER_AUTH_HEADERS = Object.freeze({
   key: 'x-amcore-browser-context-key',
   audience: 'x-amcore-browser-audience',
@@ -21,6 +24,8 @@ export const browserContextViewSchema = browserRevisionSchema
   .extend({
     state: z.enum(['empty', 'reserved', 'published', 'logged_out']),
     expiresAt: z.iso.datetime(),
+    createdAt: z.iso.datetime().optional(),
+    sidLifetimeMs: z.number().int().positive().max(PRODUCT_BROWSER_SESSION_LIFETIME_MS).optional(),
   })
   .strict()
 

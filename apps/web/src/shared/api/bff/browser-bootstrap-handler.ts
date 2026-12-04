@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server'
-import { browserBootstrapResultSchema, DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
+import {
+  browserBootstrapResultSchema,
+  DEFAULT_LOCALE,
+  PRODUCT_BROWSER_BINDING_LIFETIME_MS,
+  PRODUCT_BROWSER_SESSION_LIFETIME_MS,
+  SERVED_LOCALES,
+} from '@amcore/shared'
 import { z } from 'zod'
 
 import { fetchBackendResponse, getBackendBaseUrl } from '../backend-transport'
@@ -16,6 +22,7 @@ import {
 import {
   browserAnchorCookie,
   changedBrowserContext,
+  createBrowserBindingVerifier,
   privateBrowserHeaders,
   readBrowserAnchor,
   readBrowserCapability,
@@ -62,6 +69,7 @@ async function bootstrap(request: Request, context: ProductWebContext): Promise<
   const input = z
     .object({
       entryId: z.string().uuid().optional(),
+      passwordStart: z.literal(true).optional(),
       returnEntryId: z.string().uuid().optional(),
       entryKind: z.literal('console').optional(),
       locale: z.enum(SERVED_LOCALES).optional(),
@@ -81,20 +89,38 @@ export async function prepareBrowserAuthAttempt(
   invitation?: InvitedBrowserAttempt,
   entry?: {
     entryId?: string
+    passwordStart?: true
+    oauthStart?: true
     returnEntryId?: string
     entryKind?: 'console'
     locale?: (typeof SERVED_LOCALES)[number]
   }
 ): Promise<NextResponse> {
-  const anchor = readBrowserAnchor(request.headers, context.audience)
-  if (
-    !anchor &&
-    (readBrowserCapability(request.headers, context.cookieName) ||
-      readBrowserCapability(request.headers, pendingAuthCookie(context).name))
-  )
-    throw changedBrowserContext()
+  let anchor = readBrowserAnchor(request.headers, context.audience)
+  const ordinaryPassword =
+    context.audience === 'product' &&
+    context.frontend === 'site' &&
+    entry?.passwordStart === true &&
+    !invitation &&
+    !entry.entryKind
+  const productOAuth = context.audience === 'product' && entry?.oauthStart === true
+  const sessionId = readBrowserCapability(request.headers, context.cookieName)
+  const pendingId = readBrowserCapability(request.headers, pendingAuthCookie(context).name)
+  let restart = !anchor && !!(sessionId || pendingId)
+  if (restart && !ordinaryPassword) throw changedBrowserContext()
   if (anchor) {
-    const pending = await readBrowserAuthAttempt(request.headers, context, { allowExpired: true })
+    const pending = await readBrowserAuthAttempt(request.headers, context, {
+      allowExpired: true,
+    }).catch((error: unknown) => {
+      if (
+        !ordinaryPassword ||
+        !(error instanceof ContextRequestError) ||
+        error.errorCode !== 'AUTH_CONTEXT_CHANGED'
+      )
+        throw error
+      restart = true
+      return null
+    })
     if (
       pending &&
       !pending.record.cancelled &&
@@ -121,32 +147,67 @@ export async function prepareBrowserAuthAttempt(
       }
     }
   }
-  const upstream = await fetchBackendResponse(
-    `${getBackendBaseUrl()}/api/v1/auth/browser-publications/bootstrap`,
-    request.headers,
-    {
-      method: 'POST',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(10000),
-      headers: {
-        ...context.apiHeaders,
-        ...sessionMetadataHeaders(request.headers),
-        ...privateBrowserHeaders(context.audience),
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(anchor ? { binding: anchor } : {}),
-    }
-  )
-  if (upstream.status === 429)
-    throw new ContextRequestError(
-      429,
-      'RATE_LIMIT_EXCEEDED',
-      parseRetryAfterSeconds(upstream.headers)
+  async function bootstrapContext(binding: string | null) {
+    const upstream = await fetchBackendResponse(
+      `${getBackendBaseUrl()}/api/v1/auth/browser-publications/bootstrap`,
+      request.headers,
+      {
+        method: 'POST',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
+        headers: {
+          ...context.apiHeaders,
+          ...sessionMetadataHeaders(request.headers),
+          ...privateBrowserHeaders(context.audience),
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(binding ? { binding } : {}),
+      }
     )
-  if (!upstream.ok) throw unavailableBrowserContext()
-  const parsed = browserBootstrapResultSchema.safeParse(await readContextJson(upstream.body, 2048))
-  if (!parsed.success) throw unavailableBrowserContext()
-  const result = parsed.data
+    if (upstream.status === 429)
+      throw new ContextRequestError(
+        429,
+        'RATE_LIMIT_EXCEEDED',
+        parseRetryAfterSeconds(upstream.headers)
+      )
+    if (!upstream.ok) throw unavailableBrowserContext()
+    const parsed = browserBootstrapResultSchema.safeParse(
+      await readContextJson(upstream.body, 2048)
+    )
+    if (!parsed.success) throw unavailableBrowserContext()
+    return parsed.data
+  }
+  let result = await bootstrapContext(anchor)
+  const browserDeadline = (createdAt: string) =>
+    Date.parse(createdAt) + PRODUCT_BROWSER_BINDING_LIFETIME_MS
+  const sidLifetime = result.view.sidLifetimeMs ?? PRODUCT_BROWSER_SESSION_LIFETIME_MS
+  if (
+    (ordinaryPassword || productOAuth) &&
+    result.kind === 'existing' &&
+    (!result.view.createdAt ||
+      browserDeadline(result.view.createdAt) < Date.now() + sidLifetime + 900000)
+  ) {
+    const current = sessionId ? await context.store.get(sessionId) : null
+    let live = !!current
+    if (current) {
+      try {
+        await createBrowserBindingVerifier(request.headers, context.audience)(current)
+      } catch (error) {
+        if (!(error instanceof ContextRequestError) || error.status !== 401) throw error
+        live = false
+      }
+    }
+    if (live && ordinaryPassword) throw changedBrowserContext()
+    if (!live) {
+      result = await bootstrapContext(null)
+      anchor = null
+      restart = ordinaryPassword
+    }
+  }
+  if (ordinaryPassword && anchor && result.kind === 'created') {
+    anchor = null
+    restart = true
+  }
   // An expired anchor with a visible flow/session cannot be silently replaced by a fresh context.
   if (
     anchor &&
@@ -177,14 +238,26 @@ export async function prepareBrowserAuthAttempt(
     result.view,
     invitation,
     returnIdentity,
-    navigation
+    navigation,
+    ordinaryPassword ? sessionId : undefined
   )
-  const response = NextResponse.json({ attemptId: attempt.record.id, browser: result.view })
+  const response = restart
+    ? apiErrorResponse(request, {
+        statusCode: 401,
+        errorCode: 'AUTH_CONTEXT_CHANGED',
+        message: 'Browser context changed; sign in again',
+      })
+    : NextResponse.json({ attemptId: attempt.record.id, browser: result.view })
   response.headers.set('cache-control', 'private, no-store')
   response.headers.set('referrer-policy', 'no-referrer')
   if (result.kind === 'created') {
     const cookie = browserAnchorCookie(context.audience)
-    response.cookies.set(cookie.name, result.binding, cookie.options)
+    response.cookies.set(cookie.name, result.binding, {
+      ...cookie.options,
+      ...(context.audience === 'product' && result.view.createdAt
+        ? { expires: new Date(browserDeadline(result.view.createdAt)) }
+        : {}),
+    })
   }
   const pending = pendingAuthCookie(context)
   response.cookies.set(pending.name, attempt.handle, pending.options)

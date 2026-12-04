@@ -12,17 +12,19 @@ export const SESSION_COOKIE_NAME = 'amcore_session'
 export interface SessionCookieOptions {
   httpOnly: true
   secure: boolean
-  sameSite: 'strict'
+  sameSite: 'lax' | 'strict'
   path: string
   maxAge: number
 }
 
-/** Mirrors `apps/api`'s own cookie options shape (`AuthController.cookieOptions`). */
-export function sessionCookieOptions(): SessionCookieOptions {
+/** Cookie policy for the selected web audience. Direct API cookies have their own policy. */
+export function sessionCookieOptions(
+  audience: 'product' | 'staff' = 'product'
+): SessionCookieOptions {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    sameSite: audience === 'product' ? 'lax' : 'strict',
     path: '/',
     maxAge: VAULT_TTL_SECONDS,
   }

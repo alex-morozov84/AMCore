@@ -6,6 +6,7 @@ import { BrowserPublicationService } from '../src/core/auth/mfa/browser-publicat
 import type { MfaSourceLimiterService } from '../src/core/auth/mfa/mfa-source-limiter.service.js'
 import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
 import { hashRefreshToken } from '../src/core/auth/utils/refresh-token-hash.js'
+import type { EnvService } from '../src/env/env.service.js'
 import type { PrismaService } from '../src/prisma/index.js'
 
 import { createAuthorityAccount } from './mfa-authority.fixture.js'
@@ -17,7 +18,8 @@ describe('Account-neutral browser bootstrap and read-only exact-vault proof on P
   const service = (): BrowserPublicationService =>
     new BrowserPublicationService(
       fixture.clients[0]! as unknown as PrismaService,
-      { consume } as unknown as MfaSourceLimiterService
+      { consume } as unknown as MfaSourceLimiterService,
+      { get: () => 7 } as unknown as EnvService
     )
   beforeAll(() => fixture.start(), 120000)
   afterAll(() => fixture.close(), 60000)

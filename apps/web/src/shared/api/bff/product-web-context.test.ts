@@ -41,6 +41,8 @@ describe('server-selected product context', () => {
     const admin = resolveProductWebContext(source('shop.example'), 'admin-auth')
     expect(admin.audience).toBe('product')
     expect(admin.cookieName).toBe(site.cookieName)
+    expect(admin.cookieOptions.sameSite).toBe('lax')
+    expect(site.cookieOptions.sameSite).toBe('lax')
     expect(admin.store).toBe(site.store)
     expect(admin.lock).toBe(site.lock)
     expect(admin.loginPath).toBe(`/${PRODUCT_ADMIN_CONFIG.alias}/login`)

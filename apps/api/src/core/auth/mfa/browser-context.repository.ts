@@ -1,9 +1,4 @@
-import {
-  type BrowserAudience,
-  type BrowserContextBootstrap,
-  browserContextViewSchema,
-  type BrowserRevision,
-} from '@amcore/shared'
+import type { BrowserAudience, BrowserRevision } from '@amcore/shared'
 
 import type { BrowserAuthContext, Prisma } from '../../../generated/prisma/client.js'
 
@@ -18,7 +13,7 @@ type BootstrapDatabase = ContextReader & Pick<Prisma.TransactionClient, '$queryR
 export async function bootstrapBrowserContext(
   db: BootstrapDatabase,
   audience: BrowserAudience
-): Promise<BrowserContextBootstrap> {
+): Promise<{ binding: string; context: BrowserAuthContext }> {
   const binding = mfaCredential()
   const now = await mfaDatabaseClock(db)
   const context = await db.browserAuthContext.create({
@@ -28,15 +23,7 @@ export async function bootstrapBrowserContext(
       expiresAt: new Date(now.getTime() + 900_000),
     },
   })
-  return {
-    binding,
-    view: browserContextViewSchema.parse({
-      contextId: context.id,
-      generation: context.generation,
-      state: context.state,
-      expiresAt: context.expiresAt.toISOString(),
-    }),
-  }
+  return { binding, context }
 }
 
 /** Identity lookup only; callers must validate revision, expiry and family before admission. */

@@ -59,12 +59,14 @@ follow [session recovery](./sessions.md#refresh-the-access-token).
 
 The bundled Next.js app (`apps/web`) deliberately wraps that API contract in a
 BFF / Token Handler layer (ADR-068): the browser never receives the backend
-access token or long-lived refresh token. It holds only `amcore_session`, an
-opaque httpOnly cookie for `apps/web`; Next Route Handlers keep the backend
-tokens in a Redis session vault and attach `Authorization: Bearer ...`
-server-side. The only short exception is the OAuth callback handoff described in
-[OAuth](./oauth.md), where a temporary HttpOnly callback-binding nonce, named `refresh_token`, is relayed
-onto the selected frontend origin. The localized completion document submits
+access token or long-lived refresh token. The product browser uses two
+HttpOnly cookies, the opaque `amcore_session` and the `amcore_browser_context`
+binding. Next Route Handlers keep backend tokens in a Redis session vault and
+attach `Authorization: Bearer ...` server-side.
+See [Sessions](./sessions.md#how-sessions-work) for browser deadlines and recovery.
+
+The [OAuth callback](./oauth.md#the-callback) relays a temporary HttpOnly nonce
+named `refresh_token` to the selected frontend origin. The localized completion document submits
 its native form to a dedicated same-origin POST handler, which consumes/deletes
 the temporary cookie. The GET document itself never exchanges or publishes a
 session. Generic forwarding of JWT issuance, including

@@ -127,6 +127,7 @@ export class PasswordLoginService {
             continuation: request.credential,
             operationId,
             receipt: issued.receipt,
+            ...(issued.sidExpiresAt ? { sidExpiresAt: issued.sidExpiresAt } : {}),
             familyId: issued.publication.familyId,
             securityVersion: issued.publication.securityVersion,
             browser: browser

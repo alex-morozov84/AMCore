@@ -39,6 +39,7 @@ export async function invitationCredentialHandler(
   let pendingLogin: { handle: string; record: BrowserAuthFlow } | undefined
   let pendingHuman = false
   let publishedSessionId: string | undefined
+  let publishedBrowserCookie: ReturnType<NextResponse['cookies']['get']>
   // Request-local evidence: set only after the API confirmed registration (exact 201,
   // valid body, signal alive). Read by the wrapper OUTSIDE the deadline race.
   let created = false
@@ -180,7 +181,7 @@ export async function invitationCredentialHandler(
                         201
                       )
                       signal.throwIfAborted()
-                      publishedSessionId = completed.cookies.get(deps.webContext.cookieName)?.value
+                      publishedBrowserCookie = completed.cookies.get(deps.webContext.cookieName)
                       return invitationFlowAuthResponseSchema.parse(await completed.json())
                     }
                     const credentials = await invitationBackend(
@@ -247,7 +248,7 @@ export async function invitationCredentialHandler(
                   pendingLogin.handle,
                   pendingLogin.record
                 )
-                publishedSessionId = completed.cookies.get(deps.webContext.cookieName)?.value
+                publishedBrowserCookie = completed.cookies.get(deps.webContext.cookieName)
                 return invitationFlowAuthResponseSchema.parse(await completed.json())
               }
               return outcome
@@ -259,15 +260,17 @@ export async function invitationCredentialHandler(
   )
   if (response.ok && pendingHuman)
     return new NextResponse(response.body, { status: 202, headers: response.headers })
-  if (!response.ok || !publishedSessionId) return response
+  if (!response.ok || (!publishedBrowserCookie && !publishedSessionId)) return response
   const result = new NextResponse(response.body, {
     status: response.status,
     headers: response.headers,
   })
-  result.cookies.set(
-    deps.webContext?.cookieName ?? SESSION_COOKIE_NAME,
-    publishedSessionId,
-    deps.webContext?.cookieOptions ?? sessionCookieOptions()
-  )
+  if (publishedBrowserCookie) result.cookies.set(publishedBrowserCookie)
+  else if (publishedSessionId)
+    result.cookies.set(
+      deps.webContext?.cookieName ?? SESSION_COOKIE_NAME,
+      publishedSessionId,
+      deps.webContext?.cookieOptions ?? sessionCookieOptions()
+    )
   return result
 }

@@ -36,6 +36,16 @@ not `apps/api`'s `CORS_ORIGIN`. Keep those two configs aligned in deployment,
 but do not treat them as the same setting: one protects browser→Next, the other
 protects browser→API.
 
+The product session and browser binding use `SameSite=Lax` for top-level
+portal navigation. Keep writes behind their existing origin and flow checks.
+The product BFF checks Fetch Metadata on OAuth authorization starts. It
+requires `same-origin` when the browser supplies the site header and rejects
+known non-document destinations and prefetch requests. Without the site
+header, the BFF requires an exact Origin or Referer match. These checks run
+before the OAuth start changes state. The ordinary password bootstrap also
+requires an exact Origin or Referer match before preparing a binding.
+Provider callbacks use their own state and browser proof checks.
+
 ## Why AMCore does not use blanket CSRF middleware
 
 Blanket CSRF middleware across the whole API would mostly wrap bearer-only routes

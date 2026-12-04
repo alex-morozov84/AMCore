@@ -1,6 +1,10 @@
 import { randomBytes } from 'node:crypto'
 
-import type { BrowserAudience } from '@amcore/shared'
+import {
+  type BrowserAudience,
+  PRODUCT_BROWSER_BINDING_LIFETIME_MS,
+  PRODUCT_BROWSER_SESSION_LIFETIME_MS,
+} from '@amcore/shared'
 
 import type { BrowserAuthContext, MfaFlow, Prisma, User } from '../../../generated/prisma/client.js'
 import type { TokenService } from '../token.service.js'
@@ -38,6 +42,7 @@ export interface IssuedFamilyCredentials {
   refreshToken: string
   receipt: string | null
   publication: PublicationRecord
+  sidExpiresAt?: string
 }
 
 /** Caller has checked current authority/proofs and holds ordered locks. No plaintext enters durable results. */
@@ -149,5 +154,15 @@ export async function writeFamily(
     securityVersion: plan.securityVersion,
     ...(context && { browserBound: true as const }),
   })
-  return { kind: 'credentials', accessToken, refreshToken, receipt, publication }
+  const sidExpiresAt =
+    context && plan.audience === 'product'
+      ? new Date(
+          Math.min(
+            plan.expiresAt.getTime(),
+            family.createdAt.getTime() + PRODUCT_BROWSER_SESSION_LIFETIME_MS,
+            context.createdAt.getTime() + PRODUCT_BROWSER_BINDING_LIFETIME_MS
+          )
+        ).toISOString()
+      : undefined
+  return { kind: 'credentials', accessToken, refreshToken, receipt, publication, sidExpiresAt }
 }

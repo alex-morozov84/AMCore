@@ -195,7 +195,8 @@ export class MfaLoginController {
     {
       type: PasswordLoginResponseDto,
       status: 200,
-      description: 'Winning credential response; retain and acknowledge its publication if present',
+      description:
+        'Winning credential response. Retain the original sidExpiresAt for product browser publication, then acknowledge the exact result.',
     },
     {
       type: CompleteOutcome,

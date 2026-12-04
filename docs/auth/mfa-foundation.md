@@ -258,8 +258,11 @@ denies all `/auth/mfa` upstream paths.
 
 Before password submission, `/api/auth/browser-context` creates a neutral browser
 anchor and a separate pending attempt. Product administration uses its own BFF
-entry and selected audience. The anchor is an HttpOnly session cookie. Browser
-JSON receives only a nonsecret attempt identifier. A protected account receives
+entry and selected audience. Browser JSON contains an attempt identifier and
+nonsecret context status. The browser keeps the binding in an HttpOnly cookie.
+See [session lifetime](sessions.md#how-sessions-work) for the product binding
+and session deadlines. The pending-attempt cookie remains session-only and
+`SameSite=Strict`. A protected account receives
 no ordinary session until its required proofs and publication complete.
 A source-budget refusal returns `429 RATE_LIMIT_EXCEEDED` with a valid
 `Retry-After` delay when supplied. Bootstrap issues no attempt or credentials
@@ -269,8 +272,19 @@ A known expired anchor keeps its existing binding. Under the context and sorted
 account locks, bootstrap retires the expired generation and its authority, advances
 the generation and renews only neutral state for 15 minutes. It issues no session
 or credentials and restores no old MFA, invitation or return proof. Fresh credentials
-and publication remain separate. The BFF still refuses replacement anchors while
-session or pending capabilities remain visible. A missing record is not proof of ownership.
+and publication remain separate.
+
+The ordinary product sign-in form can prepare a new neutral binding after an
+authoritative refusal, including when an old session cookie remains. A live
+attempt keeps its existing continuation. On a clean first sign-in, the form
+prepares the binding and sends the password in the first submission. During
+recovery from a lost or insufficient binding, the first submission may stop
+after preparing the binding. Submit the password again when the form asks,
+and follow the normal MFA requirements. A missing record grants no identity.
+A temporary `503` leaves the check unconfirmed.
+
+The **Sign in again** screen uses its explicit entry and preserves a live binding.
+It can publish a session only through the usual proof and admission checks.
 
 The BFF retains the continuation before requesting credentials. One Redis update
 stores the pending vault and its operation journal. The API then confirms the

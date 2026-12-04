@@ -136,6 +136,7 @@ function upstream(
   let logouts = 0
   let usedRecovery = false
   let needsPassword = false
+  let sidDeadlinePresent = true
   let bound = false,
     codesSaved = false,
     codeGeneration = 1
@@ -226,6 +227,9 @@ function upstream(
             receipt: null,
             familyId: 'family-A',
             securityVersion: 1,
+            ...(sidDeadlinePresent
+              ? { sidExpiresAt: new Date(Date.now() + 60_000).toISOString() }
+              : {}),
             browser: { contextId: 'context-A', generation, audience: 'product' },
           },
         },
@@ -372,6 +376,9 @@ function upstream(
             receipt,
             familyId: 'family-A',
             securityVersion: 1,
+            ...(sidDeadlinePresent
+              ? { sidExpiresAt: new Date(Date.now() + 60_000).toISOString() }
+              : {}),
             browser: { contextId: 'context-A', generation, audience: 'product' },
           },
         },
@@ -444,6 +451,9 @@ function upstream(
     send,
     requirePassword: () => {
       needsPassword = true
+    },
+    omitSidDeadline: () => {
+      sidDeadlinePresent = false
     },
     omitAccessTokenExpiry: () => {
       accessToken = `fakeheader.${Buffer.from(JSON.stringify({ sub: user.id, sid: 'session-A' })).toString('base64url')}.fakesignature`
@@ -1135,6 +1145,18 @@ describe('Browser password/MFA publication with actual Redis', () => {
     expect(record?.record.state).toBe('cleanup_needed')
     expect(record?.record).not.toHaveProperty('vaultId')
     expect(backend.counts()).toMatchObject({ acknowledgements: 0, retirements: 1, refreshes: 0 })
+  })
+
+  it('refuses a product publication without an original SID deadline', async () => {
+    const backend = upstream()
+    backend.omitSidDeadline()
+
+    await expect(signIn()).rejects.toMatchObject({ status: 401 })
+    expect(browser.cookies.amcore_session).toBeUndefined()
+    const record = await readBrowserAuthAttempt(request('/').headers, context())
+    expect(record?.record.state).toBe('cleanup_needed')
+    expect(record?.record).not.toHaveProperty('vaultId')
+    expect(backend.counts()).toMatchObject({ acknowledgements: 0, retirements: 1 })
   })
 
   it('retains exact parent/operation before credential-response loss and compensates without publishing a cookie', async () => {

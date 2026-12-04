@@ -30,6 +30,7 @@ import {
 } from './invited-browser-login'
 import { readAccessTokenExpiry } from './issued-access-token'
 import type { ProductWebContext } from './product-web-context.server'
+import { publishedSessionCookieOptions } from './published-session-cookie'
 import { type VaultRecord } from './session-vault.types'
 
 import 'server-only'
@@ -281,12 +282,14 @@ export async function stageIssuedBrowserLogin(
     publication.browser!.audience !== context.audience
   )
     throw changedBrowserContext()
+  publishedSessionCookieOptions(context, publication.sidExpiresAt)
   const accessTokenExpiresAt = readAccessTokenExpiry(credentials.accessToken)
   if (accessTokenExpiresAt === null) throw unavailableBrowserContext()
   const staged: BrowserAuthPublication = {
     ...issuing,
     state: 'staged',
     vaultId: randomBytes(32).toString('base64url'),
+    sidExpiresAt: publication.sidExpiresAt,
     receipt: publication.receipt,
     familyId: publication.familyId,
     securityVersion: publication.securityVersion,
@@ -317,6 +320,7 @@ export async function publishBrowserLogin(
   entry: VaultRecord
 ): Promise<NextResponse> {
   if (staged.invitation) return resumeInvitedBrowserPublication(request, context, handle, staged)
+  const cookieOptions = publishedSessionCookieOptions(context, staged.sidExpiresAt)
   const ack = await postBrowserAuth(
     request,
     context,
@@ -353,7 +357,7 @@ export async function publishBrowserLogin(
     user: entry.userSnapshot,
     contextSession: contextSessionBinding(staged.vaultId, { ...entry, version: 1 }),
   })
-  response.cookies.set(context.cookieName, staged.vaultId, context.cookieOptions)
+  response.cookies.set(context.cookieName, staged.vaultId, cookieOptions)
   return response
 }
 

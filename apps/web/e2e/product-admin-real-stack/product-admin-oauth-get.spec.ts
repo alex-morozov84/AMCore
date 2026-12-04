@@ -27,9 +27,11 @@ for (const provider of ['google', 'github'] as const) {
         await registerViaUi(page, email)
         expect((await logoutViaApi(context.request, product)).status()).toBe(200)
         const seen = await getBrowserFixture(context, origin, email, provider, surface)
-        await page.goto(
-          `${origin}/api/${surface === 'admin' ? 'product-admin/' : ''}auth/oauth/${provider}`
-        )
+        const start = `${origin}/api/${surface === 'admin' ? 'product-admin/' : ''}auth/oauth/${provider}`
+        if (surface === 'site') {
+          await page.goto(productPath('/login'))
+          await page.evaluate((href) => location.assign(href), start)
+        } else await page.goto(start)
         try {
           await page.waitForURL(
             (url) =>

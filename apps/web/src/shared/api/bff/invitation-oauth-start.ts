@@ -69,17 +69,6 @@ export async function startInvitedOAuth(
                 : candidate
             ),
           }
-          signal.throwIfAborted()
-          if (
-            !(await startInvitationOAuthCarrier(
-              snapshot.ownerHash,
-              snapshot.owner.version,
-              next,
-              carrier,
-              context
-            ))
-          )
-            throw invitationFlowChanged()
           const headers = new Headers({
             'x-invitation-continuation': flow.credential,
             'x-invitation-attempt-id': carrier.attemptId,
@@ -87,14 +76,19 @@ export async function startInvitedOAuth(
             'x-invitation-handoff-key': flow.attempt.cleanupKey,
           })
           if (!context) throw invitationFlowChanged()
-          const bootstrap = await prepareBrowserAuthAttempt(request, context, {
-            ownerHash: snapshot.ownerHash,
-            ownerEpoch: snapshot.owner.epoch,
-            flowId: carrier.flowId,
-            attemptId: carrier.attemptId,
-            fence: carrier.fence,
-            cleanupKey: flow.attempt.cleanupKey,
-          })
+          const bootstrap = await prepareBrowserAuthAttempt(
+            request,
+            context,
+            {
+              ownerHash: snapshot.ownerHash,
+              ownerEpoch: snapshot.owner.epoch,
+              flowId: carrier.flowId,
+              attemptId: carrier.attemptId,
+              fence: carrier.fence,
+              cleanupKey: flow.attempt.cleanupKey,
+            },
+            { oauthStart: true }
+          )
           const prepared = (await bootstrap.json()) as {
             attemptId: string
             browser: { contextId: string; generation: number }
@@ -111,6 +105,17 @@ export async function startInvitedOAuth(
             'x-amcore-oauth-attempt': prepared.attemptId,
           })
           binding.forEach((value, name) => headers.set(name, value))
+          signal.throwIfAborted()
+          if (
+            !(await startInvitationOAuthCarrier(
+              snapshot.ownerHash,
+              snapshot.owner.version,
+              next,
+              carrier,
+              context
+            ))
+          )
+            throw invitationFlowChanged()
           signal.throwIfAborted()
           const upstream = await send(headers, signal)
           const response = new Response(upstream.body, {

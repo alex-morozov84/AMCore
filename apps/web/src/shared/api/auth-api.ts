@@ -48,7 +48,8 @@ async function passwordSignIn(
     entryId: string
     returnEntryId?: string
     entryKind?: 'console'
-    locale: CatalogueLocale
+    locale?: CatalogueLocale
+    passwordStart?: true
   }
 ): Promise<BrowserLoginResponse> {
   const bootstrap = await apiClient.post<
@@ -99,7 +100,8 @@ export const authApi = {
     })
   },
 
-  login: (data: LoginInput): Promise<BrowserLoginResponse> => passwordSignIn('/auth', data),
+  login: (data: LoginInput): Promise<BrowserLoginResponse> =>
+    passwordSignIn('/auth', data, { entryId: crypto.randomUUID(), passwordStart: true }),
 
   logout: (contextSession?: string): Promise<MessageResponse> =>
     apiClient.post<MessageResponse>('/auth/logout', undefined, {

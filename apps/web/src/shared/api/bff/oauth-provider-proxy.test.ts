@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { prepareBrowserAuthAttempt } from './browser-bootstrap-handler'
 import { SessionVaultUnavailableError } from './errors'
+import { cancelInvitedOAuthForOrdinaryStart } from './invitation-auth-lifecycle'
 import { proxyOAuthAuthorize, proxyOAuthCallback } from './oauth-provider-proxy'
 import { type ProductWebContext } from './product-web-context.server'
 
@@ -40,7 +41,12 @@ function fakeUpstream(init: {
   } as unknown as Response
 }
 
-const context = { frontend: 'site', audience: 'product', apiHeaders: {} } as ProductWebContext
+const context = {
+  frontend: 'site',
+  audience: 'product',
+  origin: 'https://example.test',
+  apiHeaders: {},
+} as ProductWebContext
 beforeEach(() => vi.stubEnv('WEB_FRONTEND_CONTEXT_KEY', 'test-key-'.repeat(8)))
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -48,6 +54,28 @@ afterEach(() => {
 })
 
 describe('proxyOAuthAuthorize', () => {
+  it.each([
+    { 'sec-fetch-site': 'cross-site' },
+    { 'sec-fetch-site': 'same-site', referer: 'https://sibling.example.test/login' },
+    { 'sec-fetch-site': 'none' },
+    { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'iframe' },
+    { 'sec-fetch-site': 'same-origin', 'sec-purpose': 'prefetch' },
+    { 'sec-fetch-site': 'same-origin', purpose: '', 'sec-purpose': 'prefetch' },
+    {},
+  ] as ReadonlyArray<Record<string, string>>)(
+    'refuses a navigation before changing OAuth or invitation state (%j)',
+    async (headers) => {
+      vi.mocked(cancelInvitedOAuthForOrdinaryStart).mockClear()
+      vi.mocked(prepareBrowserAuthAttempt).mockClear()
+      const request = new Request(`${context.origin}/api/auth/oauth/google`, { headers })
+      const response = await proxyOAuthAuthorize(request, 'google', context)
+      expect(response.status).toBe(403)
+      expect(response.headers.has('set-cookie')).toBe(false)
+      expect(cancelInvitedOAuthForOrdinaryStart).not.toHaveBeenCalled()
+      expect(prepareBrowserAuthAttempt).not.toHaveBeenCalled()
+    }
+  )
+
   it('forwards to the backend init endpoint with manual redirect and relays Location + Set-Cookie', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       fakeUpstream({
@@ -58,7 +86,7 @@ describe('proxyOAuthAuthorize', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     const request = new Request('http://next.internal/api/auth/oauth/google', {
-      headers: { 'accept-language': 'ru' },
+      headers: { 'accept-language': 'ru', 'sec-fetch-site': 'same-origin' },
     })
     const response = await proxyOAuthAuthorize(request, 'google', context)
 
@@ -88,7 +116,8 @@ describe('proxyOAuthAuthorize', () => {
     const origin = 'https://example.test'
     const loginPath = productAdminPath('/login')
     const request = new Request(
-      `${origin}/api/product-admin/auth/oauth/google?locale=${DEFAULT_LOCALE}`
+      `${origin}/api/product-admin/auth/oauth/google?locale=${DEFAULT_LOCALE}`,
+      { headers: { 'sec-fetch-site': 'same-origin' } }
     )
     const response = await proxyOAuthAuthorize(request, 'google', {
       ...context,
@@ -108,7 +137,9 @@ describe('proxyOAuthAuthorize', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await proxyOAuthAuthorize(
-      new Request('http://next.internal/api/auth/oauth/google?foo=bar'),
+      new Request('http://next.internal/api/auth/oauth/google?foo=bar', {
+        headers: { referer: `${context.origin}/en/login` },
+      }),
       'google',
       context
     )

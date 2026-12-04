@@ -849,10 +849,10 @@ stream is bearer-only and `EventSource` cannot set an `Authorization` header.
 That guidance is correct for a client talking to `apps/api` directly — it
 just doesn't apply to `apps/web`, because the browser here never holds a
 bearer token at all. A request to a relative, same-origin URL like
-`/api/notifications/stream` sends only the `amcore_session` cookie
-(automatic for same-origin, which is what `withCredentials: true` opts into);
-the generic BFF proxy resolves the real access token from the Redis vault and
-attaches it upstream, exactly as it does for every other proxied call.
+`/api/notifications/stream` sends the product session and binding cookies.
+Same-origin requests include these cookies automatically. The generic BFF proxy
+verifies the pair, resolves the access token from the Redis vault and attaches
+it upstream as it does for other proxied calls.
 
 So `shared/api/sse/use-event-source.ts` wraps native `EventSource` instead of
 a custom reader. The following shows its options; use the notification wrapper

@@ -144,7 +144,9 @@ async function authorize(
   }
   await cancelInvitedOAuthForOrdinaryStart(request, context)
   if (!context) throw new ContextRequestError(503, 'SERVICE_UNAVAILABLE')
-  const bootstrap = await prepareBrowserAuthAttempt(request, context)
+  const bootstrap = await prepareBrowserAuthAttempt(request, context, undefined, {
+    oauthStart: true,
+  })
   const prepared = (await bootstrap.json()) as {
     attemptId: string
     browser: { contextId: string; generation: number }
@@ -179,13 +181,20 @@ export async function proxyOAuthAuthorize(
   provider: string,
   context?: ProductWebContext
 ): Promise<Response> {
-  if (
-    context?.frontend === 'admin' &&
-    ((request.headers.has('sec-fetch-dest') &&
-      request.headers.get('sec-fetch-dest') !== 'document') ||
-      /prefetch/i.test(request.headers.get('purpose') ?? request.headers.get('sec-purpose') ?? ''))
+  const destination = request.headers.get('sec-fetch-dest')
+  const prefetch = ['purpose', 'sec-purpose'].some((name) =>
+    /prefetch/i.test(request.headers.get(name) ?? '')
   )
+  const isDocumentRequest = (destination === null || destination === 'document') && !prefetch
+  if (context?.frontend === 'admin' && !isDocumentRequest)
     return new Response(null, { status: 400 })
+  if (context?.audience === 'product') {
+    const site = request.headers.get('sec-fetch-site')
+    const trusted =
+      site === null ? isProductMutationTrusted(request, context) : site === 'same-origin'
+    if (!trusted || !isDocumentRequest)
+      return new Response(null, { status: 403, headers: { 'cache-control': 'private, no-store' } })
+  }
   try {
     const response = await authorize(request, provider, context)
     if (context?.frontend === 'admin' && ![302, 303].includes(response.status))

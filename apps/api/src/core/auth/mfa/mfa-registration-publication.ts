@@ -149,6 +149,7 @@ export async function writeRegistrationPublication(
       continuation: intent.continuation,
       operationId: intent.operationId,
       receipt: issued.receipt,
+      ...(issued.sidExpiresAt ? { sidExpiresAt: issued.sidExpiresAt } : {}),
       familyId: issued.publication.familyId,
       securityVersion: 0,
       browser: {

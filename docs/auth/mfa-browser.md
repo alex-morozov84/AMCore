@@ -83,9 +83,11 @@ already progressed, check the current protection status before doing anything el
 
 After the final login proof, the browser completes sign-in automatically. If the
 result stays unknown, use **Check result** or **Sign in again**. The deliberate
-`/sign-in-again` route works even when an older session remains. It never signs
-out on a page read. A live unfinished login must be opened and completed or
-canceled before another attempt.
+`/sign-in-again` route works even when an older session remains. Opening the
+page preserves the existing login. Submitting the form preserves a live browser
+binding. A live unfinished login must be opened and completed or
+canceled before another attempt. If the ordinary sign-in form loses its browser
+binding, follow [session recovery](sessions.md#how-sessions-work).
 
 Console sign-out records its return destination;
 only the matching next login can use it. An expired or competing return falls
