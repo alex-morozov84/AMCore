@@ -14,6 +14,9 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- Distinguish connection timeouts and unexpected socket closures in the web
+  session vault Redis error log.
+
 - Show how to capture and restore dated PostgreSQL and closed S3 copies while
   reusing verified bodies for unchanged object versions.
 

@@ -3,6 +3,7 @@ import { createClient } from '@redis/client'
 import type { WebRedisClient } from '../redis-client'
 import { redisClientOptions } from '../redis-client-options'
 
+import { vaultRedisClientErrorCode } from './vault-redis-failure'
 import { type VaultRedisStats, VaultRedisSupervisor } from './vault-redis-supervisor'
 import {
   VAULT_REDIS_DEADLINE_MS,
@@ -38,7 +39,10 @@ function newClient(): WebRedisClient {
 
 function observe(event: VaultRedisEvent): void {
   if (event.kind === 'client-error')
-    console.error('[bff] Vault Redis client error', { generation: event.generation })
+    console.error('[bff] Vault Redis client error', {
+      generation: event.generation,
+      code: vaultRedisClientErrorCode(event.error),
+    })
   else if (event.kind === 'replaced')
     console.warn('[bff] Vault Redis client generation replaced', {
       generation: event.generation,
