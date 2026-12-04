@@ -82,7 +82,9 @@ for (const surface of ['site', 'admin'] as const) {
           provider === 'apple'
             ? await appleBrowserFixture(context, origin, email, true, { surface })
             : await getBrowserFixture(context, origin, email, provider, surface)
-        await page.goto(`${origin}${base}/${provider}`)
+        const start = `${origin}${base}/${provider}`
+        if (surface === 'site') await page.evaluate((href) => location.assign(href), start)
+        else await page.goto(start)
         await page.waitForURL(
           (url) =>
             url.origin === origin &&
