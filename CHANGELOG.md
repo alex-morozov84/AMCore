@@ -25,6 +25,8 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- Show public profile photos over the HTTPS portal on managed Wi-Fi previews.
+
 - Preserve managed stand uploads when auto-update replaces the API container.
 
 - Preserve an existing product web session when the browser or installed PWA

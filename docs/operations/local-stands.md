@@ -368,7 +368,10 @@ Give the owner the checked panel links from the ordinary preview and the
 portal link from the phone preview. They have separate data and sessions.
 
 The command starts the portal's HTTPS listener and advertises its local name.
-It checks the exact HTTPS address through the selected interface. Give the
+Public profile photos use the same portal address. The listener forwards only
+GET and HEAD on the exact `/api/v1/storage/public` path to the API. It removes
+cookies and the Authorization header from these requests.
+The command checks the exact HTTPS address through the selected interface. Give the
 reviewer the printed **Mobile portal** URL, test credentials and steps only
 after the command reports readiness. Keep that terminal open during review.
 On a Mac that has never used this CA, add `--install-preview-ca` with the

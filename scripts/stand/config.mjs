@@ -63,8 +63,9 @@ export async function configuration(m) {
     GEOIP_ENABLED: 'false',
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: '/app/uploads',
-    // The browser-facing API origin of this stand, so a public avatar URL resolves.
-    ...(m.origins.api && { STORAGE_PUBLIC_BASE_URL: `${m.origins.api}/api/v1/storage/public` }),
+    ...(m.origins.api && {
+      STORAGE_PUBLIC_BASE_URL: `${m.mobileNames ? m.origins.product : m.origins.api}/api/v1/storage/public`,
+    }),
     EMAIL_PROVIDER: 'mock',
     AUTH_PUBLIC_SIGNUP_ENABLED:
       isOrganizationMailFixture(m) || m.fixtureProfile === closedSignupOAuthProfile
@@ -114,8 +115,8 @@ export async function configuration(m) {
         .join(','),
       WEB_SITE_ORIGIN: siteOrigin,
       WEB_SEO_INDEXING: seoIndexing,
-      // The stand's API serves public files, so its origin may load images.
-      WEB_PUBLIC_FILES_ORIGIN: m.origins.api ?? '',
+      // Mobile previews serve public files on the portal origin, covered by img-src 'self'.
+      WEB_PUBLIC_FILES_ORIGIN: m.mobileNames ? '' : (m.origins.api ?? ''),
       WEB_INVITATION_LOCAL_HTTP_ORIGIN: m.origins.product.startsWith('http:')
         ? m.origins.product
         : '',
