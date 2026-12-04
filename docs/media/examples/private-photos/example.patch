@@ -1,0 +1,557 @@
+diff --git a/apps/api/src/app.module.ts b/apps/api/src/app.module.ts
+index 6760bcf0..4b1c9b24 100644
+--- a/apps/api/src/app.module.ts
++++ b/apps/api/src/app.module.ts
+@@ -1,3 +1,5 @@
++import { PrivatePhotoExampleModule } from './private-photo-example/example.module.js'
++
+ import { Module } from '@nestjs/common'
+
+ import { appProviders, coreImports, webImports, workerImports } from './app-imports.js'
+@@ -8,7 +10,7 @@ import { appProviders, coreImports, webImports, workerImports } from './app-impo
+  * `WebModule` / `WorkerModule` (ADR-041). Tests import this directly (= `all`).
+  */
+ @Module({
+-  imports: [...coreImports('all'), ...webImports, ...workerImports()],
++  imports: [...coreImports('all'), ...webImports, ...workerImports(), PrivatePhotoExampleModule],
+   providers: appProviders,
+ })
+ export class AppModule {}
+diff --git a/apps/api/src/infrastructure/media/media.types.ts b/apps/api/src/infrastructure/media/media.types.ts
+index 426ba9de..396c0ec4 100644
+--- a/apps/api/src/infrastructure/media/media.types.ts
++++ b/apps/api/src/infrastructure/media/media.types.ts
+@@ -31,6 +31,7 @@ export interface ImageDerivativeSpec {
+   width: number
+   height?: number
+   fit: 'cover' | 'inside'
++  withoutEnlargement?: boolean
+   position?: 'center' | 'entropy' | 'attention'
+   format: ImageOutputFormat
+   quality: number
+@@ -76,7 +77,7 @@ export interface SourcePolicy {
+ // ---------------------------------------------------------------------------
+
+ /** Named presets the service knows how to produce. */
+-export type MediaPresetName = 'avatar'
++export type MediaPresetName = 'avatar' | 'private-photo-example'
+
+ /** Static definition of a named derivative set + its source acceptance policy. */
+ export interface MediaPreset {
+diff --git a/apps/api/src/infrastructure/media/presets/media-presets.ts b/apps/api/src/infrastructure/media/presets/media-presets.ts
+index b29264f8..8b4fa633 100644
+--- a/apps/api/src/infrastructure/media/presets/media-presets.ts
++++ b/apps/api/src/infrastructure/media/presets/media-presets.ts
+@@ -8,6 +8,31 @@ import { AVATAR_DERIVATIVES, AVATAR_SOURCE_POLICY } from './avatar.preset.js'
+  * New media features add an entry here (and a `MediaPresetName` member).
+  */
+ export const MEDIA_PRESETS: Record<MediaPresetName, MediaPreset> = {
++  'private-photo-example': {
++    name: 'private-photo-example',
++    keyspace: 'private-photo-example',
++    sourcePolicy: { allowedFormats: ['jpeg', 'png', 'webp'], allowAnimated: false },
++    derivatives: [
++      {
++        name: 'small',
++        width: 256,
++        height: 256,
++        fit: 'inside',
++        withoutEnlargement: true,
++        format: 'webp',
++        quality: 82,
++      },
++      {
++        name: 'medium',
++        width: 1600,
++        height: 1600,
++        fit: 'inside',
++        withoutEnlargement: true,
++        format: 'webp',
++        quality: 82,
++      },
++    ],
++  },
+   avatar: {
+     name: 'avatar',
+     keyspace: 'avatars',
+diff --git a/apps/api/src/infrastructure/media/processors/sharp-image.processor.ts b/apps/api/src/infrastructure/media/processors/sharp-image.processor.ts
+index f8d069df..23ab4612 100644
+--- a/apps/api/src/infrastructure/media/processors/sharp-image.processor.ts
++++ b/apps/api/src/infrastructure/media/processors/sharp-image.processor.ts
+@@ -65,6 +65,7 @@ export class SharpImageProcessor implements ImageProcessor {
+         width: spec.width,
+         height: spec.height,
+         fit: spec.fit,
++        withoutEnlargement: spec.withoutEnlargement ?? false,
+         position: spec.position ?? 'center',
+       })
+
+diff --git a/apps/api/src/infrastructure/observability/metrics.service.ts b/apps/api/src/infrastructure/observability/metrics.service.ts
+index 92d85795..abd87d90 100644
+--- a/apps/api/src/infrastructure/observability/metrics.service.ts
++++ b/apps/api/src/infrastructure/observability/metrics.service.ts
+@@ -128,7 +128,7 @@ export type StorageMetricsOperation =
+   | 'move'
+   | 'signed_download_url'
+   | 'signed_upload_url'
+-export type MediaMetricsPreset = 'avatar'
++export type MediaMetricsPreset = 'avatar' | 'private-photo-example'
+ export type MediaMetricsOperation = 'process' | 'delete_derivatives'
+ export type EmailMetricsTemplate =
+   'welcome' | 'password-reset' | 'email-verification' | 'org-invite' | 'notification' | 'unknown'
+diff --git a/apps/api/src/private-photo-example/attachments.ts b/apps/api/src/private-photo-example/attachments.ts
+new file mode 100644
+index 00000000..9ec6d4ca
+--- /dev/null
++++ b/apps/api/src/private-photo-example/attachments.ts
+@@ -0,0 +1,102 @@
++import { randomUUID } from 'node:crypto'
++
++import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
++
++import { buildDerivativeKey, MEDIA_PRESETS, MediaService } from '../infrastructure/media/index.js'
++import { StorageService } from '../infrastructure/storage/index.js'
++
++export type Variant = 'small' | 'medium' | 'original'
++
++interface Attempt {
++  ownerId: string
++  keys: Record<Variant, string>
++  state: 'creating' | 'ready' | 'deleting' | 'cleanup'
++}
++
++const preset = MEDIA_PRESETS['private-photo-example']
++
++@Injectable()
++export class ExampleAttachments {
++  // The disposable fixture has one attachment. A product persists these fields.
++  private attempt?: Attempt
++
++  constructor(
++    private readonly media: MediaService,
++    private readonly storage: StorageService
++  ) {}
++
++  async create(ownerId: string, original: Buffer) {
++    if (this.attempt) throw new ConflictException('Attachment already exists or needs cleanup')
++    const version = randomUUID()
++    const keys = {
++      original: `private-photo-originals/${ownerId}/${version}.png`,
++      small: this.derivativeKey(ownerId, version, 'small'),
++      medium: this.derivativeKey(ownerId, version, 'medium'),
++    }
++    const attempt: Attempt = { ownerId, keys, state: 'creating' }
++    this.attempt = attempt
++    try {
++      await this.storage.upload({
++        key: keys.original,
++        body: original,
++        contentType: 'image/png',
++        visibility: 'private',
++      })
++      await this.media.processImageNow({
++        sourceKey: keys.original,
++        ownerId,
++        version,
++        preset: preset.name,
++        visibility: 'private',
++      })
++      attempt.state = 'ready'
++      return keys
++    } catch (error) {
++      await this.removeFiles(attempt)
++      throw error
++    }
++  }
++
++  findKey(ownerId: string, id: string, variant: Variant): string {
++    return this.ownedAttachment(ownerId, id, 'ready').keys[variant]
++  }
++
++  async remove(ownerId: string, id: string) {
++    const attempt = this.ownedAttachment(ownerId, id, 'ready', 'cleanup')
++    await this.removeFiles(attempt)
++  }
++
++  private ownedAttachment(ownerId: string, id: string, ...states: Attempt['state'][]): Attempt {
++    const attempt = this.attempt
++    if (
++      id !== 'photo' ||
++      !attempt ||
++      attempt.ownerId !== ownerId ||
++      !states.includes(attempt.state)
++    )
++      throw new NotFoundException('Attachment unavailable')
++    return attempt
++  }
++
++  private derivativeKey(ownerId: string, version: string, variant: 'small' | 'medium') {
++    return buildDerivativeKey({
++      ownerId,
++      version,
++      variant,
++      keyspace: preset.keyspace,
++      format: 'webp',
++      visibility: 'private',
++    })
++  }
++
++  private async removeFiles(attempt: Attempt) {
++    attempt.state = 'deleting'
++    try {
++      await this.storage.deleteMany(Object.values(attempt.keys))
++      this.attempt = undefined
++    } catch (error) {
++      attempt.state = 'cleanup'
++      throw error
++    }
++  }
++}
+diff --git a/apps/api/src/private-photo-example/example.module.ts b/apps/api/src/private-photo-example/example.module.ts
+new file mode 100644
+index 00000000..4fe49f9d
+--- /dev/null
++++ b/apps/api/src/private-photo-example/example.module.ts
+@@ -0,0 +1,79 @@
++import {
++  BadRequestException,
++  Controller,
++  Delete,
++  Get,
++  Header,
++  Module,
++  Param,
++  Res,
++  StreamableFile,
++} from '@nestjs/common'
++import type { Response } from 'express'
++
++import { CurrentUser } from '../core/auth/decorators/current-user.decorator.js'
++import { MediaModule } from '../infrastructure/media/index.js'
++import { StorageDownloadService } from '../infrastructure/storage/index.js'
++
++import { ExampleAttachments } from './attachments.js'
++
++@Controller('private-photo-example')
++class ExamplePhotosController {
++  constructor(
++    private readonly attachments: ExampleAttachments,
++    private readonly downloads: StorageDownloadService
++  ) {}
++
++  @Get()
++  @Header('Content-Type', 'text/html; charset=utf-8')
++  @Header('Cache-Control', 'private, no-store')
++  list(@CurrentUser('sub') userId: string): string {
++    this.attachments.findKey(userId, 'photo', 'small')
++    return `<!doctype html><html lang="en"><title>Private photos</title>
++      <h1>Private photos</h1>
++      <img alt="Attachment thumbnail" width="128" height="213" src="/private-photo-example/photo/small">
++      <a href="/private-photo-example/photo/view">View photo</a>
++      <a href="/private-photo-example/photo/original">Download original</a></html>`
++  }
++
++  @Get(':id/view')
++  @Header('Content-Type', 'text/html; charset=utf-8')
++  @Header('Cache-Control', 'private, no-store')
++  view(@CurrentUser('sub') userId: string, @Param('id') id: string): string {
++    this.attachments.findKey(userId, id, 'medium')
++    return `<!doctype html><html lang="en"><title>Photo</title>
++      <h1>Photo</h1>
++      <img alt="Attachment preview" style="max-width:min(100%,800px);max-height:75vh;object-fit:contain" src="/private-photo-example/photo/medium">
++      <a href="/private-photo-example/photo/original">Download original</a></html>`
++  }
++
++  @Get(':id/:variant')
++  async read(
++    @CurrentUser('sub') userId: string,
++    @Param('id') id: string,
++    @Param('variant') variant: string,
++    @Res({ passthrough: true }) response: Response
++  ): Promise<StreamableFile> {
++    response.header('Cache-Control', 'private, no-store')
++    if (variant !== 'small' && variant !== 'medium' && variant !== 'original') {
++      this.attachments.findKey(userId, id, 'original')
++      throw new BadRequestException('Unknown photo variant')
++    }
++    const key = this.attachments.findKey(userId, id, variant)
++    const file = await this.downloads.streamObject(key, response)
++    const disposition = variant === 'original' ? 'attachment; filename="photo.png"' : 'inline'
++    return new StreamableFile(file.getStream(), { ...file.getHeaders(), disposition })
++  }
++
++  @Delete(':id')
++  remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
++    return this.attachments.remove(userId, id)
++  }
++}
++
++@Module({
++  imports: [MediaModule],
++  controllers: [ExamplePhotosController],
++  providers: [ExampleAttachments],
++})
++export class PrivatePhotoExampleModule {}
+diff --git a/apps/api/test/private-photo-example.e2e-spec.ts b/apps/api/test/private-photo-example.e2e-spec.ts
+new file mode 100644
+index 00000000..d236ad16
+--- /dev/null
++++ b/apps/api/test/private-photo-example.e2e-spec.ts
+@@ -0,0 +1,164 @@
++import { execFile } from 'node:child_process'
++import { createHash } from 'node:crypto'
++import { promisify } from 'node:util'
++import { jest } from '@jest/globals'
++import sharp from 'sharp'
++
++import { StorageService } from '../src/infrastructure/storage/index.js'
++import { ExampleAttachments } from '../src/private-photo-example/attachments.js'
++import { setupE2ETest, teardownE2ETest } from './helpers.js'
++import { anonymousGet, startSeaweedFs } from './support/s3-backends.js'
++
++const bucket = 'private-photo-example'
++const route = '/private-photo-example/photo'
++
++async function signIn(origin: string, name: string) {
++  const account = { email: `${name}@example.test`, password: 'StrongP@ss123' }
++  const headers = { 'content-type': 'application/json' }
++  const created = await fetch(origin + '/auth/register', {
++    method: 'POST',
++    headers,
++    body: JSON.stringify({ ...account, name }),
++  })
++  expect(created.status).toBe(201)
++  await created.arrayBuffer()
++  const session = await fetch(origin + '/auth/login', {
++    method: 'POST',
++    headers,
++    body: JSON.stringify(account),
++  })
++  expect(session.status).toBe(200)
++  return (await session.json()) as { user: { id: string }; accessToken: string }
++}
++
++it('serves private, sized photos and removes the entire attachment', async () => {
++  const s3 = await startSeaweedFs()
++  try {
++    await s3.createBucket(bucket)
++    Object.assign(process.env, {
++      STORAGE_DRIVER: 's3',
++      STORAGE_ENDPOINT: s3.endpoint,
++      STORAGE_REGION: s3.region,
++      STORAGE_BUCKET: bucket,
++      STORAGE_ACCESS_KEY_ID: s3.accessKeyId,
++      STORAGE_SECRET_ACCESS_KEY: s3.secretAccessKey,
++      STORAGE_FORCE_PATH_STYLE: 'true',
++      STORAGE_PUBLIC_BASE_URL: `${s3.endpoint}/${bucket}`,
++      STORAGE_PUBLIC_CHECK_ENABLED: 'false',
++    })
++    const context = await setupE2ETest()
++    try {
++      const origin = await context.app.getUrl()
++      const owner = await signIn(origin, 'Owner')
++      const other = await signIn(origin, 'Other')
++      const attachments = context.app.get(ExampleAttachments)
++      const storage = context.app.get(StorageService)
++      const original = await sampleReceipt()
++      const failedKeys = await failSecondCopy(storage, attachments, original, owner, origin)
++      const keys = await attachments.create(owner.user.id, original)
++      expect(Object.values(keys).every((key) => !failedKeys.includes(key))).toBe(true)
++      for (const key of Object.values(keys)) {
++        expect((await storage.getMetadata(key)).contentLength).toBeGreaterThan(0)
++        expect((await anonymousGet(`${s3.endpoint}/${bucket}/${key}`)).status).toBe(403)
++      }
++      const downloads = jest.spyOn(storage, 'downloadStream')
++      const result = await promisify(execFile)(
++        process.execPath,
++        ['../web/e2e/private-photo-example.mjs'],
++        {
++          env: {
++            ...process.env,
++            PHOTO_ORIGIN: origin,
++            PHOTO_OWNER_TOKEN: owner.accessToken,
++            PHOTO_OTHER_TOKEN: other.accessToken,
++            PHOTO_SHA256: createHash('sha256').update(original).digest('hex'),
++          },
++        }
++      )
++      expect(downloads.mock.calls.map(([key]) => key)).toEqual([
++        keys.small,
++        keys.medium,
++        keys.original,
++      ])
++      downloads.mockRestore()
++      process.stdout.write(result.stdout)
++      const deletion = await fetch(origin + route, {
++        method: 'DELETE',
++        headers: { authorization: `Bearer ${owner.accessToken}` },
++      })
++      expect(deletion.status).toBe(200)
++      await expectUnavailable(origin, owner.accessToken)
++      for (const key of Object.values(keys)) expect(await storage.exists(key)).toBe(false)
++    } finally {
++      await teardownE2ETest(context)
++    }
++  } finally {
++    await s3.stop()
++  }
++}, 240_000)
++
++async function expectUnavailable(origin: string, token: string) {
++  for (const variant of ['small', 'medium', 'original']) {
++    const response = await fetch(`${origin}${route}/${variant}`, {
++      headers: { authorization: `Bearer ${token}` },
++    })
++    expect(response.status).toBe(404)
++    expect(response.headers.get('cache-control')).toBe('private, no-store')
++    await response.arrayBuffer()
++  }
++}
++
++async function failSecondCopy(
++  storage: StorageService,
++  attachments: ExampleAttachments,
++  original: Buffer,
++  owner: Awaited<ReturnType<typeof signIn>>,
++  origin: string
++) {
++  const written: string[] = []
++  const upload = storage.upload.bind(storage)
++  const fault = jest.spyOn(storage, 'upload').mockImplementation(async (options) => {
++    written.push(options.key)
++    if (written.length === 3) {
++      expect(options.key).toMatch(/medium\.webp$/)
++      const [originalKey, smallKey] = written
++      if (!originalKey || !smallKey) throw new Error('Expected the first two keys')
++      expect(await storage.exists(originalKey)).toBe(true)
++      expect(await storage.exists(smallKey)).toBe(true)
++      expect(await storage.exists(options.key)).toBe(false)
++      await expectUnavailable(origin, owner.accessToken)
++      throw new Error('one medium upload failed')
++    }
++    return upload(options)
++  })
++  try {
++    await expect(attachments.create(owner.user.id, original)).rejects.toThrow(
++      'one medium upload failed'
++    )
++  } finally {
++    fault.mockRestore()
++  }
++  expect(written).toHaveLength(3)
++  await expectUnavailable(origin, owner.accessToken)
++  for (const key of written) expect(await storage.exists(key)).toBe(false)
++  return written
++}
++
++function sampleReceipt() {
++  const artwork = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2000">
++    <rect width="1200" height="2000" fill="#29405c"/>
++    <rect x="120" y="160" width="960" height="1680" rx="24" fill="#fffdf5"/>
++    <g fill="#18324a" font-family="sans-serif">
++      <text x="220" y="420" font-size="108" font-weight="bold">Sample receipt</text>
++      <text x="220" y="680" font-size="76">Notebook</text>
++      <text x="810" y="680" font-size="76">12.00</text>
++      <text x="220" y="840" font-size="76">Pencil</text>
++      <text x="810" y="840" font-size="76">2.00</text>
++      <path d="M220 940h756" stroke="#18324a" stroke-width="8"/>
++      <text x="220" y="1080" font-size="88" font-weight="bold">Total</text>
++      <text x="770" y="1080" font-size="88" font-weight="bold">14.00</text>
++      <text x="220" y="1480" font-size="60">Example only</text>
++    </g>
++  </svg>`
++  return sharp(Buffer.from(artwork)).png().toBuffer()
++}
+diff --git a/apps/web/e2e/private-photo-example.mjs b/apps/web/e2e/private-photo-example.mjs
+new file mode 100644
+index 00000000..98eb76d4
+--- /dev/null
++++ b/apps/web/e2e/private-photo-example.mjs
+@@ -0,0 +1,87 @@
++import assert from 'node:assert/strict'
++import { createHash } from 'node:crypto'
++import { mkdir, readFile } from 'node:fs/promises'
++import { join } from 'node:path'
++import { chromium, expect } from '@playwright/test'
++
++const origin = process.env.PHOTO_ORIGIN
++const list = origin + '/private-photo-example'
++const photo = list + '/photo/'
++const browser = await chromium.launch()
++try {
++  const owner = await session(process.env.PHOTO_OWNER_TOKEN)
++  const requests = []
++  owner.on('request', (request) => requests.push(request.url()))
++
++  const small = owner.waitForResponse(photo + 'small')
++  await owner.goto(list)
++  await imageLoaded(owner, 'Attachment thumbnail', 256)
++  assert.deepEqual(
++    requests.filter((url) => url.startsWith(photo)),
++    [photo + 'small']
++  )
++  assertRead(await small, 'inline', 'image/webp')
++  await savePreview(owner, 'list.png')
++
++  const medium = owner.waitForResponse(photo + 'medium')
++  await owner.getByRole('link', { name: 'View photo' }).click()
++  await imageLoaded(owner, 'Attachment preview', 1600)
++  assertRead(await medium, 'inline', 'image/webp')
++  await savePreview(owner, 'view.png')
++  assert.equal(requests.includes(photo + 'original'), false)
++
++  const [download, original] = await Promise.all([
++    owner.waitForEvent('download'),
++    owner.waitForResponse(photo + 'original'),
++    owner.getByRole('link', { name: 'Download original' }).click(),
++  ])
++  assertRead(original, 'attachment', 'image/png')
++  const bytes = await readFile(await download.path())
++  assert.equal(createHash('sha256').update(bytes).digest('hex'), process.env.PHOTO_SHA256)
++
++  const other = await session(process.env.PHOTO_OTHER_TOKEN)
++  for (const variant of ['small', 'medium', 'original']) {
++    const denied = await other.goto(photo + variant)
++    assert.equal(denied.status(), 404)
++    assert.equal(denied.headers()['cache-control'], 'private, no-store')
++    assert.match(denied.headers()['content-type'], /^application\/json/)
++  }
++  const unknown = await owner.goto(photo + 'unknown')
++  assert.equal(unknown.status(), 400)
++  process.stdout.write(
++    'Chromium: decoded 256px thumbnail and 1600px preview, original digest matched, three foreign reads denied.\n'
++  )
++} finally {
++  await browser.close()
++}
++
++async function session(token) {
++  const context = await browser.newContext()
++  // The direct API fixture uses bearer auth. A fork's BFF attaches this token server-side.
++  await context.route(origin + '/private-photo-example**', (route) =>
++    route.continue({ headers: { ...route.request().headers(), authorization: 'Bearer ' + token } })
++  )
++  return context.newPage()
++}
++
++async function imageLoaded(page, name, size) {
++  const image = page.getByRole('img', { name })
++  await expect(image).toBeVisible()
++  await expect.poll(() => image.evaluate((img) => img.naturalHeight)).toBe(size)
++}
++
++function assertRead(response, disposition, type) {
++  assert.equal(response.status(), 200)
++  const headers = response.headers()
++  assert.equal(headers['cache-control'], 'private, no-store')
++  assert.ok(headers['content-disposition'].startsWith(disposition))
++  assert.equal(headers['content-type'], type)
++  assert.ok(Number(headers['content-length']) > 0)
++}
++
++async function savePreview(page, name) {
++  const directory = process.env.PHOTO_PREVIEW_DIR
++  if (!directory) return
++  await mkdir(directory, { recursive: true })
++  await page.screenshot({ path: join(directory, name) })
++}

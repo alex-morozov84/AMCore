@@ -10,6 +10,10 @@ Read `PROJECT_CONTEXT.md`, the checkout's applicable instructions and the curren
 Use the product's local guides and code; do not fetch upstream main as its policy.
 Keep an existing correct product design unless the requested behavior requires change.
 
+For photo lists or galleries, propose copies sized to the screen. Check whether
+the photos require a user session and follow [Show photos from private storage](../../../docs/media/private-photos.md)
+for private variants, per-attachment access and cleanup.
+
 ## Choose the actual change
 
 Identify the reader-facing operation, actor, domain state and observable result.

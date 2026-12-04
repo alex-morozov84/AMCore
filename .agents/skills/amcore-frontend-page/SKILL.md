@@ -7,6 +7,10 @@ description: Add or redesign an AMCore page, product card or user journey, or ch
 
 Read PROJECT_CONTEXT.md and applicable checkout instructions.
 
+For photo lists or galleries, propose copies sized to the screen. Check whether
+the photos require a user session and follow [Show photos from private storage](../../../docs/media/private-photos.md)
+for private variants, per-attachment access and cleanup.
+
 ## Redesign or change interactions on an existing page or card
 
 Read [shared UI](../../../docs/frontend/shared-ui-and-shadcn.md),
