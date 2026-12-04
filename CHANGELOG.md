@@ -12,6 +12,25 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-04
+
+### Updating an existing fork
+
+- From v0.13.2, follow [Updating a fork](docs/operations/updating-a-fork.md).
+  This update adds no database migrations or required environment variables.
+- Deploy API and web from the same revision. If you roll back, return both
+  to the previous revision together. Check that the previous configuration
+  can read retained uploads, including files added after the update.
+- Start product OAuth from a page on the product origin. If an external link
+  points directly to the OAuth start endpoint, point it to the product sign-in
+  page. Check OAuth and reopen the portal or installed PWA on the updated fork.
+- On an existing managed stand, locate uploads you need to keep before the first
+  API container replacement. The new storage root is `/app/uploads` on
+  `local_storage`. Copy any uploads outside that volume into it and preserve
+  their relative paths. Apply this check to unmodified stands too. After
+  replacement, open a file uploaded before the update.
+  See [Managed stands](docs/operations/local-stands.md).
+
 ### Added
 
 - Distinguish connection timeouts and unexpected socket closures in the web
@@ -3055,7 +3074,8 @@ production-readiness work and the platform foundation built so far.
 
 ---
 
-[unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.2...HEAD
+[unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.3...HEAD
+[0.13.3]: https://github.com/alex-morozov84/AMCore/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/alex-morozov84/AMCore/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/alex-morozov84/AMCore/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/alex-morozov84/AMCore/compare/v0.12.1...v0.13.0
