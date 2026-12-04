@@ -60,7 +60,8 @@ export class BrowserPublicationService {
       }
     }
     await this.sourceLimiter.consume('start', source)
-    return { kind: 'created', ...(await bootstrapBrowserContext(this.db, audience)) }
+    const { binding, context } = await bootstrapBrowserContext(this.db, audience)
+    return { kind: 'created', binding, view: this.view(context) }
   }
 
   async status(audience: BrowserAudience, binding: string): Promise<BrowserContextView> {

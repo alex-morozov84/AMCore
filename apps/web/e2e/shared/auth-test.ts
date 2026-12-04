@@ -53,7 +53,10 @@ export const test = proxyTest.extend<{
       // This lane proves client states only; the real-stack lane owns browser authority/cookies.
       await page.route('**/api/auth/browser-context', (route) => {
         expect(route.request().method()).toBe('POST')
-        expect(route.request().postDataJSON()).toEqual({})
+        const payload = route.request().postDataJSON()
+        if (payload.passwordStart === true)
+          expect(payload).toEqual({ passwordStart: true, entryId: expect.any(String) })
+        else expect(payload).toEqual({})
         return route.fulfill({
           status: 200,
           contentType: 'application/json',

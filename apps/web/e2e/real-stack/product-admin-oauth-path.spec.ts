@@ -1,5 +1,5 @@
 import { DEFAULT_LOCALE, productAdminPath } from '@amcore/shared'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 import { appleBrowserFixture } from '../product-admin-real-stack/apple-browser-fixture'
 import { getBrowserFixture } from '../product-admin-real-stack/get-browser-fixture'
@@ -10,6 +10,11 @@ import { logoutViaApi, registerViaUi, uniqueEmail } from './helpers'
 import { pauseRedis, sessionRows, sleep, waitForRedisAfterPause } from './redis-outage-support'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
+
+async function startFromAdministrationLogin(page: Page, start: string) {
+  await page.goto(productPath(productAdminPath('/login')))
+  await page.evaluate((href) => window.location.assign(href), start)
+}
 
 for (const provider of ['apple', 'google', 'github'] as const) {
   test(`${provider} path administration publishes the shared website session`, async ({
@@ -30,7 +35,8 @@ for (const provider of ['apple', 'google', 'github'] as const) {
         provider === 'apple'
           ? await appleBrowserFixture(context, product, email)
           : await getBrowserFixture(context, product, email, provider, 'admin')
-      await page.goto(
+      await startFromAdministrationLogin(
+        page,
         `${product}/api/product-admin/auth/oauth/${provider}?locale=${DEFAULT_LOCALE}`
       )
       try {
@@ -83,7 +89,11 @@ test('google path administration started during a Redis stall waits for Redis, t
 
     pauseRedis(STALL_MS)
     const started = performance.now()
-    const refused = await context.request.get(start, { maxRedirects: 0, timeout: STALL_MS + 7000 })
+    const refused = await context.request.get(start, {
+      headers: { Referer: `${product}${productPath(productAdminPath('/login'))}` },
+      maxRedirects: 0,
+      timeout: STALL_MS + 7000,
+    })
     expect(refused.status()).toBe(303)
     expect(performance.now() - started).toBeLessThan(STALL_MS)
     const location = new URL(refused.headers().location!, product)
@@ -95,7 +105,7 @@ test('google path administration started during a Redis stall waits for Redis, t
     await waitForRedisAfterPause(STALL_MS + 7000)
     expect(sessionRows(userId)).toBe(rowsBefore)
     expect((await context.request.get(`${product}/api/auth/me`)).status()).toBe(401)
-    await page.goto(start)
+    await startFromAdministrationLogin(page, start)
     await page.waitForURL(
       (url) =>
         url.origin === product && url.pathname === productPath(productAdminPath('/organizations')),
@@ -138,7 +148,7 @@ test('google path administration callback during a Redis stall is refused, creat
       pausedAt = performance.now()
     })
     const start = `${product}/api/product-admin/auth/oauth/google?locale=${DEFAULT_LOCALE}`
-    await page.goto(start)
+    await startFromAdministrationLogin(page, start)
     await page.waitForURL((url) => url.searchParams.get('oauthError') !== null, {
       timeout: 10_000,
     })
@@ -150,7 +160,7 @@ test('google path administration callback during a Redis stall is refused, creat
     expect(sessionRows(userId)).toBe(rowsBefore) // the failed callback created no session
     expect((await context.request.get(`${product}/api/auth/me`)).status()).toBe(401)
 
-    await page.goto(start)
+    await startFromAdministrationLogin(page, start)
     await page.waitForURL(
       (url) =>
         url.origin === product && url.pathname === productPath(productAdminPath('/organizations')),
