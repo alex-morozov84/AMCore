@@ -17,6 +17,9 @@ versions they name. For current source-update instructions, see
 - Distinguish connection timeouts and unexpected socket closures in the web
   session vault Redis error log.
 
+- Add a runnable guide for serving private photo thumbnails and previews through
+  a user session, with explicit original download and attachment cleanup.
+
 - Show how to capture and restore dated PostgreSQL and closed S3 copies while
   reusing verified bodies for unchanged object versions.
 
