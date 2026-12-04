@@ -70,11 +70,17 @@ test('actual Compose rendering replaces poisoned ports/environment with owned lo
       ['--host', m.engine.endpoint, ...composeArguments(m), 'config', '--format', 'json'],
       { env: process.env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000 }
     )
-    for (const name of ['api', 'worker'])
-      assert.equal(
-        JSON.parse(rendered).services[name].environment.HEALTH_DISK_THRESHOLD_PERCENT,
-        '0.9'
-      )
+    const { services } = JSON.parse(rendered)
+    for (const name of ['api', 'worker']) {
+      const service = services[name]
+      assert.equal(service.environment.HEALTH_DISK_THRESHOLD_PERCENT, '0.9')
+      assert.equal(service.environment.STORAGE_DRIVER, 'local')
+      assert.equal(service.environment.STORAGE_LOCAL_ROOT, '/app/uploads')
+      const uploads = service.volumes.filter(({ target }) => target === '/app/uploads')
+      assert.equal(uploads.length, 1)
+      assert.equal(uploads[0].type, 'volume')
+      assert.equal(uploads[0].source, 'local_storage')
+    }
     for (const name of ['api', 'worker']) {
       for (const value of [undefined, '0.75']) {
         const changed = globalThis.structuredClone(m)

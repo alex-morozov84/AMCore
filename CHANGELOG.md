@@ -19,6 +19,8 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- Preserve managed stand uploads when auto-update replaces the API container.
+
 - Preserve an existing product web session when the browser or installed PWA
   reopens the portal. The ordinary sign-in form can recover after a lost
   browser binding without clearing site data. Start OAuth authorization from

@@ -693,6 +693,8 @@ sign-in is unavailable there.
 Managed Docker commands use a verified local Unix engine, explicit project/files/
 profiles and clean child environment. The final generated override replaces
 service environment/ports; host `.env` and inherited remote URLs are not inputs.
+API and worker store uploads in the same `local_storage` volume at `/app/uploads`.
+Replacing the API container preserves uploads in that volume, including with auto-update.
 Postgres has no published port; SQL runs inside the inspected owned container.
 Published web/API/Redis/TLS ports bind only to 127.0.0.1. Allocation is bounded;
 actual socket binding decides availability. Never kill a foreign port owner.
