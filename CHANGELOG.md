@@ -12,6 +12,12 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Fixed
+
+- Android Back in supported browsers dismisses the top open window in API key
+  creation and the portal profile. The API key form also closes its open lists
+  before closing the form.
+
 ## [0.13.3] - 2026-12-04
 
 ### Updating an existing fork

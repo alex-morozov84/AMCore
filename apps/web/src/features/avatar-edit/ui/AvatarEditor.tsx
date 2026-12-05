@@ -14,7 +14,13 @@ import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
  * Ready avatar editing block: the current photo, a file picker, and a confirmed removal. It is
  * editable JSX over the headless `useAvatarEditor`; a different UI can use the same hook.
  */
-export function AvatarEditor({ className }: { className?: string }) {
+export function AvatarEditor({
+  className,
+  androidClose,
+}: {
+  className?: string
+  androidClose?: boolean
+}) {
   const t = useTranslations('account.avatar')
   const editor = useAvatarEditor()
   const input = useRef<HTMLInputElement>(null)
@@ -78,6 +84,7 @@ export function AvatarEditor({ className }: { className?: string }) {
       ) : null}
       <ConfirmDialog
         open={confirmOpen}
+        androidClose={androidClose}
         onOpenChange={setConfirmOpen}
         title={t('removeTitle')}
         description={t('removeDescription')}

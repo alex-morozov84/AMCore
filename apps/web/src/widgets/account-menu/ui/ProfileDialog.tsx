@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 
 import { useCurrentUser } from '@/entities/user'
 import { AvatarEditor } from '@/features/avatar-edit'
+import { useAndroidCloseLayer } from '@/shared/ui/android-close-scope'
 import {
   Dialog,
   DialogContent,
@@ -29,6 +30,7 @@ export function ProfileDialog({ open, onOpenChange, finalFocus }: ProfileDialogP
   const { data } = useCurrentUser()
   const user = data?.user ?? null
   const shownFor = useRef(user?.id)
+  useAndroidCloseLayer(open, () => onOpenChange(false))
 
   useEffect(() => {
     if (shownFor.current !== user?.id) {
@@ -44,7 +46,7 @@ export function ProfileDialog({ open, onOpenChange, finalFocus }: ProfileDialogP
           <DialogTitle>{t('profileTitle')}</DialogTitle>
           <DialogDescription>{t('profileDescription')}</DialogDescription>
         </DialogHeader>
-        <AvatarEditor />
+        <AvatarEditor androidClose />
         <dl className="grid gap-3 text-sm">
           <div>
             <dt className="text-xs text-muted-foreground">{t('nameLabel')}</dt>

@@ -7,8 +7,9 @@ import {
   productAdminPath,
   SERVED_LOCALES,
 } from '@amcore/shared'
-import { expect, test } from '@playwright/test'
+import { expect, type Route, test } from '@playwright/test'
 
+import { androidClose, installAndroidCloseProbe } from '../shared/android-close-request'
 import { expectNoAxeViolations } from '../shared/axe'
 import { closeCredentialPage } from '../shared/credential-artifacts'
 import { activeTarget } from '../support/managed-target.mjs'
@@ -31,6 +32,7 @@ for (const locale of SERVED_LOCALES) {
     context,
   }) => {
     test.setTimeout(180000)
+    if (locale === DEFAULT_LOCALE) await installAndroidCloseProbe(page)
     const target = activeTarget()
     if (locale !== DEFAULT_LOCALE) {
       await page.setViewportSize({ width: 390, height: 844 })
@@ -52,6 +54,8 @@ for (const locale of SERVED_LOCALES) {
       { name: 'Own key browser proof' },
       login.accessToken
     )
+    if (locale === DEFAULT_LOCALE)
+      await directApi('organizations', { name: 'Other browser proof' }, login.accessToken)
     await ensureAdministrationSession(context, email)
     const path = localizedFrontendUrl(
       productAdministrationOrigin(),
@@ -72,6 +76,52 @@ for (const locale of SERVED_LOCALES) {
       .filter({ hasText: 'Own key browser proof' })
       .click()
     await dialog.getByLabel(t.name, { exact: true }).fill('Browser export')
+    if (locale === DEFAULT_LOCALE) {
+      const originalUrl = page.url()
+      let draftWasSubmitted = false
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/own-api-keys')
+          draftWasSubmitted = true
+      })
+      const name = dialog.getByLabel(t.name, { exact: true })
+      const organizationButton = dialog.getByRole('button', { name: /Own key browser proof/ })
+      const expiry = dialog.getByRole('combobox').filter({ hasText: t.expiryOptions['30'] })
+      await organizationButton.click()
+      await expect(page.getByRole('option', { name: /Other browser proof/ })).toBeVisible()
+      await androidClose(page)
+      await expect(page.getByRole('option', { name: /Other browser proof/ })).toBeHidden()
+      await expect(name).toHaveValue('Browser export')
+      await expect(organizationButton).toBeVisible()
+      await expect(expiry).toHaveText(t.expiryOptions['30'])
+      await expect(page).toHaveURL(originalUrl)
+      await expiry.click()
+      await expect(
+        page.getByRole('option', { name: t.expiryOptions['7'], exact: true })
+      ).toBeVisible()
+      await androidClose(page)
+      await expect(
+        page.getByRole('option', { name: t.expiryOptions['7'], exact: true })
+      ).toBeHidden()
+      await expect(expiry).toHaveText(t.expiryOptions['30'])
+      await expect(name).toHaveValue('Browser export')
+      await expect(organizationButton).toBeVisible()
+      await expect(page).toHaveURL(originalUrl)
+      await organizationButton.click()
+      await page.getByRole('option', { name: /Other browser proof/ }).click()
+      await expect(page.getByRole('alertdialog')).toContainText(t.switchOrganizationHint)
+      await androidClose(page)
+      await expect(page.getByRole('alertdialog')).toBeHidden()
+      await expect(organizationButton).toBeVisible()
+      await expect(expiry).toHaveText(t.expiryOptions['30'])
+      await expect(name).toHaveValue('Browser export')
+      await expect(page).toHaveURL(originalUrl)
+      await androidClose(page)
+      await expect(dialog).toBeHidden()
+      await expect(page).toHaveURL(originalUrl)
+      expect(draftWasSubmitted).toBe(false)
+      await create.click()
+      await dialog.getByLabel(t.name, { exact: true }).fill('Browser export')
+    }
     const submit = dialog.getByRole('button', { name: t.create, exact: true })
     await expect(submit).toBeDisabled()
     await dialog
@@ -81,7 +131,28 @@ for (const locale of SERVED_LOCALES) {
       })
       .check()
     await expectNoAxeViolations(page)
-    await submit.click()
+    if (locale === DEFAULT_LOCALE) {
+      let releaseCreation = () => {}
+      const held = new Promise<void>((resolve) => {
+        releaseCreation = resolve
+      })
+      const routeCreation = async (route: Route) => {
+        if (route.request().method() === 'POST') await held
+        await route.continue()
+      }
+      const endpoint = '**/api/own-api-keys'
+      await page.route(endpoint, routeCreation)
+      try {
+        await submit.click()
+        await expect(dialog.getByText(t.pending, { exact: true })).toBeVisible()
+        await androidClose(page)
+        await expect(dialog.getByText(t.pending, { exact: true })).toBeVisible()
+        await expect(page.getByRole('alertdialog')).toBeHidden()
+      } finally {
+        releaseCreation()
+        await page.unroute(endpoint, routeCreation)
+      }
+    } else await submit.click()
     const secretInput = dialog.getByRole('textbox', { name: t.secret, exact: true })
     await expect(secretInput).toBeVisible()
     await expect
@@ -95,6 +166,17 @@ for (const locale of SERVED_LOCALES) {
     expect(await page.content().then((html) => html.includes(secret))).toBe(false)
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(secretInput).toBeVisible()
+    if (locale === DEFAULT_LOCALE) {
+      const warning = page.getByRole('alertdialog')
+      await androidClose(page)
+      await expect(warning).toContainText(t.loseDescription)
+      await androidClose(page)
+      await expect(warning).toBeHidden()
+      await expect(secretInput).toBeVisible()
+      await androidClose(page, 2)
+      await expect(warning).toBeHidden()
+      await expect(secretInput).toBeVisible()
+    }
     await dialog.getByRole('button', { name: t.close, exact: true }).click()
     const confirmation = page.getByRole('alertdialog')
     await expect(confirmation).toContainText(t.loseDescription)

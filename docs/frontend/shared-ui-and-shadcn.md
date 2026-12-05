@@ -194,6 +194,22 @@ and `input.tsx` are still on the Radix-era shadcn generation — migrate them
 opportunistically, the next time one of them needs a real customization, not
 as a standalone sweep.
 
+### Android Back in a group of popups
+
+Use `AndroidCloseScope` for a tested group of temporary UI layers. Register each
+layer with `useAndroidCloseLayer` while it is open. Pass its usual close action,
+including any warning or refusal the action can produce. For `ConfirmDialog`,
+use the `androidClose` prop inside that scope.
+
+The scope sends each system close request to the last opened layer in the
+group. Include any list that can open above the dialog, such as a combobox or
+select. The API key creation form and portal profile show both patterns.
+Test the order when a close request itself opens a confirmation.
+
+The scope runs on Android when the browser provides `CloseWatcher`. Buttons
+and Escape retain their usual handling. Native dialogs and Base UI drawers
+already handle system close requests through their own browser integration.
+
 ### Radix packages still installed
 
 `@radix-ui/react-label` and `@radix-ui/react-slot` remain in

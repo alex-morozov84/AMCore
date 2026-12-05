@@ -5,6 +5,7 @@ import type { OwnKeyOrganizationOption } from '@amcore/shared'
 
 import { useDebouncedDraft } from '@/shared/lib/use-debounced-draft'
 import { cn } from '@/shared/lib/utils'
+import { useAndroidCloseLayer } from '@/shared/ui/android-close-scope'
 import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
 import { Button } from '@/shared/ui/button'
 import {
@@ -23,6 +24,7 @@ import type { OwnApiKeyController } from '../model/own-api-key-controller'
 export function OwnKeyOrganizationPicker({
   controller,
   purpose,
+  androidClose,
   selectedId,
   unavailable,
   onSelect,
@@ -31,6 +33,7 @@ export function OwnKeyOrganizationPicker({
 }: {
   controller: OwnApiKeyController
   purpose: 'inventory' | 'creation'
+  androidClose?: boolean
   selectedId?: string
   unavailable?: boolean
   onSelect: (option: OwnKeyOrganizationOption | null, unavailable?: boolean) => void
@@ -40,6 +43,7 @@ export function OwnKeyOrganizationPicker({
   const t = useTranslations('ownApiKeys')
   const id = useId()
   const [open, setOpen] = useState(false)
+  useAndroidCloseLayer(open && Boolean(androidClose), () => setOpen(false))
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const query = useOwnKeyOrganizations(controller, {

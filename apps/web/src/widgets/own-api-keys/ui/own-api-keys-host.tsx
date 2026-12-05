@@ -17,6 +17,7 @@ import { useOrganizationContext } from '@/entities/organization-context'
 import { OwnApiKeyCreate } from '@/features/own-api-key-create'
 import { usePathname } from '@/i18n/navigation'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
+import { AndroidCloseScope } from '@/shared/ui/android-close-scope'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 
@@ -96,7 +97,7 @@ export function OwnApiKeysHost({
         <Button onClick={() => window.location.reload()}>{t('reload')}</Button>
       </div>
     )
-  return (
+  const content = (
     <div className="space-y-6">
       {verificationFailed && (
         <div role="status">
@@ -118,6 +119,7 @@ export function OwnApiKeysHost({
           <OwnKeyOrganizationPicker
             controller={controller}
             purpose="creation"
+            androidClose
             selectedId={target?.id}
             onSelect={(option) => {
               if (!option || option.id === target?.id) return
@@ -167,6 +169,7 @@ export function OwnApiKeysHost({
       )}
       <ConfirmDialog
         open={Boolean(nextTarget)}
+        androidClose
         onOpenChange={(open) => {
           if (!open) setNextTarget(undefined)
         }}
@@ -189,4 +192,5 @@ export function OwnApiKeysHost({
       />
     </div>
   )
+  return <AndroidCloseScope>{content}</AndroidCloseScope>
 }

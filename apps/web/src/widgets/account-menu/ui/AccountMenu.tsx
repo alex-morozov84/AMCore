@@ -6,6 +6,7 @@ import { LogOut, UserRound } from 'lucide-react'
 
 import { useCurrentUser, UserAvatar } from '@/entities/user'
 import { useLogout } from '@/features/auth-logout'
+import { AndroidCloseScope } from '@/shared/ui/android-close-scope'
 import { Button } from '@/shared/ui/button'
 import {
   DropdownMenu,
@@ -77,7 +78,9 @@ export function AccountMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} finalFocus={trigger} />
+      <AndroidCloseScope>
+        <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} finalFocus={trigger} />
+      </AndroidCloseScope>
     </>
   )
 }

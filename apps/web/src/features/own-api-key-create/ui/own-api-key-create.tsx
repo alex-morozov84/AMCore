@@ -16,6 +16,7 @@ import {
   useOwnApiKeySecret,
   useOwnKeyRevocation,
 } from '@/entities/api-key'
+import { useAndroidCloseLayer } from '@/shared/ui/android-close-scope'
 import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -113,6 +114,7 @@ export function OwnApiKeyCreate({
     }
     setOpen(next)
   }
+  useAndroidCloseLayer(open && session !== 'retired', () => close(false))
   const inspect = async () => {
     setChecking(true)
     setInspectionError(undefined)
@@ -351,6 +353,7 @@ export function OwnApiKeyCreate({
       </Dialog>
       <ConfirmDialog
         open={lostRevoke}
+        androidClose
         onOpenChange={setLostRevoke}
         title={t('revokeTitle')}
         description={t('revokeDescription', { name: attempt.input?.name ?? '' })}
@@ -373,6 +376,7 @@ export function OwnApiKeyCreate({
       />
       <ConfirmDialog
         open={lose}
+        androidClose
         onOpenChange={setLose}
         title={t('loseTitle')}
         description={t('loseDescription')}
