@@ -491,6 +491,13 @@ test('mobile preview renders stable HTTPS origins without publishing Docker port
         `https://${panelHostnameLabel(m.sourceSettings['product-admin'].alias)}.`
       )
     )
+    assert.equal(
+      m.origins.console,
+      m.origins.product.replace(
+        'https://',
+        `https://${panelHostnameLabel(m.sourceSettings['admin-console'].alias)}.`
+      )
+    )
     assert.equal(m.model.services.caddy.ports[0].host_ip, '127.0.0.1')
     assert.equal(m.model.services.web.environment.FRONTEND_URL, m.origins.product)
     assert.deepEqual(m.model.services.web.environment.AMCORE_PREVIEW_DEV_HOSTS.split(','), [
