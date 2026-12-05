@@ -68,15 +68,24 @@ and [batch deletion](../storage/reference.md).
 
 ## Run the example
 
+### Run the demonstration in a clean AMCore copy
+
 Use Docker, the repository's Node and pnpm versions, and Playwright Chromium.
-Apply the [example patch](examples/private-photos/example.patch) to a disposable
-worktree of the fork. This adds the preset and fixture to that worktree.
+From your current checkout, run these commands. Git clones AMCore v0.13.3 into
+a new sibling directory and checks the exact commit before applying the
+[example patch](examples/private-photos/example.patch).
 
 ```sh
-git worktree add --detach ../private-photo-demo HEAD
-cd ../private-photo-demo
-git apply --check docs/media/examples/private-photos/example.patch
-git apply docs/media/examples/private-photos/example.patch
+git clone --branch v0.13.3 --single-branch https://github.com/alex-morozov84/AMCore.git ../private-photo-demo &&
+  cd ../private-photo-demo &&
+  test "$(git rev-parse HEAD)" = 40c385c9f213ba2c8f3eb7fe576ac389e9bef6a0 &&
+  git apply --check docs/media/examples/private-photos/example.patch &&
+  git apply docs/media/examples/private-photos/example.patch
+```
+
+Continue in the demo copy after these commands succeed.
+
+```sh
 pnpm install --frozen-lockfile
 pnpm --filter web exec playwright install chromium
 node docs/media/examples/private-photos/run.mjs
@@ -91,6 +100,13 @@ A passing run confirms that Chromium renders both copies, the list requests
 only the small copy, and a separate download matches the original bytes. It
 also verifies refusals for the second user and anonymous S3, removal of all
 objects and recovery after the second copy fails to write. The runner stops
-the test containers on exit. To discard the patched checkout, return to the
-original checkout and remove the disposable worktree when it has no work you
-want to keep.
+the test containers on exit. When you finish, return to your original checkout.
+Delete the demo directory only after you confirm it holds no work you need.
+
+### Adapt the example to your fork
+
+Read the patch or inspect the patched demo copy as a reference. Port the parts
+you need into your fork's current code. Reuse its existing photo variants,
+routes and access rules where they fit. Check that the product serves each
+variant through the user's session and refuses a request from another user
+before opening the storage stream.

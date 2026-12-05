@@ -8,7 +8,90 @@ import { composeArguments, engine } from './docker.mjs'
 import { panelHostnameLabel } from './hostnames.mjs'
 import { create } from './create.mjs'
 import { configuration, validateModel, labels, builtServices } from './config.mjs'
-import { directory } from './state.mjs'
+import { directory, root } from './state.mjs'
+import { sourceSettings } from './settings-policy.mjs'
+import { placementFixture } from './config-proof-fixture.mjs'
+
+const coreServices = ['api', 'migrate', 'postgres', 'redis', 'seed', 'web', 'worker']
+
+function expectedPlacement(settings) {
+  const staff = settings['product-admin'].mode
+  const console = settings['admin-console'].mode
+  return { staff, console, https: staff === 'host' || console === 'host' }
+}
+
+function expectedHostnames(m, settings, placement) {
+  const suffix = m.uuid.replaceAll('-', '').slice(0, 12)
+  const product = `app-${suffix}.localhost`
+  const staffHost = placement.staff === 'host'
+  return {
+    CADDY_WEB_DOMAIN: product,
+    CADDY_DOMAIN: staffHost ? `api.${product}` : `api-${suffix}.localhost`,
+    ...(staffHost && {
+      PRODUCT_ADMIN_HOSTNAME: `${panelHostnameLabel(settings['product-admin'].alias)}.${product}`,
+    }),
+    ...(placement.console === 'host' && {
+      ADMIN_CONSOLE_HOSTNAME: staffHost
+        ? `${panelHostnameLabel(settings['admin-console'].alias)}.${product}`
+        : `${panelHostnameLabel(settings['admin-console'].alias)}-${suffix}.localhost`,
+    }),
+  }
+}
+
+function assertRenderedPlacement(m, services, settings, placement, extraServices = []) {
+  const { staff, console, https } = placement
+  assert.deepEqual(
+    Object.keys(services).sort(),
+    [...coreServices, ...(https ? ['caddy'] : []), ...extraServices].sort()
+  )
+  assert.equal(m.topology, https ? 'host' : 'path')
+  assert.equal(m.productAdminHost, staff === 'host')
+  assert.equal(m.consoleEnabled, console !== 'disabled')
+  assert.equal(m.consoleTopology, console === 'host' ? 'host' : 'path')
+  const ports = {
+    web: ['web', 3000],
+    api: ['api', 5002],
+    redis: ['redis', 6379],
+    ...(https && { caddy: ['tls', 443] }),
+  }
+  for (const [name, service] of Object.entries(services)) {
+    const expected = ports[name]
+    assert.deepEqual(
+      (service.ports ?? []).map(({ host_ip, published, target }) => [
+        host_ip,
+        Number(published),
+        target,
+      ]),
+      expected ? [['127.0.0.1', m.ports[expected[0]], expected[1]]] : []
+    )
+  }
+  const names = expectedHostnames(m, settings, placement)
+  const frontend = `${https ? 'https' : 'http'}://${names.CADDY_WEB_DOMAIN}:${https ? m.ports.tls : m.ports.web}`
+  for (const name of ['web', 'api', 'worker'])
+    assert.equal(services[name].environment.FRONTEND_URL, frontend)
+  assert.equal(m.origins.product, frontend)
+  assert.equal(
+    m.origins.console,
+    names.ADMIN_CONSOLE_HOSTNAME
+      ? `https://${names.ADMIN_CONSOLE_HOSTNAME}:${m.ports.tls}`
+      : undefined
+  )
+  assert.equal(
+    m.origins.staff,
+    names.PRODUCT_ADMIN_HOSTNAME
+      ? `https://${names.PRODUCT_ADMIN_HOSTNAME}:${m.ports.tls}`
+      : undefined
+  )
+  if (https) {
+    for (const name of [
+      'CADDY_WEB_DOMAIN',
+      'CADDY_DOMAIN',
+      'PRODUCT_ADMIN_HOSTNAME',
+      'ADMIN_CONSOLE_HOSTNAME',
+    ])
+      assert.equal(services.caddy.environment[name], names[name])
+  }
+}
 
 function assertCollectorPolicy(m, required) {
   const collector = m.model.services['mail-capture']
@@ -51,7 +134,9 @@ test('actual Compose rendering replaces poisoned ports/environment with owned lo
   process.env.COMPOSE_PROFILES = 'backup,restore,monitoring'
   process.env.HEALTH_DISK_THRESHOLD_PERCENT = '0.4'
   try {
-    const m = await create(id, 'e2e', 'path')
+    const settings = await sourceSettings(root)
+    const placement = expectedPlacement(settings)
+    const m = await create(id, 'e2e')
     const base = join(m.snapshot, 'docker-compose.yml')
     const source = await readFile(base, 'utf8')
     assert.ok(source.includes('${HEALTH_DISK_THRESHOLD_PERCENT:-0.9}'))
@@ -71,6 +156,7 @@ test('actual Compose rendering replaces poisoned ports/environment with owned lo
       { env: process.env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000 }
     )
     const { services } = JSON.parse(rendered)
+    assertRenderedPlacement(m, services, settings, placement)
     for (const name of ['api', 'worker']) {
       const service = services[name]
       assert.equal(service.environment.HEALTH_DISK_THRESHOLD_PERCENT, '0.9')
@@ -142,8 +228,6 @@ test('actual Compose rendering replaces poisoned ports/environment with owned lo
       assert.throws(() => validateModel(changed))
     }
     assert.equal(m.model.services.web.environment.API_URL, 'http://api:5002')
-    assert.equal(m.model.services.web.ports.length, 1)
-    assert.equal(m.model.services.web.ports[0].host_ip, '127.0.0.1')
   } finally {
     process.env = before
     await rm(directory(id), { recursive: true, force: true })
@@ -152,10 +236,14 @@ test('actual Compose rendering replaces poisoned ports/environment with owned lo
 
 for (const mode of ['path', 'host']) {
   test(`support-mail-${mode} renders its closed, internal-mail topology`, async () => {
+    // The host profile must switch the copied Console from path to host itself.
+    const { create, configuration, directory } = await placementFixture('host', 'path')
     const id = `support-mail-config-${randomUUID()}`
     try {
       const m = await create(id, 'e2e', undefined, false, `support-mail-${mode}`)
       await configuration(m)
+      assert.equal(m.sourceSettings['admin-console'].mode, 'path')
+      assert.equal(m.exercisedSettings['admin-console'].mode, mode)
       assert.equal(m.consoleTopology, mode)
       assert.equal(m.topology, 'host')
       assert.equal(m.productAdminHost, true)
@@ -178,6 +266,7 @@ for (const mode of ['path', 'host']) {
 }
 
 test('console summary E2E owns its internal fault source and loopback offline Grafana', async () => {
+  const { create, configuration, directory } = await placementFixture('path', 'path')
   const id = `summary-config-${randomUUID()}`
   try {
     const m = await create(id, 'e2e', undefined, false, 'console-summary')
@@ -242,7 +331,7 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
     false,
   ],
   ['host', undefined, 'host', 'host', 'path', 'mock', false],
-  ['setup-cli', 'organization-setup', undefined, 'path', 'path', 'mock', true],
+  ['setup-cli', 'organization-setup', undefined, undefined, undefined, 'mock', true],
   ['setup-console', 'organization-setup', 'host', 'host', 'path', 'mock', true],
   ['staff-invitation', 'product-admin-closed-signup', undefined, 'path', 'host', 'mock', true],
   ['support-mail-path', 'support-mail-path', undefined, 'path', 'host', 'resend', true],
@@ -251,29 +340,34 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
     'organization-provisioning',
     'organization-provisioning',
     undefined,
-    'path',
-    'path',
+    undefined,
+    undefined,
     'resend',
     true,
   ],
 ]) {
   test(`${profile} resolved readiness and single-stack resource closure survive conflicts`, async () => {
+    const source = staffMode
+      ? await placementFixture(staffMode, consoleMode)
+      : { create, configuration, directory, root }
+    const settings = await sourceSettings(source.root)
+    const placement = expectedPlacement(settings)
     const id = `staff-readiness-${randomUUID()}`
     const before = process.env.HEALTH_DISK_THRESHOLD_PERCENT
     process.env.HEALTH_DISK_THRESHOLD_PERCENT = '0.4'
     try {
-      const m = await create(id, 'e2e', topology, false, fixture)
+      const m = await source.create(id, 'e2e', topology, false, fixture)
       const base = join(m.snapshot, 'docker-compose.yml')
-      const source = await readFile(base, 'utf8')
-      assert.ok(source.includes('${HEALTH_DISK_THRESHOLD_PERCENT:-0.9}'))
+      const composeSource = await readFile(base, 'utf8')
+      assert.ok(composeSource.includes('${HEALTH_DISK_THRESHOLD_PERCENT:-0.9}'))
       await writeFile(
         base,
-        source.replaceAll(
+        composeSource.replaceAll(
           '${HEALTH_DISK_THRESHOLD_PERCENT:-0.9}',
           '${HEALTH_DISK_THRESHOLD_PERCENT:-0.3}'
         )
       )
-      await configuration(m)
+      await source.configuration(m)
       const rendered = JSON.parse(
         execFileSync(
           'docker',
@@ -281,22 +375,12 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
           { encoding: 'utf8', timeout: 10000 }
         )
       )
-      const expectedTopology = ['setup-cli', 'organization-provisioning'].includes(profile)
-        ? 'path'
-        : 'host'
-      assert.deepEqual(
-        Object.keys(rendered.services).sort(),
-        [
-          'api',
-          'migrate',
-          'postgres',
-          'redis',
-          'seed',
-          'web',
-          'worker',
-          ...(expectedTopology === 'host' ? ['caddy'] : []),
-          ...(mail ? ['mail-capture'] : []),
-        ].sort()
+      assertRenderedPlacement(
+        m,
+        rendered.services,
+        settings,
+        placement,
+        mail ? ['mail-capture'] : []
       )
       for (const [name, target] of Object.entries({
         api: undefined,
@@ -311,20 +395,6 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
       for (const app of ['api', 'web']) {
         const dockerfile = await readFile(join(m.snapshot, `apps/${app}/Dockerfile`), 'utf8')
         assert.match(dockerfile.match(/^FROM .+$/gm).at(-1), / AS runner$/)
-      }
-      assert.equal(m.topology, expectedTopology)
-      assert.equal(m.productAdminHost, staffMode === 'host')
-      assert.equal(m.consoleTopology, consoleMode)
-      if (consoleMode === 'host' && staffMode === 'path') {
-        const alias = panelHostnameLabel(m.sourceSettings['admin-console'].alias)
-        assert.equal(
-          m.hostnames.console,
-          `${alias}-${m.uuid.replaceAll('-', '').slice(0, 12)}.localhost`
-        )
-        assert.equal(
-          rendered.services.caddy.environment.ADMIN_CONSOLE_HOSTNAME,
-          m.hostnames.console
-        )
       }
       for (const name of ['api', 'worker']) {
         assert.equal(rendered.services[name].environment.HEALTH_DISK_THRESHOLD_PERCENT, '0.9')
@@ -342,19 +412,19 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
         fixture?.includes('oauth') ? '--import=/app/fixtures/apple-oidc.mjs' : undefined
       )
       assert.equal(rendered.services.worker.environment.NODE_OPTIONS, undefined)
-      const placement = JSON.parse(
+      const staff = JSON.parse(
         await readFile(join(m.snapshot, 'packages/shared/src/config/product-admin.json'), 'utf8')
       )
       const console = JSON.parse(
         await readFile(join(m.snapshot, 'packages/shared/src/config/admin-console.json'), 'utf8')
       )
-      assert.equal(placement.mode, staffMode)
-      assert.equal(console.mode, consoleMode)
+      assert.equal(staff.mode, placement.staff)
+      assert.equal(console.mode, placement.console)
       assertCollectorPolicy(m, mail)
     } finally {
       if (before === undefined) delete process.env.HEALTH_DISK_THRESHOLD_PERCENT
       else process.env.HEALTH_DISK_THRESHOLD_PERCENT = before
-      await rm(directory(id), { recursive: true, force: true })
+      await rm(source.directory(id), { recursive: true, force: true })
     }
   })
 }
@@ -369,9 +439,12 @@ test('preview Watch uses checkout inputs and preserves MFA replacements', async 
   }
   const id = `watch-model-${randomUUID()}`
   try {
-    const stand = await create(id, 'preview', 'path', false, 'account-mfa-ui')
+    const settings = await sourceSettings(root)
+    const placement = expectedPlacement(settings)
+    const stand = await create(id, 'preview', undefined, false, 'account-mfa-ui')
     stand.watchExpected = true
     await configuration(stand)
+    assertRenderedPlacement(stand, stand.model.services, settings, placement)
     for (const name of ['web', 'api', 'worker']) {
       const service = stand.model.services[name]
       assert.equal(service.build.target, 'development')
@@ -396,6 +469,7 @@ test('preview Watch uses checkout inputs and preserves MFA replacements', async 
 })
 
 test('mobile preview renders stable HTTPS origins without publishing Docker ports to Wi-Fi', async () => {
+  const { create, configuration, directory } = await placementFixture('host', 'host')
   const id = `mobile-config-${randomUUID()}`
   try {
     const m = await create(
@@ -427,6 +501,20 @@ test('mobile preview renders stable HTTPS origins without publishing Docker port
     const changed = globalThis.structuredClone(m)
     changed.hostnames.product = 'foreign.local'
     assert.throws(() => validateModel(changed), /Foreign stand hostname/)
+  } finally {
+    await rm(directory(id), { recursive: true, force: true })
+  }
+})
+
+test('explicit path refuses a product administration host before creating a stand', async () => {
+  const { create, directory } = await placementFixture('host', 'path')
+  const id = `staff-transport-${randomUUID()}`
+  try {
+    await assert.rejects(
+      () => create(id, 'e2e', 'path'),
+      /Staff rehearsal requires HTTPS transport/
+    )
+    await assert.rejects(() => readFile(join(directory(id), 'manifest.json')), { code: 'ENOENT' })
   } finally {
     await rm(directory(id), { recursive: true, force: true })
   }
