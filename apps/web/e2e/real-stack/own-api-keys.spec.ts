@@ -135,6 +135,7 @@ for (const locale of SERVED_LOCALES) {
       })
       .check()
     await expectNoAxeViolations(page)
+    const secretInput = dialog.getByRole('textbox', { name: t.secret, exact: true })
     if (locale === DEFAULT_LOCALE) {
       let releaseCreation = () => {}
       const held = new Promise<void>((resolve) => {
@@ -154,11 +155,10 @@ for (const locale of SERVED_LOCALES) {
         await expect(page.getByRole('alertdialog')).toBeHidden()
       } finally {
         releaseCreation()
-        await page.unroute(endpoint, routeCreation)
       }
+      await expect(secretInput).toBeVisible()
+      await page.unroute(endpoint, routeCreation)
     } else await submit.click()
-    const secretInput = dialog.getByRole('textbox', { name: t.secret, exact: true })
-    await expect(secretInput).toBeVisible()
     await expect
       .poll(async () => (await secretInput.inputValue()).startsWith('amcore_live_'))
       .toBe(true)
