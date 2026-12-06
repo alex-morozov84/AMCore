@@ -12,8 +12,13 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Changed
+
+- Update Storybook to 11.0.2 and refresh the Node.js 24 Alpine web image.
+
 ### Fixed
 
+- Improve text contrast when a destructive menu item receives focus.
 - Update Next.js to 16.5.0 and use the upstream route fragment fix.
 - Managed Wi-Fi portal previews survive terminal closure and can recover the
   same URL and data after an interrupted process.

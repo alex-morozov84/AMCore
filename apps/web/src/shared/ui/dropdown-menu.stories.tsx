@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { MoreHorizontal } from 'lucide-react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
+import { waitForStorybookVisualStability } from '@/test/storybook/visual-stability'
+
 import { Button } from './button'
 import {
   DropdownMenu,
@@ -44,12 +46,22 @@ export const Default: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: /actions/i }))
+    canvas.getByRole('button', { name: /actions/i }).focus()
+    await userEvent.keyboard('{ArrowDown}')
 
     const body = within(canvasElement.ownerDocument.body)
-    await waitFor(() => expect(body.getByRole('menu')).toBeInTheDocument())
-    expect(body.getByRole('menuitem', { name: /revoke/i })).toBeInTheDocument()
+    const details = await body.findByRole('menuitem', { name: 'View details' })
+    await waitFor(() => expect(details).toHaveFocus())
+    const revoke = body.getByRole('menuitem', { name: /revoke/i })
+    await userEvent.keyboard('{End}')
+    await waitFor(() => expect(revoke).toHaveFocus())
+    await waitForStorybookVisualStability(revoke)
   },
+}
+
+export const Dark: Story = {
+  ...Default,
+  globals: { theme: 'dark' },
 }
 
 export const WithCheckboxItems: Story = {

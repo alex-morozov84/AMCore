@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { getConsolePublicApiPath } from '@/shared/lib/console-public-api-path'
+import { waitForStorybookVisualStability } from '@/test/storybook/visual-stability'
 
 import messages from '../../../../messages/en.json'
 import russian from '../../../../messages/ru.json'
@@ -258,6 +259,8 @@ function replacementRecovery(labels: typeof t, canvasElement: HTMLElement) {
     )
     await userEvent.click(within(form).getByRole('button', { name: labels.cancelForm }))
     await waitFor(() => expect(within(document.body).queryByRole('dialog')).not.toBeInTheDocument())
+    await waitForStorybookVisualStability(document.body)
+    expect(document.querySelector('[data-slot="alert-dialog-content"][data-closed]')).toBeNull()
   })()
 }
 export const ReplacementRecovery: Story = {

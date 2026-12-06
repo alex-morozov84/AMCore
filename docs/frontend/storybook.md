@@ -116,10 +116,7 @@ demonstrates the underlying primitive with stand-in nav items instead, same
 split as `_pages/*Page` below), and any
 `_pages/*Page` route composition (Server-Component-owned, see above).
 
-Write stories in **CSF3**, not CSF Factories (`defineConfig`-style) — CSF
-Factories are Preview status in the installed Storybook major and not
-stable before Storybook 11; CSF3 stays supported long-term and is what
-every existing story in this repo uses.
+Write stories in **CSF3** to match the existing stories in this repository.
 
 **Drive real interaction, don't just render a static prop combination
 where the real component has meaningful behavior.** A dialog/menu story
