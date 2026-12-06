@@ -55,7 +55,10 @@ export async function stopMobileOwner(id) {
   process.kill(row.pid, 'SIGTERM')
   for (let attempt = 0; attempt < 120; attempt++) {
     if ((await readOwner(id))?.token !== owner.token) return true
-    if (!verifiedOwner(owner, id)) break
+    if (!verifiedOwner(owner, id)) {
+      if ((await readOwner(id))?.token !== owner.token) return true
+      break
+    }
     await delay(250)
   }
   throw new Error('Mobile preview did not release its lease; inspect status and recover')
