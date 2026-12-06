@@ -53,6 +53,10 @@ CLI/client/adapter family coherent; the image uses its own filtered preparation.
 
 Single app: `pnpm --filter api dev`, `pnpm --filter web test`, etc.
 
+For a portal review on Mac and phone, follow the
+[owner preview procedure](docs/contributing/team-workflow.md#prepare-the-owner-preview)
+and use the same compatible HTTPS stand on both devices.
+
 ### Size review advisory
 
 The local pre-commit hook prints file and function sizes for staged new or

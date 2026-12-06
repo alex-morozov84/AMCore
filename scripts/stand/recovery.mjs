@@ -1,4 +1,5 @@
 import { readFile, lstat, rm, mkdir, writeFile } from 'node:fs/promises'
+import { retireMobileChildren } from './mobile-recovery.mjs'
 import { assertNoSurvivors } from './survivors.mjs'
 import { directory, load, lease, save } from './state.mjs'
 import { cleanup } from './ownership.mjs'
@@ -33,6 +34,7 @@ async function inspectAndRecover(m, id, purge, options) {
     throw new Error('Incomplete recovery identity')
   assertSupervisorAbsent(owner, processTable())
   const recorded = JSON.parse(await readFile(`${path}/children.json`, 'utf8'))
+  await retireMobileChildren(m, owner, recorded)
   assertGroupsAbsent(recorded)
   await assertNoSurvivors(m)
   await verifyRunnerRemoval(m)

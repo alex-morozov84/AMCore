@@ -13,7 +13,12 @@ import { snapshot } from './snapshot.mjs'
 export async function refresh(m) {
   const choices = await projectChoices(m.worktree)
   if (m.settingsPolicy) {
-    assertPreserveRequest(m.settingsPolicy, m.fixtureProfile, m.topology, choices)
+    assertPreserveRequest(
+      m.settingsPolicy,
+      m.fixtureProfile,
+      m.mobileNames && m.settingsPolicy === 'preserve' ? choices.topology : m.topology,
+      choices
+    )
     const current = await sourceSettings(m.worktree)
     if (m.settingsPolicy === 'preserve' && !isDeepStrictEqual(m.sourceSettings, current))
       throw new Error('Source settings changed; use a fresh stand ID')

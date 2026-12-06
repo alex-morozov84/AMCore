@@ -82,9 +82,10 @@ See the [Next.js report](https://github.com/vercel/next.js/issues/100251).
    to the existing `experimental` object in `apps/web/next.config.ts` in the
    dedicated checkout. Keep the edit local. A rebuild takes the configuration
    from this file, so an edit inside a running container would be lost.
-2. Stop Compose Watch with Ctrl+C. Rerun the same `pnpm local` command, or
-   the same `pnpm stand preview` command with its existing ID and profile.
-   The command builds from a fresh snapshot of the checkout.
+2. For `pnpm local` or a foreground preview, stop Compose Watch with Ctrl+C.
+   For a managed Wi-Fi preview, run `pnpm stand down --id <stand-id>`.
+   Rerun the original launch command with the same ID and profile. The command
+   builds from a fresh snapshot of the checkout.
 3. Keep a tab open through a managed restart. When web is ready, open the same
    page in a fresh tab and watch both for eight seconds. Expect at most one
    document request in the old tab and exactly one in the fresh tab. Neither
@@ -98,9 +99,9 @@ login flow on Next.js 16.4.6, the median rose from 1.68 to 6.31 seconds.
 
 After upgrading Next.js, repeat the restart and label checks on a disposable
 stand with the override removed and with it applied. Check six restarts per
-setting. If the default passes, remove the override from the affected checkout
-and rerun its managed launch command.
-Repeat the tab and label checks after the restart.
+setting. If the default passes, remove the override from the affected checkout.
+Stop and restart the stand as described in step 2. Repeat the tab and label
+checks after the restart.
 
 ### Local panel hostnames
 
@@ -153,14 +154,13 @@ concurrent scenarios within a test retain their own process and stand orchestrat
 
 `--id <stand-id>` selects a recorded identity, never an arbitrary URL or Compose
 project. Default preview ID is `preview` within this checkout; e2e uses a fresh ID.
-After preparing and checking the acceptance scenario, `pnpm stand preview`
-starts the same Watch as `pnpm local`. A build failure appears in the launch
-terminal before Watch starts. Use `pnpm stand status --id <stand-id>` to check
-the `watch` field of a running preview. Press Ctrl+C to stop Watch, then use
-`pnpm stand down --id <stand-id>` if you also want to stop the containers.
-Rerun the same preview command with the same ID and profile after changing
-dependencies or a profile replacement. Other watched edits apply while the
-preview stays open.
+After checking the acceptance scenario, `pnpm stand preview` starts the same
+Watch as `pnpm local`. Use `pnpm stand status --id <stand-id>` to check Watch.
+For an ordinary foreground preview, press Ctrl+C to stop Watch. Use
+`pnpm stand down --id <stand-id>` to stop the containers. For a Wi-Fi preview,
+use the [managed Wi-Fi commands](#review-a-preview-from-a-phone-on-the-same-wi-fi).
+Restart the same ID and profile after changing dependencies. Watch applies
+ordinary source edits while the preview runs.
 
 E2E refuses preview-purpose IDs so tests cannot change acceptance data.
 `list` is diagnostic: resources removed concurrently after enumeration are skipped;
@@ -369,52 +369,32 @@ receives only the certificates and keys for that stand.
 
 ## Review a preview from a phone on the same Wi-Fi
 
-On macOS, use OpenSSL and a private Wi-Fi network for phone reviews. Replace the
-example with the Mac's Wi-Fi IPv4 address. Use a separate stand ID per task.
-This example starts the HTTPS rehearsal with the ordinary test user.
+On macOS, use OpenSSL and a private Wi-Fi network for phone reviews. Start
+one HTTPS stand for the portal on both devices. Replace the example IPv4
+address with the address assigned to the Mac's private Wi-Fi interface.
 
 ```sh
-pnpm stand preview --id mobile-review --lane console-real-stack --profile user --mobile-ip 192.168.1.59
+pnpm stand preview --id mobile-review --profile user --mobile-ip 192.168.1.59
 ```
 
-This example is a rehearsal. To use the project's actual locales and panel
-placement, keep the default lane and add `--settings-policy preserve`.
+This command preserves the product's locales and panel placement. Use the same
+worktree and ID for the same portal. Repeating the command on a healthy stand
+returns the existing URL. To apply dependency changes, run `stand down`,
+then start the same ID again. An existing HTTP-only stand cannot accept Wi-Fi
+under its current settings. If a separate HTTPS rehearsal is needed, explain
+its settings and independent data before using it. Use a separate local
+preview for panel review on the Mac.
 
-```sh
-pnpm stand preview --id mobile-review --profile user --settings-policy preserve --mobile-ip 192.168.1.59
-```
+The managed process runs outside the launching terminal. Wait for the
+**Mobile portal** URL before sharing it. Check the exact screen through
+that URL on the Mac and use the same URL for the phone QR. The listener
+serves the portal and forwards public file reads without credentials.
+The preview log stays in the stand directory.
 
-Preserved settings support phone access when the product already has HTTPS
-host transport. If both panels use path mode or are disabled and the project
-has only HTTP transport, use the ordinary local preview for the actual
-configuration. Use a distinct stand ID for a mobile HTTPS rehearsal and
-report the settings it changes.
-
-If you already have an ordinary preview, start the phone preview with a new
-ID. It has its own address, data and sign-in session. Keep the ordinary preview
-running if the owner still needs it. After preparing a phone preview, reuse
-that phone preview's ID and settings for updates.
-
-The phone command requires `--profile user`. For panel review on the Mac,
-use a separate ordinary preview with its own ID and no `--mobile-ip`. For a
-fork's actual settings, pass `--settings-policy preserve` on that command too.
-Give the owner the checked panel links from the ordinary preview and the
-portal link from the phone preview. They have separate data and sessions.
-
-The command starts the portal's HTTPS listener and advertises its local name.
-Public profile photos use the same portal address. The listener forwards only
-GET and HEAD on the exact `/api/v1/storage/public` path to the API. It removes
-cookies and the Authorization header from these requests.
-The command checks the exact HTTPS address through the selected interface. Give the
-reviewer the printed **Mobile portal** URL, test credentials and steps only
-after the command reports readiness. Keep that terminal open during review.
 On a Mac that has never used this CA, add `--install-preview-ca` with the
 reviewer's approval. The command checks current trust first. If macOS requests
 confirmation, the reviewer confirms the SSL trust change in their login keychain.
 Later runs reuse that trust.
-
-Ctrl+C closes the mobile listener and its name announcement. Use the normal
-stand stop command if you also need to stop its containers.
 
 The Mac retains the same preview certificate authority (CA) in the user's
 Application Support directory across worktrees and forks. For a new device,
@@ -441,11 +421,38 @@ that sign-in works on the phone.
 The Wi-Fi listener serves the portal. Requests to the configured panel
 paths and dedicated panel handlers return HTTP 404 through the Wi-Fi address.
 Use the local preview for panel review. Docker service ports and other web
-hostnames stay local. Keep the same worktree and stand ID for updates. Stop the
-preview command, then run the same command again. This keeps the address, stored data and
-session state. The address can be temporarily unavailable during restart. Wait
-until the agent confirms readiness before opening a saved link or home-screen
-icon. Use a separate stand ID and link for fresh data. If an installed icon fails after readiness, open its saved URL directly in
+hostnames stay local.
+
+Use `pnpm stand status --id mobile-review` to check the published name,
+HTTPS response, web container and Compose Watch. A 502 response reaches the
+HTTPS listener but the gateway could not reach the portal.
+
+If the Mac's private address changes while preview is running, repeat
+`stand preview` with the same ID and the new `--mobile-ip`. The old URL
+and data stay the same. Wait for the command to report readiness again.
+
+If the managed process exits, repeat the Wi-Fi `stand preview` command with
+the same ID and current private IP. This starts the same stand after the
+process has released its lock.
+
+If `preview` reports the stand as busy or interrupted and its process has
+exited, run `pnpm stand recover --id mobile-review`. Recovery uses the lock
+left by the interrupted process. Pass the current private IP if the Mac no
+longer has the recorded address.
+
+```sh
+pnpm stand recover --id mobile-review --mobile-ip 192.168.1.60
+```
+
+For a managed Wi-Fi preview, `recover` stops any remaining Watch and name
+publisher after verifying that they belong to the stand. It keeps the URL and
+data, starts preview, and reports **Mobile portal** when Wi-Fi and Watch are
+ready. If ownership is unclear, stop and inspect the stand.
+
+Use `pnpm stand down --id mobile-review` to close Wi-Fi access and stop Watch
+and the containers. This keeps the data for the next run.
+
+If an installed icon fails after readiness, open its saved URL directly in
 Chrome or Safari. Check Wi-Fi, name resolution and the exact address before
 changing certificate trust. If the browser works but the icon fails, capture
 the address and error so the agent can diagnose the installed app.
@@ -453,8 +460,8 @@ the address and error so the agent can diagnose the installed app.
 ### Handoff a preview with a phone QR
 
 When the process calls for an owner preview or the owner requests one, check
-the computer and phone links for the agreed screen after both stands report
-readiness. Send both links and open the QR without a separate request.
+the computer and phone links for the agreed screen after the stand reports
+readiness. For one portal screen, both links use the same stand. Send both links and open the QR without a separate request.
 Use the same phone URL
 for the link and the QR, including the locale, path, query and fragment.
 For a screen outside mobile portal access, explain the limit and give the

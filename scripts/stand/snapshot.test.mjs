@@ -10,6 +10,7 @@ import fs, {
   access,
   rename,
   readdir,
+  stat,
 } from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -37,7 +38,15 @@ test('sanitized copy includes dirty/untracked public source, excludes tracked en
     await writeFile(join(repo, 'ai', 'private.md'), 'private')
     await mkdir(join(repo, 'apps/api/src/core/ai'), { recursive: true })
     await writeFile(join(repo, 'apps/api/src/core/ai/module.ts'), 'public AI source')
-    const hash = await snapshot(repo, copy)
+    const previousMask = process.umask(0o077)
+    let hash
+    try {
+      hash = await snapshot(repo, copy)
+    } finally {
+      process.umask(previousMask)
+    }
+    assert.equal((await stat(join(copy, 'apps/api/src/core/ai'))).mode & 0o777, 0o755)
+    assert.equal((await stat(copy)).mode & 0o777, 0o700)
     assert.equal(await snapshot(repo), hash)
     assert.equal(await readFile(join(copy, 'source.ts'), 'utf8'), 'dirty source')
     assert.equal(await readFile(join(copy, 'new.ts'), 'utf8'), 'new source')

@@ -23,7 +23,12 @@ export async function boot(m, fresh, steps = defaults) {
         attempt === 2
       )
         throw error
-      const { sourceHash: hash, watchExpected } = m
+      const { sourceHash: hash, watchExpected, mobilePreview } = m
+      const adopt = (allocation) => {
+        adoptAllocation(m, allocation)
+        m.watchExpected = watchExpected
+        if (mobilePreview) m.mobilePreview = mobilePreview
+      }
       // The old allocation is purged first, including the images it built. The new
       // identity rebuilds (from the build cache) instead of inheriting images that
       // carry the old stand's ownership labels.
@@ -34,14 +39,13 @@ export async function boot(m, fresh, steps = defaults) {
         m.topology,
         m.mocked,
         m.fixtureProfile,
-        (allocated) => adoptAllocation(m, allocated),
+        adopt,
         m.settingsPolicy,
         m.mobileNames
       )
       if (hash !== next.sourceHash)
         throw new Error('Source changed during bind recovery; start a fresh review iteration')
-      adoptAllocation(m, next)
-      m.watchExpected = watchExpected
+      adopt(next)
       console.log(`Bind race: new owned allocation ${attempt + 2}/3; images rebuild from cache`)
     }
   }

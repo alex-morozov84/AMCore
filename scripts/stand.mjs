@@ -1,3 +1,5 @@
+import { isMobileOwner, managedMobilePreview, stopMobileOwner } from './stand/mobile-owner.mjs'
+import { mobileHealth } from './stand/mobile-health.mjs'
 import { engine } from './stand/docker.mjs'
 import { assertMobileInterface, startMobilePreview } from './stand/mobile-preview.mjs'
 import { watchStand } from './stand/watch.mjs'
@@ -13,7 +15,7 @@ import { snapshot } from './stand/snapshot.mjs'
 import { refresh } from './stand/refresh.mjs'
 import { randomUUID } from 'node:crypto'
 import { create } from './stand/create.mjs'
-import { root, directory, load, lease } from './stand/state.mjs'
+import { root, directory, load, lease, save } from './stand/state.mjs'
 import { boot } from './stand/boot.mjs'
 import { cleanup, dataAdmission } from './stand/ownership.mjs'
 import { test } from './stand/playwright.mjs'
@@ -30,16 +32,22 @@ const value = (flag, fallback) => (args.includes(flag) ? args[args.indexOf(flag)
 const lane = value('--lane', 'real-stack')
 const group = value('--ci-group')
 const fixture = value('--fixture')
-const settingsPolicy = value('--settings-policy', 'variant')
+const settingsPolicy = value(
+  '--settings-policy',
+  action === 'preview' && args.includes('--mobile-ip') && lane === 'real-stack'
+    ? 'preserve'
+    : 'variant'
+)
 if (!['preserve', 'variant'].includes(settingsPolicy)) throw new Error('Invalid settings policy')
 const mobileIp = value('--mobile-ip')
 const installPreviewCa = args.includes('--install-preview-ca')
 if (installPreviewCa && (action !== 'preview' || process.platform !== 'darwin'))
   throw new Error('--install-preview-ca requires a macOS preview')
-const mobileNames = Boolean(mobileIp)
-if (mobileNames && action !== 'preview') throw new Error('Mobile access requires preview')
+const mobileNames = action === 'preview' && Boolean(mobileIp)
+if (args.includes('--mobile-ip') && (!mobileIp || !['preview', 'recover'].includes(action)))
+  throw new Error('--mobile-ip requires preview or recover and a private IPv4 address')
 if (args.includes('--mobile-ip')) assertMobileInterface(mobileIp)
-if (mobileIp && value('--profile', 'default') !== 'user')
+if (mobileNames && value('--profile', 'default') !== 'user')
   throw new Error('Phone access requires --profile user. Use a separate local preview for panels.')
 if (mobileIp && process.platform !== 'darwin')
   throw new Error('Managed Wi-Fi access requires macOS')
@@ -130,6 +138,7 @@ async function execute() {
           id,
           state: m.state,
           watch: localWatchStatus(m),
+          ...(m.mobileNames && { mobile: await mobileHealth(m, true) }),
           origins: m.origins,
           sourceHash: m.sourceHash,
           stale: (await snapshot(m.worktree)) !== m.sourceHash,
@@ -152,7 +161,34 @@ async function execute() {
   }
   if (action === 'recover') {
     const { recover } = await import('./stand/recovery.mjs')
-    await recover(id, args.includes('--purge'), cleanupOptions)
+    const purge = args.includes('--purge')
+    const m = await load(id)
+    const address = mobileIp ?? m.mobilePreview?.address
+    if (mobileIp && (!m.mobilePreview || purge))
+      throw new Error('--mobile-ip requires a managed mobile recovery without purge')
+    if (!purge && address) {
+      try {
+        assertMobileInterface(address)
+      } catch {
+        throw new Error(
+          'Recorded mobile IP is unavailable; pass --mobile-ip with the current private IPv4 address'
+        )
+      }
+    }
+    await recover(id, purge, cleanupOptions)
+    if (!purge && address) {
+      const options = [
+        '--lane',
+        m.mobilePreview.lane,
+        '--settings-policy',
+        m.settingsPolicy,
+        '--profile',
+        'user',
+        '--mobile-ip',
+        address,
+      ]
+      await managedMobilePreview(id, options, address, m.settingsPolicy, m.mobilePreview.lane)
+    }
     return
   }
   if (!['up', 'preview', 'e2e', 'down'].includes(action)) throw new Error('Unknown stand action')
@@ -160,15 +196,20 @@ async function execute() {
   if (action !== 'e2e' && lane === 'mocked') throw new Error('Mocked lane is e2e-only')
   if (args.includes('--proxy-smoke') && topology !== 'host')
     throw new Error('Proxy smoke unavailable in this fork')
+  if (mobileNames && !isMobileOwner)
+    return managedMobilePreview(id, args, mobileIp, settingsPolicy, lane)
+  if (action === 'down' && !args.includes('--orphan')) await stopMobileOwner(id)
   const watch =
     action === 'preview' || (action === 'up' && Boolean(value('--local-dispatch-token')))
   if (action === 'preview') await engine({ watch: true })
-  const held = await lease(id, action).catch((error) => {
-    if (action !== 'down') throw error
-    throw new Error(`${error.message}. Stop Watch in its terminal first if it is running.`, {
-      cause: error,
-    })
-  })
+  const held = await lease(id, isMobileOwner && mobileNames ? 'mobile-preview' : action).catch(
+    (error) => {
+      if (action !== 'down') throw error
+      throw new Error(`${error.message}. Stop Watch in its terminal first if it is running.`, {
+        cause: error,
+      })
+    }
+  )
   setJournal(`${root}/.amcore/stands/${id}/lease/children.json`)
   let m, mobile
   try {
@@ -221,6 +262,8 @@ async function execute() {
         mobileNames
       )
     if (watch !== Boolean(m.watchExpected)) delete m.images
+    if (isMobileOwner && mobileNames)
+      m.mobilePreview = { address: mobileIp, lane, token: held.token, ready: false }
     m.watchExpected = watch
     if (lane !== 'mocked') await boot(m, !existing)
     if (interrupted) throw new Error('Interrupted startup')
@@ -281,9 +324,21 @@ async function execute() {
       }
     } else if (watch) console.log(localSummary(m))
     else console.log(`Stand ${id}: ${m.origins.product}`)
-    if (watch) await Promise.race([watchStand(m), ...(mobile ? [mobile.failed] : [])])
+    if (watch)
+      await Promise.race([
+        watchStand(
+          m,
+          m.mobilePreview?.token === held.token
+            ? async () => {
+                m.mobilePreview.ready = true
+                await save(m)
+              }
+            : undefined
+        ),
+        ...(mobile ? [mobile.failed] : []),
+      ])
   } finally {
-    mobile?.close()
+    await mobile?.close()
     await stopChildren()
     allowCleanup()
     if (epoch !== undefined)

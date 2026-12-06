@@ -30,7 +30,13 @@ export async function create(
   mobileNames = false
 ) {
   const choices = await projectChoices(root)
-  assertPreserveRequest(settingsPolicy, fixtureProfile, topology, choices)
+  const mobilePreserve = mobileNames && settingsPolicy === 'preserve'
+  assertPreserveRequest(
+    settingsPolicy,
+    fixtureProfile,
+    mobilePreserve ? choices.topology : topology,
+    choices
+  )
   if (
     fixtureProfile === closedSignupOAuthProfile &&
     (purpose !== 'e2e' ||
@@ -56,6 +62,7 @@ export async function create(
     consoleTopology = fixtureProfile === 'support-mail-host' ? 'host' : 'path'
   }
   if (consoleSummary) consoleTopology = 'path'
+  if (mobilePreserve) topology = 'host'
   topology ??= consoleSummary ? 'path' : pathOAuth || productAdminHost ? 'host' : choices.topology
   if (productAdminHost && topology !== 'host')
     throw new Error('Staff rehearsal requires HTTPS transport')

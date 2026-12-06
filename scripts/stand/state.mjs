@@ -69,6 +69,8 @@ export async function load(id, orphan = false) {
   }
   return m
 }
+export const standDirectory = (id, create = false) => safeDirectory(root, id, create)
+
 export async function lease(id, operation) {
   await safeDirectory(root, id, true)
   if (operation !== 'recovery') {
@@ -90,7 +92,7 @@ export async function lease(id, operation) {
   }
   const token = randomUUID()
   await writeFile(
-    join(lock, 'owner.json'),
+    join(lock, 'owner.tmp'),
     JSON.stringify({
       pid: process.pid,
       birth,
@@ -102,5 +104,6 @@ export async function lease(id, operation) {
     { mode: 0o600 }
   )
   await writeFile(join(lock, 'children.json'), '[]', { mode: 0o600 })
+  await rename(join(lock, 'owner.tmp'), join(lock, 'owner.json'))
   return { token, release: () => rm(lock, { recursive: true }) }
 }
