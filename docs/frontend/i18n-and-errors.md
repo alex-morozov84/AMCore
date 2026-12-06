@@ -110,8 +110,7 @@ Admitted product pages also save the profile preference on a best-effort basis; 
 save does not block navigation. Authentication frames and the Operations Console only
 change the URL and locale cookie. They add no product-profile requests. Existing feature
 reads, such as email-verification status deciding its next page, retain their own contract.
-See the [temporary Next route-cache patch](next-route-cache-patch.md) for the production
-fragment regression and dependency maintenance.
+See the [production route fragment checks](next-route-cache-patch.md) for framework updates.
 
 ### Plurals
 

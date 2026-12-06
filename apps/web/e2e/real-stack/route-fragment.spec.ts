@@ -21,6 +21,50 @@ test('production navigation does not restore the initial route fragment on a fra
   expect(new URL(page.url()).hash).toBe('')
 })
 
+test('production navigation preserves fragments and repeated parameters in history', async ({
+  page,
+}) => {
+  const prefix = localePathPrefix(DEFAULT_LOCALE)
+  const query = '?tag=a&tag=b'
+  await page.goto(`${prefix}/login${query}#initial`)
+  const origin = new URL(page.url()).origin
+  const login = page.getByRole('button', { name: messages.auth.login, exact: true })
+  const assertLogin = async (suffix: string) => {
+    await expect(page).toHaveURL(`${origin}${prefix}/login${suffix}`)
+    await expect(login).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', DEFAULT_LOCALE)
+  }
+  await assertLogin(`${query}#initial`)
+  await page.waitForFunction(() => window.history.state !== null)
+  await page.evaluate(() => window.history.pushState(null, '', '#replacement'))
+  await assertLogin(`${query}#replacement`)
+  await page.getByRole('link', { name: messages.auth.register, exact: true }).click()
+  await expect(page).toHaveURL(`${origin}${prefix}/register`)
+  await expect(
+    page.getByRole('button', { name: messages.auth.register, exact: true })
+  ).toBeVisible()
+  await page.getByRole('link', { name: messages.auth.login, exact: true }).click()
+  await assertLogin('')
+  await page.goBack()
+  await expect(page).toHaveURL(`${origin}${prefix}/register`)
+  await expect(
+    page.getByRole('button', { name: messages.auth.register, exact: true })
+  ).toBeVisible()
+  await page.goBack()
+  await assertLogin(`${query}#replacement`)
+  await page.goBack()
+  await assertLogin(`${query}#initial`)
+  await page.goForward()
+  await assertLogin(`${query}#replacement`)
+  await page.goForward()
+  await expect(page).toHaveURL(`${origin}${prefix}/register`)
+  await expect(
+    page.getByRole('button', { name: messages.auth.register, exact: true })
+  ).toBeVisible()
+  await page.goForward()
+  await assertLogin('')
+})
+
 test('production auth messages and validation match the selected project topology', async ({
   page,
 }) => {

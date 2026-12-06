@@ -39,8 +39,8 @@ Keep these memberships and diagnostics distinct when investigating different res
 The independent build command stores its incremental state in
 `.amcore/typescript/build.tsbuildinfo`; Next manages its own build cache.
 
-The version-scoped [Next route-cache patch](next-route-cache-patch.md) needs a production
-browser regression. A successful development run cannot prove its cache behavior.
+Run the [production route fragment checks](next-route-cache-patch.md) after a Next.js
+update. Use a production build to verify route cache behavior.
 
 ## The taxonomy
 

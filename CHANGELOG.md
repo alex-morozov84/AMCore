@@ -14,6 +14,7 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- Update Next.js to 16.5.0 and use the upstream route fragment fix.
 - Android Back in supported browsers closes the top open shared popup across
   the portal, product administration, and Console. Screens using the updated
   shared components get this behavior automatically.

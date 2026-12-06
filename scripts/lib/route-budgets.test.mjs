@@ -50,7 +50,7 @@ failsWith('missing build ID', /BUILD_ID is missing/, (f) =>
 failsWith('empty build ID', /BUILD_ID is empty/, (f) => f.write('apps/web/.next/BUILD_ID', '\n'))
 failsWith('empty stats', /has no rows/, (f) => f.write(STATS, []))
 failsWith('unsupported Next version', /not a verified route-bundle-stats format/, (f) =>
-  f.write('apps/web/node_modules/next/package.json', { version: '16.5.0' })
+  f.write('apps/web/node_modules/next/package.json', { version: '16.6.0' })
 )
 failsWith('empty manifest', /lists no pages/, (f) => f.write(MANIFEST, {}))
 failsWith('page missing from stats', /misses pages: \/\[locale\]\/register/, (f) =>
