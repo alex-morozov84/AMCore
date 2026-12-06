@@ -10,7 +10,7 @@ const metrics = {
   'cumulative-layout-shift': 'unitless',
 }
 export function validateResult(lhr) {
-  invariant(lhr?.lighthouseVersion === '13.6.0' && !lhr.runtimeError, 'invalid-engine-result')
+  invariant(lhr?.lighthouseVersion === '13.7.0' && !lhr.runtimeError, 'invalid-engine-result')
   for (const key of categories) {
     const category = lhr.categories?.[key]
     invariant(

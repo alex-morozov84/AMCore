@@ -42,7 +42,7 @@ function result() {
   }))
     audits[id] = { id, score: 1, scoreDisplayMode: 'numeric', numericValue: 0, numericUnit: unit }
   return {
-    lighthouseVersion: '13.6.0',
+    lighthouseVersion: '13.7.0',
     categories,
     audits,
     finalDisplayedUrl: 'https://example.test/login',

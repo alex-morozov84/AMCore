@@ -1,6 +1,6 @@
 import { invariant } from './lighthouse-plan.mjs'
 
-// These two internal pages are pinned Lighthouse13.6 navigation/BFCache probes.
+// These two internal pages are pinned Lighthouse 13.7 navigation/BFCache probes.
 // Neither is a measured application page, and each is admitted at most once.
 export function admitNavigation(state, actual, expected) {
   if (actual === expected) {
