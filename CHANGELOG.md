@@ -12,6 +12,10 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Changed
+
+- Update Storybook to 11.0.2 and refresh the Node.js 24 Alpine web image.
+
 ### Fixed
 
 - Update Next.js to 16.5.0 and use the upstream route fragment fix.
