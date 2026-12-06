@@ -47,6 +47,31 @@ test('late bind failure after the build purges the old identity and rebuilds, tr
   assert.equal(m.builds, undefined, 'old build history stays with the purged identity')
 })
 
+test('mobile bind retry keeps the active owner on the replacement allocation', async () => {
+  const mobilePreview = { token: 'current-owner', address: '192.168.1.59', ready: false }
+  const m = { ...stand(), purpose: 'preview', watchExpected: true, mobilePreview }
+  let attempts = 0
+
+  await boot(m, true, {
+    start: async (current) => {
+      if (++attempts === 1) throw bindFailure()
+      assert.equal(current.uuid, 'new-uuid')
+      assert.equal(current.watchExpected, true)
+      assert.deepEqual(current.mobilePreview, mobilePreview)
+    },
+    cleanup: async () => {},
+    create: async (_id, _purpose, _topology, _mocked, _profile, onAllocated) => {
+      const replacement = { ...stand(), uuid: 'new-uuid', purpose: 'preview' }
+      onAllocated(replacement)
+      assert.deepEqual(m.mobilePreview, mobilePreview)
+      return replacement
+    },
+  })
+
+  assert.equal(attempts, 2)
+  assert.deepEqual(m.mobilePreview, mobilePreview)
+})
+
 test('a failed or incomplete old-owner purge never allocates a new identity', async () => {
   const m = stand()
   let created = false

@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { run } from './process.mjs'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { createServer, request as httpsRequest } from 'node:https'
@@ -137,6 +137,10 @@ async function verifyPortal(origin, localePrefix, address, authority) {
   })
 }
 
+export function mobileAnnouncementArgs(origin, address) {
+  return ['-P', origin.hostname, '_https._tcp', 'local', origin.port, origin.hostname, address]
+}
+
 export async function startMobilePreview(stand, address) {
   if (process.platform !== 'darwin')
     throw new Error('Managed Wi-Fi announcement currently requires macOS')
@@ -163,38 +167,37 @@ export async function startMobilePreview(stand, address) {
   })
   edge.on('upgrade', (req, socket, head) => relayUpgrade(origin, target, req, socket, head))
 
+  const cancellation = new globalThis.AbortController()
   let announcement
-  const close = () => {
-    announcement?.kill()
+  const close = async () => {
+    cancellation.abort()
+    const closed = new Promise((resolve) => edge.close(resolve))
     for (const socket of sockets) socket.destroy()
-    edge.close()
+    await Promise.all([closed, announcement?.catch(() => {})])
   }
   try {
     const listening = once(edge, 'listening')
     edge.listen(Number(origin.port), address)
     await listening
-    announcement = spawn(
-      '/usr/bin/dns-sd',
-      ['-P', origin.hostname, '_https._tcp', 'local', origin.port, origin.hostname, address],
-      { stdio: ['ignore', 'pipe', 'ignore'] }
-    )
-    const failed = new Promise((_, reject) => {
-      announcement.once('error', reject)
-      announcement.once('exit', (code) =>
-        reject(new Error(`Mobile name announcement exited (${code})`))
-      )
-      edge.once('error', reject)
-    })
-    failed.catch(() => {})
-    const named = new Promise((resolve) => {
-      let tail = ''
-      announcement.stdout.on('data', (chunk) => {
+    const named = Promise.withResolvers()
+    let tail = ''
+    announcement = run('/usr/bin/dns-sd', mobileAnnouncementArgs(origin, address), {
+      signal: cancellation.signal,
+      onOutput(chunk, stream) {
+        if (stream !== 'stdout') return
         tail = (tail + chunk).slice(-1024)
-        if (tail.includes('Name now registered and active')) resolve()
-      })
+        if (tail.includes('Name now registered and active')) named.resolve()
+      },
     })
+    const failed = Promise.race([
+      announcement.then(() => {
+        throw new Error('Mobile name announcement exited')
+      }),
+      new Promise((_, reject) => edge.once('error', reject)),
+    ])
+    failed.catch(() => {})
     await Promise.race([
-      named,
+      named.promise,
       failed,
       delay(8000, null, { ref: false }).then(() => {
         throw new Error('Mobile name announcement timed out')
@@ -207,7 +210,7 @@ export async function startMobilePreview(stand, address) {
       verify: () => verifyPortal(origin, stand.localePrefix, address, authority),
     }
   } catch (error) {
-    close()
+    await close()
     throw error
   }
 }

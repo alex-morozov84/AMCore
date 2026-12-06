@@ -45,7 +45,7 @@ export function watchDefinition(stand, service) {
   }
 }
 
-export async function watchStand(stand) {
+export async function watchStand(stand, onReady) {
   const ready = Promise.withResolvers()
   const tail = { stdout: '', stderr: '' }
   const watch = compose(stand, ['watch', '--no-up', '--prune=false', 'web', 'api', 'worker'], {
@@ -65,6 +65,7 @@ export async function watchStand(stand) {
   ])
   if ((await snapshot(stand.worktree)) !== stand.sourceHash)
     throw new Error('Source changed during startup. Rerun the same command to include the changes.')
+  await onReady?.()
   console.log('Auto-update ready. Press Ctrl+C to stop watching and keep the stand running.')
   await watch
 }

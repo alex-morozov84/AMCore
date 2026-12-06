@@ -168,6 +168,7 @@ export async function preview(m, profile = 'default') {
         ignoreHTTPSErrors: m.topology === 'host',
       })
       try {
+        if (m.mobilePreview) context.setDefaultTimeout(90_000)
         const page = await context.newPage()
         if (m.operatorMfa && account.role === 'SUPER_ADMIN')
           await operatorSignIn(page, m, account, labels)
