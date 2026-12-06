@@ -66,13 +66,12 @@ const nextConfig: NextConfig = {
   // React Compiler (stable in Next.js 16)
   reactCompiler: true,
 
-  // AMCore keeps agent instructions in the root AGENTS.md / CLAUDE.md as the
-  // single source of truth (see AGENTS.md). Without this, `next dev` would
-  // auto-generate a second, nested apps/web/AGENTS.md / CLAUDE.md the first
-  // time it detects an AI coding agent.
+  // Keep the repository root as the source of agent instructions.
   agentRules: false,
 
   experimental: {
+    // Upgrade reminders write a separate managed block in apps/web/AGENTS.md.
+    agentUpgrade: false,
     // Enables Next's first-party Playwright+MSW server-side test fixture
     // (`next/experimental/testmode/playwright/msw`) — intercepts server-side `fetch` calls the Next
     // server makes to `apps/api` (a boundary browser-side `page.route()`
