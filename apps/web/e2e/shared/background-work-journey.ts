@@ -248,15 +248,22 @@ export async function backgroundWorkJourney(
       const receipt = page.getByRole('dialog', {
         name: messages.console.backgroundWork.control.receiptTitle,
       })
-      for (const address of [firstReceiptUrl, secondReceiptUrl]) {
-        await page.goto(address)
-        await expect(receipt).toContainText(
-          messages.console.backgroundWork.control.receiptStates.applied
-        )
-        await androidClose(page)
-        await expect(receipt).toBeHidden()
-        await expect(page).toHaveURL(address)
-      }
+      // Receipts use same-document history entries. Start with two retained
+      // command IDs because normal success dismisses the live result URL.
+      await page.evaluate(
+        ([first, second]) => {
+          history.pushState(null, '', first)
+          history.pushState(null, '', second)
+          window.dispatchEvent(new PopStateEvent('popstate'))
+        },
+        [firstReceiptUrl, secondReceiptUrl]
+      )
+      await expect(receipt).toContainText(
+        messages.console.backgroundWork.control.receiptStates.applied
+      )
+      await androidClose(page)
+      await expect(receipt).toBeHidden()
+      await expect(page).toHaveURL(secondReceiptUrl)
       expect(await page.evaluate(() => window.requestAndroidClose?.())).toBe(false)
       const restored = page.waitForResponse(
         (response) =>
@@ -265,7 +272,7 @@ export async function backgroundWorkJourney(
       )
       await page.goBack()
       await expect(page).toHaveURL(firstReceiptUrl)
-      expect((await restored).ok()).toBe(true)
+      expect((await restored).status()).toBe(200)
       await expect(receipt).toContainText(
         messages.console.backgroundWork.control.receiptStates.applied
       )
