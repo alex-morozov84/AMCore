@@ -35,6 +35,10 @@ Use the [UX checklist](../../../docs/frontend/ux-checklist.md) and
 Plan a browser check of the changed view at affected widths and themes. For
 editing, include save success, errors and the resulting visible state.
 
+When adding a dialog, menu, or popup, use the shared components so the screen
+inherits [Android Back](../../../docs/frontend/shared-ui-and-shadcn.md#android-back-in-a-group-of-popups).
+Follow that guide when a custom popup must participate in the same close order.
+
 ## Add a route or materially change a journey
 
 Read the [route recipe](../../../docs/frontend/architecture-and-conventions.md#the-recipe--adding-a-route)

@@ -12,11 +12,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './alert-dialog'
-import { useAndroidCloseLayer } from './android-close-scope'
 
 export interface ConfirmDialogProps {
   open: boolean
-  androidClose?: boolean
   onOpenChange: (open: boolean) => void
   title: ReactNode
   description: ReactNode
@@ -49,7 +47,6 @@ export interface ConfirmDialogProps {
  */
 export function ConfirmDialog({
   open,
-  androidClose,
   onOpenChange,
   title,
   description,
@@ -63,7 +60,6 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null)
   const titleId = useId()
-  useAndroidCloseLayer(open && Boolean(androidClose), () => onOpenChange(false))
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent

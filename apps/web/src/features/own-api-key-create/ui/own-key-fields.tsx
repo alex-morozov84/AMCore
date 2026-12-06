@@ -1,8 +1,6 @@
-import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { CapabilitySelection, useCatalogueText } from '@/entities/organization-context'
-import { useAndroidCloseLayer } from '@/shared/ui/android-close-scope'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Disclosure } from '@/shared/ui/disclosure'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/shared/ui/form'
@@ -13,8 +11,6 @@ import { ownKeyOptions, type useOwnKeyForm } from '../model/use-own-key-form'
 
 type Draft = ReturnType<typeof useOwnKeyForm>
 export function OwnKeyFields({ draft, disabled }: { draft: Draft; disabled: boolean }) {
-  const [expiryOpen, setExpiryOpen] = useState(false)
-  useAndroidCloseLayer(expiryOpen, () => setExpiryOpen(false))
   const t = useTranslations('ownApiKeys')
   const text = useCatalogueText()
   const capabilities = ownKeyOptions.map((option) => option.capabilities[0]!)
@@ -37,8 +33,6 @@ export function OwnKeyFields({ draft, disabled }: { draft: Draft; disabled: bool
         <label className="block space-y-2">
           <span>{t('expiry')}</span>
           <Select
-            open={expiryOpen}
-            onOpenChange={setExpiryOpen}
             items={['7', '30', '90', '365', 'custom', 'none'].map((value) => ({
               value,
               label: t(`expiryOptions.${value}` as 'expiryOptions.7'),

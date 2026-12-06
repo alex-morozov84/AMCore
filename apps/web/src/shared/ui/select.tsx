@@ -5,7 +5,23 @@ import { CheckIcon, ChevronDownIcon } from 'lucide-react'
 
 import { cn } from '@/shared/lib/utils'
 
-const Select = SelectPrimitive.Root
+import {
+  AndroidBackPopupRoot,
+  useAndroidBackPopup,
+  useAndroidBackPopupRoot,
+} from './android-back-popup'
+
+function Select<Value, Multiple extends boolean | undefined = false>({
+  actionsRef,
+  ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) {
+  const layer = useAndroidBackPopupRoot(actionsRef)
+  return (
+    <AndroidBackPopupRoot value={layer}>
+      <SelectPrimitive.Root<Value, Multiple> {...props} actionsRef={layer.actions} />
+    </AndroidBackPopupRoot>
+  )
+}
 const SelectValue = SelectPrimitive.Value
 
 function SelectTrigger({
@@ -32,7 +48,8 @@ function SelectTrigger({
   )
 }
 
-function SelectContent({ className, children, ...props }: SelectPrimitive.Popup.Props) {
+function SelectContent({ className, children, render, ...props }: SelectPrimitive.Popup.Props) {
+  const renderPopup = useAndroidBackPopup(render)
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
@@ -42,6 +59,7 @@ function SelectContent({ className, children, ...props }: SelectPrimitive.Popup.
         className="z-50 outline-none"
       >
         <SelectPrimitive.Popup
+          render={renderPopup}
           data-slot="select-content"
           className={cn(
             'min-w-(--anchor-width) max-h-(--available-height) overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none',

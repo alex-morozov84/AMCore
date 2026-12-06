@@ -7,8 +7,19 @@ import { XIcon } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+import {
+  AndroidBackPopupRoot,
+  useAndroidBackPopup,
+  useAndroidBackPopupRoot,
+} from './android-back-popup'
+
+function Dialog<Payload>({ actionsRef, ...props }: DialogPrimitive.Root.Props<Payload>) {
+  const layer = useAndroidBackPopupRoot(actionsRef)
+  return (
+    <AndroidBackPopupRoot value={layer}>
+      <DialogPrimitive.Root<Payload> data-slot="dialog" {...props} actionsRef={layer.actions} />
+    </AndroidBackPopupRoot>
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -44,12 +55,15 @@ function DialogContent({
   children,
   showCloseButton = true,
   closeLabel,
+  render,
   ...props
 }: DialogContentProps) {
+  const renderPopup = useAndroidBackPopup(render)
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
+        render={renderPopup}
         data-slot="dialog-content"
         className={cn(
           'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
