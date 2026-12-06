@@ -139,7 +139,9 @@ process. Follow the product's selected team process for approval and handoff.
    required role and check the agreed screen before handoff.
 3. When the agreed screen supports phone access, prepare the
    [private Wi-Fi portal](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
-   Reuse trust from earlier previews on the same Mac. On a new phone, provide
+   Use one HTTPS stand for the same portal screen on both devices. Reuse an
+   existing compatible stand for the task. Reuse trust from earlier previews
+   on the same Mac. On a new phone, provide
    the public certificate or profile and the steps the owner needs.
    If you cannot use the phone, ask the owner to confirm that the exact
    phone URL opens without a certificate warning and that the required role

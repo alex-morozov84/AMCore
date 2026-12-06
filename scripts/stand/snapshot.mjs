@@ -37,6 +37,14 @@ export function admitSource(path) {
     )
   )
 }
+async function prepareSourceDirectory(path, prepared) {
+  if (prepared.has(path)) return
+  await prepareSourceDirectory(dirname(path), prepared)
+  await mkdir(path)
+  await chmod(path, 0o755)
+  prepared.add(path)
+}
+
 async function collect(root, destination) {
   const files = (
     await run('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
@@ -49,13 +57,14 @@ async function collect(root, destination) {
     .filter(admitSource)
     .sort()
   const hash = createHash('sha256')
+  const prepared = new Set([destination])
   for (const file of files) {
     const source = await readSnapshotSource(root, file)
     if (!source) continue
     hash.update(file).update('\0').update(source.content).update('\0')
     if (destination) {
       const target = join(destination, file)
-      await mkdir(dirname(target), { recursive: true })
+      await prepareSourceDirectory(dirname(target), prepared)
       await writeFile(target, source.content, { mode: source.mode })
       await chmod(target, source.mode)
     }
