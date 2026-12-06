@@ -1091,11 +1091,12 @@ release in its major line and with the registry latest. Run the
 and transitive versions within existing manifest ranges and opens or updates one
 PR from `chore/lockfile-refresh`. Only `pnpm-lock.yaml` enters the PR. Exact pins,
 the root release-age policy and the `nestjs-cls`/`jest-mock-extended` holds remain.
-Next.js also stays at its current resolution because it has a version-specific
-patch. The entire `@bull-board/*` group is excluded: its Fastify adapter is pinned,
-and its UI assets require hash and disclosure checks. Review Bull Board upgrades
-through the separate Dependabot group. Keep these exclusions aligned with the
-holds, patch lifecycle and reviewed board boundary.
+Lockfile refresh keeps the exact Next.js version pinned in `apps/web/package.json`.
+Dependabot proposes Next.js patch and minor updates through pull requests.
+The entire `@bull-board/*` group is excluded from lockfile refresh because its
+Fastify adapter is pinned and its UI assets require hash and disclosure checks.
+Review Bull Board upgrades through the separate Dependabot group. Keep the
+exclusions aligned with the dependency holds and the reviewed Bull Board boundary.
 
 A repository administrator must enable **Settings → Actions → General → Workflow
 permissions → Allow GitHub Actions to create and approve pull requests**. Keep the
