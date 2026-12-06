@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { userKeys } from '@/entities/user'
 import { authApi } from '@/shared/api'
+import { readPortalSessionMarker } from '@/shared/api/portal-session-marker'
 
 import { AccountMenu } from './AccountMenu'
 
@@ -23,12 +24,15 @@ vi.mock('@/shared/api', () => ({
   authApi: { getMe: vi.fn(), logout: vi.fn(), uploadAvatar: vi.fn(), deleteAvatar: vi.fn() },
 }))
 
-function renderMenu(user: Record<string, unknown> | null) {
+function renderMenu(
+  user: Record<string, unknown> | null,
+  logoutOptions?: NonNullable<Parameters<typeof AccountMenu>[0]>['logoutOptions']
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   queryClient.setQueryData(userKeys.me(), { user })
   render(
     <QueryClientProvider client={queryClient}>
-      <AccountMenu />
+      <AccountMenu logoutOptions={logoutOptions} />
     </QueryClientProvider>
   )
 }
@@ -37,6 +41,7 @@ const ada = { id: 'u1', email: 'ada@example.test', name: 'Ada Lovelace', avatarU
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   vi.mocked(authApi.getMe).mockResolvedValue({ user: null } as never)
 })
 
@@ -87,5 +92,29 @@ describe('AccountMenu', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: /auth\.logout/ }))
     await waitFor(() => expect(authApi.logout).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(push).toHaveBeenCalledWith('/login'))
+    expect(readPortalSessionMarker()).toEqual(expect.any(String))
+  })
+
+  it('does not mark a refused portal logout', async () => {
+    vi.mocked(authApi.logout).mockRejectedValue(new Error('Refused'))
+    renderMenu(ada)
+
+    await userEvent.click(screen.getByRole('button', { name: /account\.menuLabel/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /auth\.logout/ }))
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/login'))
+    expect(readPortalSessionMarker()).toBeNull()
+  })
+
+  it('does not mark a confirmed staff logout', async () => {
+    const submit = vi.fn().mockResolvedValue({})
+    renderMenu(ada, { submit, loginHref: '/manage/login' })
+
+    await userEvent.click(screen.getByRole('button', { name: /account\.menuLabel/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /auth\.logout/ }))
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/manage/login'))
+    expect(submit).toHaveBeenCalledOnce()
+    expect(readPortalSessionMarker()).toBeNull()
   })
 })
