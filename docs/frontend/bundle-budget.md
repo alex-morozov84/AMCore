@@ -45,6 +45,52 @@ the check never compares the build with the source. A pass proves the current
 source only when the web build ran first in the same checkout. After a source
 change, build again before you run the check.
 
+## Inspect a route from the production build
+
+Use Next.js 16.5 and `jq`. In a dedicated checkout with frozen
+dependencies installed, run these commands from the repository root:
+
+```bash
+pnpm --filter @amcore/shared build &&
+pnpm --filter web exec next build --analyze
+```
+
+Run `pnpm check:route-budgets` and note the route you want to inspect. Use its
+Next.js route template from `apps/web/.next/diagnostics/route-bundle-stats.json`.
+This example uses the Operations Console home in the starter.
+
+```bash
+route='/[locale]/admin'
+report_dir=$(mktemp -d)
+pnpm --filter web exec next analyze export --route "$route" > "$report_dir/route.jsonl" &&
+jq -s --arg route "$route" --slurpfile stats apps/web/.next/diagnostics/route-bundle-stats.json '
+  ($stats[0][] | select(.route == $route) | .firstLoadChunkPaths) as $chunks
+  | map(select(.type == "part")
+        | (.filename | ltrimstr("[client-fs]/_next/") | ".next/" + .) as $file
+        | select($chunks | index($file)))
+  | group_by(.source_path)
+  | map({module: .[0].source_path, bytes: (map(.size) | add)})
+  | sort_by(-.bytes)[:10]
+' "$report_dir/route.jsonl"
+```
+
+The list ranks modules in the JavaScript chunks counted by the budget.
+To find direct importers, replace `MODULE_PATH` with a `module` value from the list:
+
+```bash
+module='MODULE_PATH'
+jq -r --arg module "$module" '
+  select(.type == "module")
+  | select(any(.dependencies.sync[]?; startswith($module + " ")))
+  | .path
+' "$report_dir/route.jsonl"
+```
+
+Use the budget check for the route total. The analyzer lists contributions
+inside chunks, so their sum can differ from the size of the emitted files.
+An empty list can indicate a route mismatch or output from different builds.
+Capture the report and budget statistics in the same `next build --analyze` run.
+
 ## When a page is over budget
 
 1. Find what grew. `next analyze` runs its own analysis build of the current
