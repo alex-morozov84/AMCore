@@ -45,6 +45,52 @@ the check never compares the build with the source. A pass proves the current
 source only when the web build ran first in the same checkout. After a source
 change, build again before you run the check.
 
+## Inspect a route from the production build
+
+Use Next.js 16.5 and `jq`. In a dedicated checkout with frozen
+dependencies installed, run these commands from the repository root:
+
+```bash
+pnpm --filter @amcore/shared build &&
+pnpm --filter web exec next build --analyze
+```
+
+Run `pnpm check:route-budgets` and note the route you want to inspect. Use its
+Next.js route template from `apps/web/.next/diagnostics/route-bundle-stats.json`.
+This example uses the Operations Console home in the starter.
+
+```bash
+route='/[locale]/admin'
+report_dir=$(mktemp -d)
+pnpm --filter web exec next analyze export --route "$route" > "$report_dir/route.jsonl" &&
+jq -s --arg route "$route" --slurpfile stats apps/web/.next/diagnostics/route-bundle-stats.json '
+  ($stats[0][] | select(.route == $route) | .firstLoadChunkPaths) as $chunks
+  | map(select(.type == "part")
+        | (.filename | ltrimstr("[client-fs]/_next/") | ".next/" + .) as $file
+        | select($chunks | index($file)))
+  | group_by(.source_path)
+  | map({module: .[0].source_path, bytes: (map(.size) | add)})
+  | sort_by(-.bytes)[:10]
+' "$report_dir/route.jsonl"
+```
+
+The list ranks modules in the JavaScript chunks counted by the budget.
+To find direct importers, replace `MODULE_PATH` with a `module` value from the list:
+
+```bash
+module='MODULE_PATH'
+jq -r --arg module "$module" '
+  select(.type == "module")
+  | select(any(.dependencies.sync[]?; startswith($module + " ")))
+  | .path
+' "$report_dir/route.jsonl"
+```
+
+Use the budget check for the route total. The analyzer lists contributions
+inside chunks, so their sum can differ from the size of the emitted files.
+An empty list can indicate a route mismatch or output from different builds.
+Capture the report and budget statistics in the same `next build --analyze` run.
+
 ## When a page is over budget
 
 1. Find what grew. `next analyze` runs its own analysis build of the current
@@ -152,15 +198,15 @@ silently when it sums a row. The check therefore also fails when:
 ## Upgrading Next
 
 `SUPPORTED_NEXT` in `scripts/lib/route-budget-inputs.mjs` defines the supported
-Next versions. The current pattern accepts 16.4.x. The check rejects versions
+Next versions. The current pattern accepts 16.4.x and 16.5.x. The check rejects versions
 outside that range.
 
-1. Read the installed `apps/web/node_modules/next/dist/build/route-bundle-stats.js`.
-   Confirm that a row still has the fields `route`, `firstLoadUncompressedJsBytes`
-   and `firstLoadChunkPaths`. Confirm that `filterAndSortList` still leaves out
-   exactly the routes in `STATS_EXCLUDED_ROUTES` in `route-budget-inputs.mjs`.
-2. If they are unchanged, widen `SUPPORTED_NEXT` by the verified minor version
-   only, for example `/^16\.(4|5)\.\d+$/`. Do not accept versions nobody checked.
+1. Read the Next.js source that writes `route-bundle-stats.json`. Next.js 16.5
+   moved the writer from JavaScript to [Turbopack's Rust build](https://github.com/vercel/next.js/pull/101540).
+   Confirm that rows still contain `route`, `firstLoadUncompressedJsBytes`
+   and `firstLoadChunkPaths`. Check the excluded routes against
+   `STATS_EXCLUDED_ROUTES` in `route-budget-inputs.mjs`.
+2. If the format is unchanged, add only the verified minor version to `SUPPORTED_NEXT`.
 3. If they changed, update the readers in `route-budget-inputs.mjs` and the fixture
    in `scripts/lib/route-budgets-fixture.mjs` to the new format first.
 4. In `scripts/lib/route-budgets.test.mjs`, the unsupported-version test writes a

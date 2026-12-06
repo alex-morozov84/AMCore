@@ -21,5 +21,3 @@ allowBuilds:
   sharp: true
   ssh2: true
   unrs-resolver: true
-patchedDependencies:
-  next@16.4.6: patches/next@16.4.6.patch

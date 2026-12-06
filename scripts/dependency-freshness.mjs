@@ -7,6 +7,7 @@
 // report, never a nonzero exit or a thrown error.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { parseAllDocuments } from 'yaml'
 import { backlogCount, renderDependabotHealth } from './lib/dependabot-health.mjs'
 import { renderToolchain, toolchainFreshness } from './lib/toolchain-freshness.mjs'
 import { dockerPins } from './lib/docker-pins.mjs'
@@ -191,11 +192,15 @@ function render({ npm, health, security, next, docker, cli, toolchain }) {
 }
 
 const outdated = loadOutdated()
+const nextVersion = parseAllDocuments(readFileSync('pnpm-lock.yaml', 'utf8'))
+  .map((document) => document.getIn(['importers', 'apps/web', 'dependencies', 'next', 'version']))
+  .find((version) => typeof version === 'string')
+  ?.split('(')[0]
 
 console.log(
   render({
     npm: npmMajors(outdated),
-    next: nextFreshness(run, readFileSync('pnpm-workspace.yaml', 'utf8')),
+    next: nextFreshness(run, nextVersion),
     security: securityFreshness(run, process.env.GH_REPO, process.env.DEPENDABOT_READ_TOKEN),
     health: renderDependabotHealth({
       runs: dependabotRuns(),

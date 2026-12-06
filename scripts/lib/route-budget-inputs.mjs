@@ -12,9 +12,9 @@ const fail = (message) => {
 }
 
 /** Next minors whose route-bundle-stats format was verified; re-verify before widening. */
-export const SUPPORTED_NEXT = /^16\.4\.\d+$/
+export const SUPPORTED_NEXT = /^16\.(4|5)\.\d+$/
 
-/** App routes Next itself leaves out of route-bundle-stats (`filterAndSortList`, 16.4). */
+/** App routes Next itself leaves out of route-bundle-stats (16.4 and 16.5). */
 export const STATS_EXCLUDED_ROUTES = new Set(['/_global-error', '/favicon.ico'])
 
 export function readJson(file, label) {
