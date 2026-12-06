@@ -68,6 +68,40 @@ If a stand still has an interrupted per-stand operation, recover its ID with
 the stand recovery procedure below. Recovery preserves datasets unless you
 explicitly request a purge through the stand recovery procedure.
 
+### Stop repeated page reloads after a web restart
+
+Use this workaround if a page keeps reloading after the development server
+restarts. Check an existing tab and a fresh tab. Repeated document requests
+while web stays running identify the symptom. The browser's Network panel can
+also show `restart` or `reloadPage` messages on the `/_next/hmr` WebSocket.
+See the [Next.js report](https://github.com/vercel/next.js/issues/100251).
+
+1. Use a checkout dedicated to the affected stand. If other stands share its
+   checkout, create a separate checkout and start a stand there. The new
+   stand gets its own URL and data. Add `turbopackFileSystemCacheForDev: false`
+   to the existing `experimental` object in `apps/web/next.config.ts` in the
+   dedicated checkout. Keep the edit local. A rebuild takes the configuration
+   from this file, so an edit inside a running container would be lost.
+2. Stop Compose Watch with Ctrl+C. Rerun the same `pnpm local` command, or
+   the same `pnpm stand preview` command with its existing ID and profile.
+   The command builds from a fresh snapshot of the checkout.
+3. Keep a tab open through a managed restart. When web is ready, open the same
+   page in a fresh tab and watch both for eight seconds. Expect at most one
+   document request in the old tab and exactly one in the fresh tab. Neither
+   tab should receive `restart` or `reloadPage`. Check six restarts.
+4. Edit and restore a visible label. Both changes should appear in the open
+   tab without a document request or either WebSocket message. Watch for
+   eight more seconds after restoring the label.
+
+The first page can take longer to open after web is ready. In one measured
+login flow on Next.js 16.4.6, the median rose from 1.68 to 6.31 seconds.
+
+After upgrading Next.js, repeat the restart and label checks on a disposable
+stand with the override removed and with it applied. Check six restarts per
+setting. If the default passes, remove the override from the affected checkout
+and rerun its managed launch command.
+Repeat the tab and label checks after the restart.
+
 ### Local panel hostnames
 
 A new stand uses each panel's configured alias for its separate HTTPS host.
