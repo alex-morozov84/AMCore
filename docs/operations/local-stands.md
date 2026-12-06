@@ -396,17 +396,26 @@ If the Mac's private address changes while preview is running, repeat
 `stand preview` with the same ID and the new `--mobile-ip`. The old URL
 and data stay the same. Wait for the command to report readiness again.
 
-If the managed process exits unexpectedly, run `pnpm stand recover --id
-mobile-review`. If its recorded IP is no longer assigned to the Mac, pass the
-current private IP explicitly.
+If the managed process exits, repeat the Wi-Fi `stand preview` command with
+the same ID and current private IP. This starts the same stand after the
+process has released its lock.
+
+If `preview` reports the stand as busy or interrupted and its process has
+exited, run `pnpm stand recover --id mobile-review`. Recovery uses the lock
+left by the interrupted process. Pass the current private IP if the Mac no
+longer has the recorded address.
 
 ```sh
 pnpm stand recover --id mobile-review --mobile-ip 192.168.1.60
 ```
 
-Recovery keeps the URL and data. It refuses to stop a process whose ownership
-it cannot verify. Use `pnpm stand down --id mobile-review` to close Wi-Fi
-access and stop Watch and the containers. This keeps the data for the next run.
+For a managed Wi-Fi preview, `recover` stops any remaining Watch and name
+publisher after verifying that they belong to the stand. It keeps the URL and
+data, starts preview, and reports **Mobile portal** when Wi-Fi and Watch are
+ready. If ownership is unclear, stop and inspect the stand.
+
+Use `pnpm stand down --id mobile-review` to close Wi-Fi access and stop Watch
+and the containers. This keeps the data for the next run.
 
 If an installed icon fails after readiness, open its saved URL directly in
 Chrome or Safari. Check Wi-Fi, name resolution and the exact address before
