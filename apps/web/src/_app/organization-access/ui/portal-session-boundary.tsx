@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, startTransition, useEffect, useRef, useState } from 'react'
+import { type ReactNode, startTransition, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslations } from 'next-intl'
 import { useQueryClient } from '@tanstack/react-query'
@@ -10,7 +10,7 @@ import {
   readPortalSessionMarker,
   subscribeToPortalSessionMarker,
 } from '@/shared/api/portal-session-marker'
-import { publishCurrentUser, queryOwner } from '@/shared/api/query-session'
+import { currentUserKey, publishCurrentUser, queryOwner } from '@/shared/api/query-session'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
 import { Button } from '@/shared/ui/button'
 
@@ -21,7 +21,7 @@ export function PortalSessionBoundary({ children }: { children: ReactNode }) {
   const [state, setState] = useState<'ready' | 'checking' | 'failed'>('ready')
   const retry = useRef<() => void>(() => {})
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let observed = readPortalSessionMarker()
     let pending: AbortController | undefined
 
@@ -62,6 +62,14 @@ export function PortalSessionBoundary({ children }: { children: ReactNode }) {
 
     retry.current = () => check(true)
     const unsubscribe = subscribeToPortalSessionMarker(check)
+    const cached = client.getQueryState(currentUserKey)
+    if (cached?.data !== undefined || cached?.fetchStatus === 'fetching') {
+      // A shared cache can predate this subscription. Verify it even if the
+      // current marker has already changed before mounting this boundary.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Hide cached private content before paint.
+      setState('checking')
+      void confirm(observed)
+    }
     return () => {
       pending?.abort()
       unsubscribe()

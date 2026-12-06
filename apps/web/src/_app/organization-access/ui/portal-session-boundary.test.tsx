@@ -1,7 +1,7 @@
 import { NextIntlClientProvider } from 'next-intl'
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 
 import { authApi } from '@/shared/api'
 import { markPortalSessionChanged } from '@/shared/api/portal-session-marker'
@@ -16,6 +16,11 @@ vi.mock('@/shared/lib/route-progress/use-route-progress-router', () => ({
   useRouteProgressRouter: () => router,
 }))
 vi.mock('@/shared/api', () => ({ authApi: { getMe: vi.fn() } }))
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  localStorage.clear()
+})
 
 function owner(id: string) {
   return { user: { id }, contextSession: `session-${id}` } as UserEnvelope
@@ -48,15 +53,16 @@ it('hides the old owner while checking and ignores a late owner after the newer 
   client.setQueryData(currentUserKey, owner('Account A'))
   const slow = Promise.withResolvers<UserEnvelope>()
   vi.mocked(authApi.getMe)
+    .mockResolvedValueOnce(owner('Account A'))
     .mockReturnValueOnce(slow.promise)
     .mockResolvedValueOnce(owner('Account B'))
 
   showPortal(client)
-  expect(screen.getByText('Account A')).toBeVisible()
+  expect(await screen.findByText('Account A')).toBeVisible()
 
   act(signalAnotherTab)
   expect(screen.queryByText('Account A')).toBeNull()
-  await waitFor(() => expect(authApi.getMe).toHaveBeenCalledTimes(1))
+  await waitFor(() => expect(authApi.getMe).toHaveBeenCalledTimes(2))
 
   act(signalAnotherTab)
   expect(await screen.findByText('Account B')).toBeVisible()
@@ -64,5 +70,19 @@ it('hides the old owner while checking and ignores a late owner after the newer 
 
   expect(screen.queryByText('Account A')).toBeNull()
   expect(client.getQueryData(currentUserKey)).toEqual(owner('Account B'))
-  expect(router.refresh).toHaveBeenCalledTimes(1)
+  expect(router.refresh).toHaveBeenCalledTimes(2)
+})
+
+it('confirms an existing owner when the marker changed before subscription', async () => {
+  const client = new QueryClient()
+  client.setQueryData(currentUserKey, owner('Account A'))
+  markPortalSessionChanged()
+  const check = Promise.withResolvers<UserEnvelope>()
+  vi.mocked(authApi.getMe).mockReturnValueOnce(check.promise)
+
+  showPortal(client)
+  expect(screen.queryByText('Account A')).toBeNull()
+  await waitFor(() => expect(client.getQueryData(currentUserKey)).toEqual({ user: null }))
+  await act(async () => check.resolve(owner('Account B')))
+  expect(await screen.findByText('Account B')).toBeVisible()
 })
