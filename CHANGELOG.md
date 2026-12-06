@@ -12,6 +12,11 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Fixed
+
+- Open portal tabs hide previous account data after the standard password form
+  confirms sign-in or the account menu confirms sign-out in another tab.
+
 ## [0.13.3] - 2026-12-04
 
 ### Updating an existing fork
