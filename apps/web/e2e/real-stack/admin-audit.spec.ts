@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { DEFAULT_LOCALE } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
+import { androidClose, installAndroidCloseProbe } from '../shared/android-close-request'
 import { expectNoAxeViolations } from '../shared/axe'
 import { requirePathConsole } from '../shared/console-applicability'
 import { consolePath, isProductHome, messages, translate } from '../shared/product-settings'
@@ -127,6 +128,7 @@ test('Audit navigation is deliberate, read-audited and fresh on history travel',
 })
 
 test('Audit event and name journeys keep filters useful', async ({ page }) => {
+  await installAndroidCloseProbe(page)
   const email = uniqueEmail('audit-journey')
   await registerViaUi(page, email)
   await expect(page).toHaveURL(isProductHome)
@@ -175,6 +177,21 @@ test('Audit event and name journeys keep filters useful', async ({ page }) => {
   for (const offset of [-1, 0]) {
     expect(label).toContain(dateFormat.format(new Date(isoDay(offset) + 'T12:00:00Z')))
   }
+  const auditUrl = page.url()
+  const chooseDates = page.getByRole('button', { name: messages.console.audit.chooseDates })
+  const startTime = page.getByLabel(messages.console.audit.startTime)
+  const endTime = page.getByLabel(messages.console.audit.endTime)
+  const draftRange = async () => [await startTime.inputValue(), await endTime.inputValue()]
+  await page.keyboard.press('Escape')
+  await expect(startTime).toBeHidden()
+  await chooseDates.click()
+  const escapedDraft = await draftRange()
+  await androidClose(page)
+  await expect(startTime).toBeHidden()
+  await expect(page).toHaveURL(auditUrl)
+  await chooseDates.click()
+  expect(await draftRange()).toEqual(escapedDraft)
+  expect(await chooseDates.getAttribute('aria-label')).toBe(label)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: messages.console.audit.apply }).click()
   await expect(page).toHaveURL(/from=/)
