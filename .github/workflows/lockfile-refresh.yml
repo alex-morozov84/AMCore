@@ -33,11 +33,11 @@ jobs:
         with:
           node-version: 24
       - name: Refresh compatible resolutions
-        # Preserve holds, the Next.js patch and the reviewed Bull Board boundary.
+        # Preserve the dependency holds and the reviewed Bull Board boundary.
         run: |
           pnpm --recursive --include-workspace-root update \
             --depth Infinity --lockfile-only --no-save --ignore-scripts --ignore-pnpmfile \
-            '!nestjs-cls' '!jest-mock-extended' '!next' '!@bull-board/*'
+            '!nestjs-cls' '!jest-mock-extended' '!@bull-board/*'
       - name: Create or update refresh PR
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:

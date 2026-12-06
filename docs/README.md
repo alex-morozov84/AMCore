@@ -138,8 +138,9 @@ It covers repository choice, release support, merge delivery and recovery.
   component workshop: decorators, story conventions, the accessibility
   gate, and the CLI-safety/`optimizeDeps.include` procedures.
 - **[Route bundle budgets](frontend/bundle-budget.md)** — the CI check
-  that limits each page's first-load JavaScript, how to investigate a
-  failure and how to change a limit.
+  that limits each page's first-load JavaScript and how to change a limit.
+  If CI reports too much JavaScript, [inspect the page from the same production
+  build](frontend/bundle-budget.md#inspect-a-route-from-the-production-build).
 - [Top route progress bar](frontend/route-progress.md).
 - [Product administration foundation](product-admin/README.md), [role definitions API and ready Roles tab](product-admin/role-definitions.md), [member access explanation](product-admin/member-access.md), [confirmed member removal](product-admin/organization-members.md#remove-a-member), [member API-key control](product-admin/member-api-keys.md), [account menu, profile and avatar](product-admin/account-menu-and-profile.md), [invitations](product-admin/invitations.md).
 - [Operations Console](operations-console/README.md).

@@ -305,8 +305,8 @@ before rollout. Do not change API/worker role defaults to satisfy image checks.
   commit that skips it, but a reviewer should expect that list in the PR
   description or handoff for any Next.js-specific change (see
   `CONTRIBUTING.md` → _Before Submitting a PR_). `apps/web/next.config.ts`
-  sets `agentRules: false` specifically so this bullet — not Next's own
-  auto-generated block — is the source of that instruction. **Do not create or
+  sets `agentRules: false` and `experimental.agentUpgrade: false` so Next
+  leaves agent instructions to this root file. **Do not create or
   commit `apps/web/AGENTS.md` or `apps/web/CLAUDE.md`**; this file is the
   single source of truth for agent instructions across the whole repo.
 - **Frontend runtime verification: prove an `apps/web` change against a

@@ -103,6 +103,48 @@ setting. If the default passes, remove the override from the affected checkout.
 Stop and restart the stand as described in step 2. Repeat the tab and label
 checks after the restart.
 
+### Diagnose a slow development page with Request Insights
+
+With Next.js 16.5, use a checkout dedicated to the experiment. Keep
+the option local to that checkout.
+
+1. Add `requestInsights: true` to the existing `experimental` object in
+   `apps/web/next.config.ts`. Run `pnpm local` and wait for `Auto-update ready`.
+2. Open the slow page in a fresh browser tab. Then open the same URL again.
+   To compare a cold route with a warm route, start with a fresh stand and open
+   the target page before visiting other product pages.
+3. List the requests in Next.js DevTools under **Request Insights**, or run
+   the following commands from the repository root. Set `dev_url` to the
+   loopback address with the product port printed by `pnpm local`. Set
+   `page_path` to the page's actual URL path, including any locale prefix.
+   Replace `REQUEST_ID` with the ID of each completed HTML request in turn.
+
+   ```bash
+   dev_url=http://127.0.0.1:35575
+   page_path=/en/login
+   pnpm --filter web exec next experimental-request-insights list \
+     --url "$dev_url" --route "$page_path" --sort start --json
+
+   request_id=REQUEST_ID
+   pnpm --filter web exec next experimental-request-insights get "$request_id" \
+     --url "$dev_url" --json
+   ```
+
+4. Compare request duration, fetches and the rendering timeline. The spans can
+   overlap. If the timeline leaves a long interval before rendering, check the
+   same request in the web service log for route compilation and Next.js time.
+5. Stop Watch with Ctrl+C and remove the temporary setting. If you have finished,
+   run `pnpm local down`. Otherwise, rerun `pnpm local` with the restored setting.
+
+For example, one AMCore run on `/en/login` took 26.47 seconds on the first
+request and 253 milliseconds on the second. Both API fetches took under 90
+milliseconds each. The web log showed route compilation and reported 25.0
+seconds in Next.js on the first request. That points to cold framework work
+as the first place to investigate. Use your own trace for your page.
+
+See the [Next.js Request Insights guide](https://nextjs.org/docs/app/guides/request-insights)
+for the browser view and CLI details.
+
 ### Local panel hostnames
 
 A new stand uses each panel's configured alias for its separate HTTPS host.
