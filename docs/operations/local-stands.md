@@ -99,9 +99,9 @@ login flow on Next.js 16.4.6, the median rose from 1.68 to 6.31 seconds.
 
 After upgrading Next.js, repeat the restart and label checks on a disposable
 stand with the override removed and with it applied. Check six restarts per
-setting. If the default passes, remove the override from the affected checkout
-and rerun its managed launch command.
-Repeat the tab and label checks after the restart.
+setting. If the default passes, remove the override from the affected checkout.
+Stop and restart the stand as described in step 2. Repeat the tab and label
+checks after the restart.
 
 ### Local panel hostnames
 
