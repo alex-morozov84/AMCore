@@ -17,7 +17,9 @@ versions they name. For current source-update instructions, see
 - Managed Wi-Fi portal previews survive terminal closure and can recover the
   same URL and data after an interrupted process.
 - Managed stand source copies remain readable to the migrator under `umask 077`.
-
+- Android Back in supported browsers closes the top open shared popup across
+  the portal, product administration, and Console. Screens using the updated
+  shared components get this behavior automatically.
 - Open portal tabs hide previous account data after the standard password form
   confirms sign-in or the account menu confirms sign-out in another tab.
 

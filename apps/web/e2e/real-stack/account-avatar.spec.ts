@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { DEFAULT_LOCALE } from '@amcore/shared'
 import { expect, type Page, test } from '@playwright/test'
 
+import { androidClose, installAndroidCloseProbe } from '../shared/android-close-request'
 import { expectNoAxeViolations } from '../shared/axe'
 import { messages } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
@@ -62,6 +63,7 @@ test.describe('account menu and avatar', () => {
   test('uploads, replaces and removes a photo that loads from the public files origin', async ({
     page,
   }) => {
+    await installAndroidCloseProbe(page)
     const violations = await collectCspViolations(page)
     await signInPreparedAccount(page, uniqueEmail('avatar'), { name: 'Avatar Fixture' })
 
@@ -85,6 +87,18 @@ test.describe('account menu and avatar', () => {
     await dialog.getByLabel(t.avatar.photoLabel, { exact: true }).setInputFiles(png('second.png'))
     await expect(headerImage).not.toHaveAttribute('src', first!)
     await expectLoaded(headerImage)
+
+    const url = page.url()
+    await dialog.getByRole('button', { name: t.avatar.remove }).click()
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await androidClose(page)
+    await expect(page.getByRole('alertdialog')).toBeHidden()
+    await expectLoaded(dialog.getByRole('img'))
+    await expect(page).toHaveURL(url)
+    await androidClose(page)
+    await expect(dialog).toBeHidden()
+    await expect(page).toHaveURL(url)
+    await openProfile(page)
 
     // Remove needs the confirmation, then the initials come back.
     await dialog.getByRole('button', { name: t.avatar.remove }).click()

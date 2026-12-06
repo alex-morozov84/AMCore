@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { installAndroidCloseProbe } from '../shared/android-close-request'
 import {
   backgroundWorkBoardStatesJourney,
   backgroundWorkDegradedJourney,
@@ -35,8 +36,9 @@ test('path-mode Background work: first snapshot, live refresh, manual refresh, r
   page,
 }) => {
   test.setTimeout(180_000)
+  await installAndroidCloseProbe(page)
   await signInAsOperator(page, 'admin-background-work')
-  await backgroundWorkJourney(page, URL)
+  await backgroundWorkJourney(page, URL, { android: true })
 })
 
 test('path-mode Background work: unreadable queues are data, not empty, and back off', async ({
