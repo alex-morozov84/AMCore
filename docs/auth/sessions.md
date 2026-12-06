@@ -71,6 +71,9 @@ Descriptive session metadata does not grant authorization or change global
 Fastify proxy trust or audit-IP policy. Historical Node UA/internal peer IP is not
 backfilled; its original visitor metadata cannot be reconstructed reliably.
 
+Open portal tabs recheck the current user after the standard password form
+confirms sign-in or the account menu confirms sign-out. See [Personal data and session changes](../frontend/api-consumption.md#personal-data-and-session-changes).
+
 ## Product administration placement
 
 Path placement shares the website's `amcore_session`. Separate-host placement uses

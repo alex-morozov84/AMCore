@@ -7,8 +7,19 @@ import { XIcon } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+import {
+  AndroidBackPopupRoot,
+  useAndroidBackPopup,
+  useAndroidBackPopupRoot,
+} from './android-back-popup'
+
+function Sheet<Payload>({ actionsRef, ...props }: SheetPrimitive.Root.Props<Payload>) {
+  const layer = useAndroidBackPopupRoot(actionsRef)
+  return (
+    <AndroidBackPopupRoot value={layer}>
+      <SheetPrimitive.Root<Payload> data-slot="sheet" {...props} actionsRef={layer.actions} />
+    </AndroidBackPopupRoot>
+  )
 }
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
@@ -52,12 +63,15 @@ function SheetContent({
   side = 'right',
   showCloseButton = true,
   closeLabel,
+  render,
   ...props
 }: SheetContentProps) {
+  const renderPopup = useAndroidBackPopup(render)
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Popup
+        render={renderPopup}
         data-slot="sheet-content"
         data-side={side}
         className={cn(

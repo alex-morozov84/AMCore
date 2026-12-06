@@ -13,6 +13,7 @@ import {
 } from '../model/placement'
 
 import { OrganizationNavigationEntry } from './navigation-entry'
+import { PortalSessionBoundary } from './portal-session-boundary'
 
 import 'server-only'
 
@@ -30,6 +31,18 @@ export async function OrganizationAccessFrame({
   sidebarFooter?: ReactNode
 }) {
   const value = (await cookies()).get(SIDEBAR_COOKIE_NAME)?.value
+  const shell = (
+    <AppShell
+      homeHref={organizationAccessHrefs(placement).homeHref}
+      headerEnd={headerEnd ?? <AccountMenu />}
+      sessionsHref={sessionsHref}
+      sidebarFooter={sidebarFooter}
+      defaultSidebarOpen={value === undefined ? undefined : value === 'true'}
+      navigationAfterDashboard={<OrganizationNavigationEntry placement={placement} />}
+    >
+      {children}
+    </AppShell>
+  )
   return (
     <ClientMessages
       namespaces={[
@@ -42,16 +55,7 @@ export async function OrganizationAccessFrame({
         'dashboard',
       ]}
     >
-      <AppShell
-        homeHref={organizationAccessHrefs(placement).homeHref}
-        headerEnd={headerEnd ?? <AccountMenu />}
-        sessionsHref={sessionsHref}
-        sidebarFooter={sidebarFooter}
-        defaultSidebarOpen={value === undefined ? undefined : value === 'true'}
-        navigationAfterDashboard={<OrganizationNavigationEntry placement={placement} />}
-      >
-        {children}
-      </AppShell>
+      {headerEnd ? shell : <PortalSessionBoundary>{shell}</PortalSessionBoundary>}
     </ClientMessages>
   )
 }

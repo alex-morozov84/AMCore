@@ -6,7 +6,23 @@ import { CheckIcon, ChevronDownIcon } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import { Input } from '@/shared/ui/input'
 
-const Combobox = ComboboxPrimitive.Root
+import {
+  AndroidBackPopupRoot,
+  useAndroidBackPopup,
+  useAndroidBackPopupRoot,
+} from './android-back-popup'
+
+function Combobox<Value, Multiple extends boolean | undefined = false, Item = Value>({
+  actionsRef,
+  ...props
+}: ComboboxPrimitive.Root.Props<Value, Multiple, Item>) {
+  const layer = useAndroidBackPopupRoot(actionsRef)
+  return (
+    <AndroidBackPopupRoot value={layer}>
+      <ComboboxPrimitive.Root<Value, Multiple, Item> {...props} actionsRef={layer.actions} />
+    </AndroidBackPopupRoot>
+  )
+}
 const ComboboxList = ComboboxPrimitive.List
 
 function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Trigger.Props) {
@@ -28,11 +44,13 @@ function ComboboxInput(props: ComboboxPrimitive.Input.Props) {
   return <ComboboxPrimitive.Input render={<Input />} {...props} />
 }
 
-function ComboboxContent({ className, children, ...props }: ComboboxPrimitive.Popup.Props) {
+function ComboboxContent({ className, children, render, ...props }: ComboboxPrimitive.Popup.Props) {
+  const renderPopup = useAndroidBackPopup(render)
   return (
     <ComboboxPrimitive.Portal>
       <ComboboxPrimitive.Positioner align="start" sideOffset={4} className="z-50 outline-none">
         <ComboboxPrimitive.Popup
+          render={renderPopup}
           className={cn(
             'flex max-h-(--available-height) w-80 max-w-[calc(100vw-2rem)] min-w-(--anchor-width) flex-col gap-2 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md outline-none',
             className

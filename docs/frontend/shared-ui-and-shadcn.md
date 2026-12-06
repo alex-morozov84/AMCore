@@ -194,6 +194,32 @@ and `input.tsx` are still on the Radix-era shadcn generation — migrate them
 opportunistically, the next time one of them needs a real customization, not
 as a standalone sweep.
 
+### Android Back in a group of popups
+
+On Android with `CloseWatcher`, the shared Dialog, AlertDialog, ConfirmDialog,
+Sheet, DropdownMenu, Popover, Select and Combobox close the top open popup first.
+A form keeps its normal close rules. It can refuse to close or open a warning.
+When the last popup closes, the next gesture uses normal browser navigation.
+Buttons and Escape retain their usual handling.
+
+Build a new form with the shared Dialog and place a Select or Combobox in its
+content. Open a shared ConfirmDialog when the form needs confirmation. These
+components register themselves, including when a confirmation is a sibling of
+the form.
+
+For a custom popup, call `useAndroidBackLayer(popupRef, open, requestClose)` from
+`@/shared/ui/android-back-popup`. Pass the ref of its mounted element and its
+usual close action. If Base UI Drawer or a native HTML modal or popover already
+handles Back and can overlap shared popups, call
+`useAndroidBackLayer(popupRef, open)`. This yields the gesture when that popup
+is on top. Update `open` when the popup opens or closes, including after native
+dismissal.
+
+For a popup mounted through a portal, pass `open && mounted`. Set `mounted`
+from the popup's callback ref when it attaches or detaches the element. This
+lets the hook register the popup once its element exists. Test the order when a
+close request itself opens a confirmation.
+
 ### Radix packages still installed
 
 `@radix-ui/react-label` and `@radix-ui/react-slot` remain in
