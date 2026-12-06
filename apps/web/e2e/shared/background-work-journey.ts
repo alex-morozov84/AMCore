@@ -12,6 +12,7 @@ import {
   seedDefaultQueue,
 } from '../support/queue-fixture'
 
+import { androidClose } from './android-close-request'
 import { expectNoAxeViolations } from './axe'
 import { messages, translate } from './product-settings'
 
@@ -21,7 +22,11 @@ export const QUEUES_ROUTE = /\/api\/(?:console\/)?background-work\/queues$/
  * Shared assertions for both topologies: the first RSC snapshot, live refresh through the fixed
  * BFF GET, token containment, responsive presentation, honest degraded states and accessibility.
  */
-export async function backgroundWorkJourney(page: Page, url: string): Promise<void> {
+export async function backgroundWorkJourney(
+  page: Page,
+  url: string,
+  { android = false } = {}
+): Promise<void> {
   const withAuthHeader: string[] = []
   page.on('request', (request) => {
     if (request.headers().authorization) withAuthHeader.push(request.url())
@@ -150,14 +155,48 @@ export async function backgroundWorkJourney(page: Page, url: string): Promise<vo
         exact: true,
       })
     ).toBeEnabled()
+    const commandsPath = /\/api\/(?:console\/)?background-work\/commands$/
+    const commandIds: string[] = []
+    if (android) {
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && commandsPath.test(request.url())) {
+          commandIds.push(request.postDataJSON().commandId)
+        }
+      })
+    }
     const apply = async (button: Locator, dialog: Locator, opposite: Locator, notice: Locator) => {
       await button.click()
       await dialog
         .getByLabel(messages.console.backgroundWork.control.reason)
         .fill('Browser control conformance')
-      await dialog
-        .getByRole('button', { name: messages.console.backgroundWork.control.confirm })
-        .click()
+      const release = Promise.withResolvers<void>()
+      if (android) {
+        await page.route(
+          commandsPath,
+          async (route) => {
+            await release.promise
+            await route.continue()
+          },
+          { times: 1 }
+        )
+      }
+      try {
+        await dialog
+          .getByRole('button', { name: messages.console.backgroundWork.control.confirm })
+          .click()
+        if (android) {
+          await expect(dialog.locator('button[aria-busy="true"]')).toBeVisible()
+          const beforeClose = page.url()
+          await androidClose(page)
+          await expect(dialog).toBeVisible()
+          await expect(
+            dialog.getByLabel(messages.console.backgroundWork.control.reason)
+          ).toHaveValue('Browser control conformance')
+          await expect(page).toHaveURL(beforeClose)
+        }
+      } finally {
+        release.resolve()
+      }
       await expect(dialog).toBeHidden()
       await expect(notice).toBeVisible()
       await expect(opposite).toBeEnabled()
@@ -196,6 +235,44 @@ export async function backgroundWorkJourney(page: Page, url: string): Promise<vo
       }),
       page.getByText(messages.console.backgroundWork.control.success.resume, { exact: true })
     )
+    if (android) {
+      expect(commandIds).toHaveLength(2)
+      expect(commandIds[1]).not.toBe(commandIds[0])
+      const receiptUrl = (id: string) => {
+        const address = new URL(page.url())
+        address.searchParams.set('receipt', id)
+        return address.toString()
+      }
+      const firstReceiptUrl = receiptUrl(commandIds[0]!)
+      const secondReceiptUrl = receiptUrl(commandIds[1]!)
+      const receipt = page.getByRole('dialog', {
+        name: messages.console.backgroundWork.control.receiptTitle,
+      })
+      for (const address of [firstReceiptUrl, secondReceiptUrl]) {
+        await page.goto(address)
+        await expect(receipt).toContainText(
+          messages.console.backgroundWork.control.receiptStates.applied
+        )
+        await androidClose(page)
+        await expect(receipt).toBeHidden()
+        await expect(page).toHaveURL(address)
+      }
+      expect(await page.evaluate(() => window.requestAndroidClose?.())).toBe(false)
+      const restored = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          response.url().endsWith(`/background-work/commands/${commandIds[0]}`)
+      )
+      await page.goBack()
+      await expect(page).toHaveURL(firstReceiptUrl)
+      expect((await restored).ok()).toBe(true)
+      await expect(receipt).toContainText(
+        messages.console.backgroundWork.control.receiptStates.applied
+      )
+      await androidClose(page)
+      await expect(receipt).toBeHidden()
+      expect(commandIds).toHaveLength(2)
+    }
     await expect(page.locator('a[href*="/admin/queues"]')).toHaveCount(0)
 
     // The browser never holds a backend token.

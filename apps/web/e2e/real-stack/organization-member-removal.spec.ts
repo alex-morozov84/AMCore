@@ -1,6 +1,7 @@
 import { DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
+import { androidClose, installAndroidCloseProbe } from '../shared/android-close-request'
 import { expectNoAxeViolations } from '../shared/axe'
 
 import { removalFixture } from './organization-member-removal.fixture'
@@ -10,6 +11,7 @@ test('last ADMIN refusal preserves membership and authority; cancellation restor
   context,
 }) => {
   test.setTimeout(180000)
+  await installAndroidCloseProbe(page)
   const fixture = await removalFixture(page, context)
   // Keep one full-page narrow smoke for the longest loaded warning catalogue.
   const warningLength = (locale: (typeof SERVED_LOCALES)[number]) => {
@@ -32,6 +34,17 @@ test('last ADMIN refusal preserves membership and authority; cancellation restor
     page.getByRole('heading', { name: catalogue.organizationMembers!.title, exact: true })
   ).toBeFocused()
   await page.setViewportSize({ width: 1280, height: 900 })
+  const membersUrl = page.url()
+  let deletes = 0
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE' && request.url().includes('/members/')) deletes++
+  })
+  await fixture.open(fixture.colleagueEmail)
+  await androidClose(page)
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(membersUrl)
+  await expect(page.getByRole('row').filter({ hasText: fixture.colleagueEmail })).toBeVisible()
+  expect(deletes).toBe(0)
   const before = fixture.storedOrganizationMembers()
   await fixture.open(fixture.email)
   await expect(page.getByRole('alertdialog')).toContainText(t.selfWarning!)

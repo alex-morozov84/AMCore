@@ -213,7 +213,12 @@ usual close action. If Base UI Drawer or a native HTML modal or popover already
 handles Back and can overlap shared popups, call
 `useAndroidBackLayer(popupRef, open)`. This yields the gesture when that popup
 is on top. Update `open` when the popup opens or closes, including after native
-dismissal. Test the order when a close request itself opens a confirmation.
+dismissal.
+
+For a popup mounted through a portal, pass `open && mounted`. Set `mounted`
+from the popup's callback ref when it attaches or detaches the element. This
+lets the hook register the popup once its element exists. Test the order when a
+close request itself opens a confirmation.
 
 ### Radix packages still installed
 
