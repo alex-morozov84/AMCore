@@ -17,6 +17,8 @@ versions they name. For current source-update instructions, see
 - Android Back in supported browsers closes the top open shared popup across
   the portal, product administration, and Console. Screens using the updated
   shared components get this behavior automatically.
+- Open portal tabs hide previous account data after the standard password form
+  confirms sign-in or the account menu confirms sign-out in another tab.
 
 ## [0.13.3] - 2026-12-04
 

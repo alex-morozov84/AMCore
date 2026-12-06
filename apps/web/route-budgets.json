@@ -3,7 +3,7 @@
   "routes": {
     "app:/": 1122532,
     "app:/_not-found": "report-only",
-    "app:/account/security": 1210121,
+    "app:/account/security": 1213000,
     "app:/auth/callback": 933872,
     "app:/forgot-password": 933872,
     "app:/invite/flow/[flowId]": 1021363,
