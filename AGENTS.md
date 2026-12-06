@@ -491,7 +491,9 @@ taxonomy.
 
 ## Compiler selection
 
-Use package `typecheck` commands: API and shared select the native TypeScript 7
-CLI explicitly. Frontend, compiler API tools and shared declarations retain their
-supported compiler versions. Avoid bare `tsc` in API/shared because both packages
-provide that bin name. Preserve the separate Nest checker and SWC emitter.
+Run the package `typecheck` commands to use the pinned native TypeScript 7 CLI for
+API, shared and the full web check. The web command resolves the CLI from
+`@amcore/typescript-config`. Web production builds, `typecheck:build`, Storybook,
+compiler API tools and shared declarations use their supported compilers.
+Avoid bare `tsc` in API/shared because both packages provide that bin name.
+Preserve the separate Nest checker and SWC emitter.

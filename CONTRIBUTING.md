@@ -99,16 +99,17 @@ and the PostgreSQL access tests that products must own.
 
 API unit and E2E tests use `@swc/jest` with shared decorator/source-map settings.
 Run `pnpm --filter api typecheck` separately. API and shared source checks
-select the pinned TypeScript 7 CLI through `scripts/typecheck-native.mjs`.
-Frontend checks, compiler API tools and shared declaration generation retain
-their supported compiler versions. Bare `tsc` is ambiguous in API/shared; use
+and the full web check use the pinned TypeScript 7 CLI through
+`scripts/typecheck-native.mjs`. Web resolves the CLI from `@amcore/typescript-config`.
+Next.js production checking, web `typecheck:build`, Storybook, compiler API tools
+and shared declaration generation retain their supported compilers. Bare `tsc` is ambiguous in API/shared; use
 the package commands. API build runs its application-only native `typecheck:build`
 before Nest/SWC. Web production builds use `tsconfig.build.json` for application
 source and generated route types. Full `typecheck` commands still cover tests and
 remain mandatory; build success does not replace them.
 Development diagnostics remain asynchronous. Use explicit `.js` relative imports
 in API runtime modules. See [API build guidance](docs/backend/api-build.md).
-An intentional native compiler patch upgrade must update both native aliases,
+An intentional native compiler patch upgrade must update all native aliases,
 the launcher's expected version and its fixtures together. Native checks do not
 permit syntax unsupported by retained compiler API tools or declaration emission.
 Email retains Vitest. `test:watch` and `test:cov` apply to API unit tests.
