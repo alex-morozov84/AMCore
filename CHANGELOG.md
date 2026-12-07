@@ -12,6 +12,8 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+## [0.13.4] - 2026-12-07
+
 ### Changed
 
 - Use TypeScript 7 for the full web type check.
@@ -3093,6 +3095,8 @@ production-readiness work and the platform foundation built so far.
 ---
 
 [unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.3...HEAD
+[Unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.4...HEAD
+[0.13.4]: https://github.com/alex-morozov84/AMCore/compare/v0.13.3...v0.13.4
 [0.13.3]: https://github.com/alex-morozov84/AMCore/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/alex-morozov84/AMCore/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/alex-morozov84/AMCore/compare/v0.13.0...v0.13.1
