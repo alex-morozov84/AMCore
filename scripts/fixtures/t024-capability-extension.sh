@@ -50,7 +50,7 @@ rsync -a \
   --exclude='/apps/api/src/generated/prisma/' \
   "$source_root/" "$fixture_root/"
 ln -s "$source_root/node_modules" "$fixture_root/node_modules"
-for package in apps/api apps/web packages/shared; do
+for package in apps/api apps/web packages/shared packages/typescript-config; do
   mkdir -p "$fixture_root/$package/node_modules"
   rsync -a "$source_root/$package/node_modules/" "$fixture_root/$package/node_modules/"
 done
