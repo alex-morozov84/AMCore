@@ -28,16 +28,19 @@ regenerate current production types, and inspect remaining `.next/dev/types` dia
 Remove stale generated output only in your own inactive checkout; never delete a live
 server's lock or another task's output. A clean managed stand supplies isolated output.
 
-Run `pnpm --filter web typecheck` for the complete source/test/configuration check.
-`pnpm --filter web typecheck:build` checks the smaller production config independently.
+Run `pnpm --filter web typecheck` for the complete source, test and configuration check.
+It uses the native TypeScript 7 CLI from `@amcore/typescript-config`.
+Run `pnpm --filter web typecheck:build` for the smaller production config.
+It uses the TypeScript 5.9 compiler installed in the web package, as does Next.js.
 Both commands remain strict. Excluded files can reenter through imports.
 
 Next additionally filters `.next/dev/types` roots during production typechecking.
 The standalone command retains those roots, and imports can reintroduce them into Next.
 Next also filters test-file diagnostics; the complete standalone typecheck does not.
 Keep these memberships and diagnostics distinct when investigating different results.
-The independent build command stores its incremental state in
-`.amcore/typescript/build.tsbuildinfo`; Next manages its own build cache.
+The full check stores incremental state in `.amcore/typescript7/typecheck.tsbuildinfo`.
+The standalone build check uses `.amcore/typescript/build.tsbuildinfo`.
+Next manages its own build cache.
 
 Run the [production route fragment checks](next-route-cache-patch.md) after a Next.js
 update. Use a production build to verify route cache behavior.

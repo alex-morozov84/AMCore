@@ -14,6 +14,7 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- Use TypeScript 7 for the full web type check.
 - Update Storybook to 11.0.2 and refresh the Node.js 24 Alpine web image.
 
 ### Fixed

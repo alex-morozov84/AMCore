@@ -4,6 +4,9 @@
   "private": true,
   "description": "Shared TypeScript configurations for AMCore",
   "license": "MIT",
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@7.0.2"
+  },
   "files": [
     "base.json",
     "nextjs.json",
