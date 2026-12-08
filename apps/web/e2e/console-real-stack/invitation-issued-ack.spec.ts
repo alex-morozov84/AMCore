@@ -8,13 +8,13 @@ import { expect, request, test } from '@playwright/test'
 
 import {
   browserCredentialRequest,
-  logoutViaApi,
-  postBrowserCredentials,
+  signInPreparedBrowserAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from '../real-stack/helpers'
 import { inviteRecipient, membershipCount } from '../real-stack/invitation-recipient.helpers'
 import { activeTarget } from '../support/managed-target.mjs'
+import { preparePasswordAccount } from '../support/password-account'
 
 test('HTTPS: a confirmed invitation handoff rejects replay after another browser session is published', async ({
   context,
@@ -25,15 +25,7 @@ test('HTTPS: a confirmed invitation handoff rejects replay after another browser
   const headers = { origin }
   const email = uniqueEmail('issued-ack')
   const invitation = await inviteRecipient(email)
-  expect(
-    (
-      await postBrowserCredentials(context.request, origin, '/api/auth/register', {
-        email,
-        password: TEST_PASSWORD,
-      })
-    ).status()
-  ).toBe(201)
-  expect((await logoutViaApi(context.request, origin)).ok()).toBe(true)
+  await preparePasswordAccount(email, TEST_PASSWORD, { emailVerified: false })
   // Ordinary password invitation confirmation is server-owned and precedes publication.
   // No page script or membership consent is involved in this HTTP-only journey.
   const ingress = await context.request.get(
@@ -79,11 +71,11 @@ test('HTTPS: a confirmed invitation handoff rejects replay after another browser
     },
   })
   try {
-    const replacement = await postBrowserCredentials(independent, origin, '/api/auth/register', {
-      email: uniqueEmail('issued-ack-replacement'),
-      password: TEST_PASSWORD,
-    })
-    expect(replacement.status()).toBe(201)
+    const replacement = await signInPreparedBrowserAccount(
+      independent,
+      uniqueEmail('issued-ack-replacement')
+    )
+    expect(replacement.status()).toBe(200)
     const cookies = (await independent.storageState()).cookies.filter(
       (c) => c.name === 'amcore_session'
     )

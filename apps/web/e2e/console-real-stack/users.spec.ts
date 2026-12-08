@@ -5,7 +5,7 @@ const standTarget = activeTarget()
 import { expect, test } from '@playwright/test'
 
 import { createLoginDiagnosticTarget } from '../real-stack/admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from '../real-stack/helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from '../real-stack/helpers'
 
 import { setSystemRole } from './helpers'
 import { inspectLoginDiagnostics } from './login-diagnostics'
@@ -17,7 +17,7 @@ test('host-mode Users inventory uses only the isolated console session', async (
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await registerViaUi(productPage, email, { name: 'Console Inventory User' })
+  await signInPreparedAccount(productPage, email, { name: 'Console Inventory User' })
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )

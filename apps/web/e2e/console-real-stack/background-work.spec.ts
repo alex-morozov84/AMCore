@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { loginViaUi, registerViaUi, uniqueEmail } from '../real-stack/helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from '../real-stack/helpers'
 import { backgroundWorkBoardStatesJourney } from '../shared/background-work-intercepted-journeys'
 import { backgroundWorkJourney, queueBoardJourney } from '../shared/background-work-journey'
 import { isProductHome, messages, productPath } from '../shared/product-settings'
@@ -24,7 +24,7 @@ async function operator(
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await registerViaUi(productPage, email)
+  await signInPreparedAccount(productPage, email)
   await expect(productPage).toHaveURL(isProductHome)
   setSystemRole(email, 'SUPER_ADMIN')
   const page = await consoleContext.newPage()

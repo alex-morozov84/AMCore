@@ -17,7 +17,7 @@ import {
   getUserId,
   setSystemRole,
 } from './admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
@@ -30,7 +30,7 @@ test('Audit navigation is deliberate, read-audited and fresh on history travel',
   page,
 }) => {
   const email = uniqueEmail('audit-browser')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)
@@ -130,7 +130,7 @@ test('Audit navigation is deliberate, read-audited and fresh on history travel',
 test('Audit event and name journeys keep filters useful', async ({ page }) => {
   await installAndroidCloseProbe(page)
   const email = uniqueEmail('audit-journey')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   await expect(page).toHaveURL(isProductHome)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
@@ -261,7 +261,7 @@ test('Audit event and name journeys keep filters useful', async ({ page }) => {
 
 test('Audit-view events are hidden until the operator enables them', async ({ page }) => {
   const email = uniqueEmail('audit-views')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)

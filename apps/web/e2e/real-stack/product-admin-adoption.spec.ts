@@ -9,6 +9,8 @@ import { expectNoAxeViolations } from '../shared/axe'
 import { closeCredentialPage } from '../shared/credential-artifacts'
 import { observeContextReads, saveContextDiagnostics } from '../support/context-read-diagnostics'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
+import { preparePasswordAccount } from '../support/password-account'
 
 import { directApi } from './credential-containment.helpers'
 import {
@@ -16,6 +18,7 @@ import {
   ensureAdministrationSession,
   probeRefusalEvidence,
   productAdministrationOrigin,
+  signInPreparedBrowserAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
@@ -100,14 +103,7 @@ async function adoptionOwner(context: BrowserContext) {
     readFileSync(join(target.snapshot, `apps/web/messages/${DEFAULT_LOCALE}.json`), 'utf8')
   )
   const email = uniqueEmail('adopter-owner')
-  expect(
-    (
-      await browserCredentialRequest(context.request, '/api/auth/register', {
-        headers: { origin: target.origins.product },
-        data: { email, password: TEST_PASSWORD },
-      })
-    ).status()
-  ).toBe(201)
+  expect((await signInPreparedBrowserAccount(context.request, email)).status()).toBe(200)
   const owner = await safeApi('auth/login', { email, password: TEST_PASSWORD })
   const identity = await context.request.get(new URL('/api/auth/me', target.origins.product).href)
   expect(identity.status()).toBe(200)
@@ -123,13 +119,13 @@ async function adoptionOwner(context: BrowserContext) {
 
 async function adoptionTeam(context: BrowserContext) {
   const base = await adoptionOwner(context)
-  const created = await safeApi('organizations', { name: 'Adopter Alpha' }, base.owner.accessToken)
+  const created = prepareAdminOrganization(base.owner.user.id, 'Adopter Alpha')
   const org = created.id as string
   const colleagueEmail = uniqueEmail('adopter-second-admin')
-  const colleague = await safeApi('auth/register', {
+  const colleague = {
+    id: await preparePasswordAccount(colleagueEmail, TEST_PASSWORD),
     email: colleagueEmail,
-    password: TEST_PASSWORD,
-  })
+  }
   const membership = `c${randomUUID().replaceAll('-', '').slice(0, 24)}`
   guardedSql(
     `INSERT INTO core.org_members(id,"userId","organizationId") VALUES (:'member',:'user',:'org');
@@ -137,7 +133,7 @@ async function adoptionTeam(context: BrowserContext) {
     UPDATE core.organizations SET "aclVersion"="aclVersion"+1 WHERE id=:'org';`,
     {
       member: membership,
-      user: colleague.user.id,
+      user: colleague.id,
       org,
       link: `c${randomUUID().replaceAll('-', '').slice(0, 24)}`,
     }
@@ -207,11 +203,9 @@ test('adoption denies foreign documents and API without exposing data', async ({
 }) => {
   const { ui, messages } = await adoptionOwner(context)
   // A real separate account/organization provides the foreign target, not a random missing ID.
-  const outsider = await safeApi('auth/register', {
-    email: uniqueEmail('adopter-foreign'),
-    password: TEST_PASSWORD,
-  })
-  const foreign = await safeApi('organizations', { name: 'Foreign tenant' }, outsider.accessToken)
+  const outsiderEmail = uniqueEmail('adopter-foreign')
+  const outsiderId = await preparePasswordAccount(outsiderEmail, TEST_PASSWORD)
+  const foreign = prepareAdminOrganization(outsiderId, 'Foreign tenant')
   const foreignResponse = await page.goto(ui.path(`/${foreign.id}/members`))
   foreignDocument = {
     status: foreignResponse?.status(),
@@ -233,7 +227,7 @@ test('adoption denies foreign documents and API without exposing data', async ({
     page.getByRole('link', { name: messages.productAdmin.visitSite, exact: true })
   ).toBeVisible()
   await expect(page.getByText('Foreign tenant', { exact: true })).toHaveCount(0)
-  await expect(page.getByText(outsider.user.email, { exact: true })).toHaveCount(0)
+  await expect(page.getByText(outsiderEmail, { exact: true })).toHaveCount(0)
   foreignDocument!.unavailableVisible = true
   foreignDocument!.foreignNameVisible = false
   const bootstrap = await context.request.get('/api/product-access/bootstrap')
@@ -259,7 +253,7 @@ test('adoption denies foreign documents and API without exposing data', async ({
     [403, 404].includes(
       (
         await context.request.patch(
-          `/api/product-access/organizations/${foreign.id}/members/${outsider.user.id}/roles`,
+          `/api/product-access/organizations/${foreign.id}/members/${outsiderId}/roles`,
           {
             headers,
             data: {
@@ -309,7 +303,7 @@ test('adoption assigns a custom role and records the actual actor', async ({ pag
   const savedRoles = page.waitForResponse(
     (response) =>
       response.request().method() === 'PATCH' &&
-      response.url().endsWith(`/members/${colleague.user.id}/roles`)
+      response.url().endsWith(`/members/${colleague.id}/roles`)
   )
   await roleDialog.getByRole('button', { name: members.save, exact: true }).click()
   expect((await savedRoles).status()).toBe(200)
@@ -324,12 +318,12 @@ test('adoption assigns a custom role and records the actual actor', async ({ pag
     guardedSql(
       `SELECT json_build_object('actor',"actorId",'target',"targetId",'metadata',metadata) FROM core.audit_log
     WHERE action='org.member_roles_changed' AND "organizationId"=:'org' AND "targetId"=:'user' ORDER BY "createdAt" DESC LIMIT 1;`,
-      { org, user: colleague.user.id }
+      { org, user: colleague.id }
     ).trim()
   )
   expect(audit).toMatchObject({
     actor: owner.user.id,
-    target: colleague.user.id,
+    target: colleague.id,
     metadata: {
       actorCredentialType: 'jwt',
       memberId: membership,
@@ -348,7 +342,7 @@ test('adoption issues, reads and revokes an invitation in one journey', async ({
   context,
 }) => {
   const { ui, messages, owner } = await adoptionOwner(context)
-  const created = await safeApi('organizations', { name: 'Adopter Alpha' }, owner.accessToken)
+  const created = prepareAdminOrganization(owner.user.id, 'Adopter Alpha')
   await page.goto(ui.path(`/${created.id}`))
   const nav = page.getByRole('navigation', { name: messages.organizationNav.sections })
   const invitation = messages.organizationInvitations
@@ -478,14 +472,14 @@ test('adoption revokes member keys on removal and protects the last administrato
   expect(
     count(
       'SELECT count(*) FROM core.api_keys WHERE "userId"=:\'user\' AND "organizationId"=:\'org\' AND "revokedAt" IS NOT NULL AND "keyHash" IS NULL AND salt IS NULL;',
-      { user: colleague.user.id, org }
+      { user: colleague.id, org }
     )
   ).toBe(1)
   expect(await keyStatus(secret, org)).toBe(401)
   const removalAudit = JSON.parse(
     guardedSql(
       `SELECT metadata FROM core.audit_log WHERE action='organization.member_removed' AND "organizationId"=:'org' AND "targetId"=:'user';`,
-      { org, user: colleague.user.id }
+      { org, user: colleague.id }
     ).trim()
   )
   expect(removalAudit).toMatchObject({

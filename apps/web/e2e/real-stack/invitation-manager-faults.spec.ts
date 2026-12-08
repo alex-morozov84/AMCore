@@ -6,12 +6,14 @@ import { expect, type Route, test } from '@playwright/test'
 
 import { activeTarget } from '../support/managed-target.mjs'
 import { resetBrowserProbeDomainBudget } from '../support/mfa-domain-fixture.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
 
 import { directApi } from './credential-containment.helpers'
 import {
   browserCredentialRequest,
   ensureAdministrationSession,
   productAdministrationOrigin,
+  signInPreparedBrowserAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
@@ -25,16 +27,9 @@ for (const locale of SERVED_LOCALES)
     test.setTimeout(180000)
     const target = activeTarget()
     const ownerEmail = uniqueEmail('manager-fault-owner')
-    expect(
-      (
-        await browserCredentialRequest(context.request, '/api/auth/register', {
-          headers: { origin: target.origins.product },
-          data: { email: ownerEmail, password: TEST_PASSWORD },
-        })
-      ).status()
-    ).toBe(201)
+    expect((await signInPreparedBrowserAccount(context.request, ownerEmail)).status()).toBe(200)
     const login = await directApi('auth/login', { email: ownerEmail, password: TEST_PASSWORD })
-    const org = await directApi('organizations', { name: 'Manager fault proof' }, login.accessToken)
+    const org = prepareAdminOrganization(login.user.id, 'Manager fault proof')
     const t = JSON.parse(
       readFileSync(join(target.snapshot, `apps/web/messages/${locale}.json`), 'utf8')
     ).organizationInvitations
@@ -236,14 +231,7 @@ for (const locale of SERVED_LOCALES)
     const heldRequest = await latePost
     const browserResponse = heldRequest.response()
     const replacement = uniqueEmail('replacement-session')
-    expect(
-      (
-        await browserCredentialRequest(context.request, '/api/auth/register', {
-          headers: { origin: target.origins.product },
-          data: { email: replacement, password: TEST_PASSWORD },
-        })
-      ).status()
-    ).toBe(201)
+    expect((await signInPreparedBrowserAccount(context.request, replacement)).status()).toBe(200)
     const staffOrigin = productAdministrationOrigin()
     if (staffOrigin !== target.origins.product) {
       const replaced = await browserCredentialRequest(

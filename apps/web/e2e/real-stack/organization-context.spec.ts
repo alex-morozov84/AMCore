@@ -6,12 +6,14 @@ import { messagesForLocale } from '../shared/product-settings'
 import { observeContextReads, saveContextDiagnostics } from '../support/context-read-diagnostics'
 import { activeTarget, guardedExec, guardedSql } from '../support/managed-target.mjs'
 import { resetBrowserProbeDomainBudget } from '../support/mfa-domain-fixture.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
 
 import { directApi, proveOwnedRefresh } from './credential-containment.helpers'
 import {
   browserCredentialRequest,
   ensureAdministrationSession,
   productAdministrationOrigin,
+  signInPreparedBrowserAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
@@ -40,17 +42,13 @@ test('organization foundation: ordered lifecycle, targets, session fence and res
   const email = uniqueEmail('organization-context')
   const ui = organizationUi()
   const origin = activeTarget().origins.product
-  const registration = await browserCredentialRequest(context.request, '/api/auth/register', {
-    headers: { origin },
-    data: { email, password: TEST_PASSWORD },
-  })
-  expect(registration.status()).toBe(201)
+  expect((await signInPreparedBrowserAccount(context.request, email)).status()).toBe(200)
   const login = await directApi('auth/login', { email, password: TEST_PASSWORD })
   const actor = login.user
   await ensureAdministrationSession(context, email)
   const adminOrigin = productAdministrationOrigin()
   const separate = adminOrigin !== origin
-  const first = await directApi('organizations', { name: 'Company Alpha' }, login.accessToken)
+  const first = prepareAdminOrganization(login.user.id, 'Company Alpha')
   const calls: string[] = []
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname
@@ -76,10 +74,9 @@ test('organization foundation: ordered lifecycle, targets, session fence and res
   await expect(page.getByRole('link', { name: ui.open('Company Alpha') })).toBeVisible()
   await expectNoAxeViolations(page)
 
-  const second = await directApi(
-    'organizations',
-    { name: 'Company Beta with a deliberately long organization name for narrow screens' },
-    login.accessToken
+  const second = prepareAdminOrganization(
+    login.user.id,
+    'Company Beta with a deliberately long organization name for narrow screens'
   )
   await page.getByRole('button', { name: ui.text('refresh'), exact: true }).click()
   await expect(page.getByRole('link', { name: ui.open(second.name) })).toBeVisible()
@@ -228,27 +225,15 @@ test('empty discovery and pagination remain distinct from failed authority', asy
   context,
 }) => {
   const ui = organizationUi()
-  const origin = activeTarget().origins.product
   const email = uniqueEmail('org-empty')
-  expect(
-    (
-      await browserCredentialRequest(context.request, '/api/auth/register', {
-        headers: { origin },
-        data: { email, password: TEST_PASSWORD },
-      })
-    ).status()
-  ).toBe(201)
+  expect((await signInPreparedBrowserAccount(context.request, email)).status()).toBe(200)
   await ensureAdministrationSession(context, email)
   await page.goto(ui.url())
   await expect(page.getByRole('heading', { name: ui.text('emptyTitle') })).toBeVisible()
   await expectNoAxeViolations(page)
   const login = await directApi('auth/login', { email, password: TEST_PASSWORD })
   for (let index = 0; index < 21; index++)
-    await directApi(
-      'organizations',
-      { name: `Page company ${String(index).padStart(2, '0')}` },
-      login.accessToken
-    )
+    prepareAdminOrganization(login.user.id, `Page company ${String(index).padStart(2, '0')}`)
   await page.getByRole('button', { name: ui.text('refresh'), exact: true }).click()
   await expect(page.getByRole('link', { name: new RegExp(ui.open('Page company')) })).toHaveCount(
     20

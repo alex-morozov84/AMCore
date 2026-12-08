@@ -4,6 +4,8 @@ import { createInvitationOperationId } from '@amcore/shared'
 import { expect } from '@playwright/test'
 
 import { activeTarget, guardedExec, guardedSql } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
+import { preparePasswordAccount } from '../support/password-account'
 
 import { directApi } from './credential-containment.helpers'
 import { TEST_PASSWORD, uniqueEmail } from './helpers'
@@ -12,15 +14,17 @@ import { TEST_PASSWORD, uniqueEmail } from './helpers'
 // Current admin-bound rendered-mail delivery is proved by the separate staff fixture.
 export async function inviteRecipient(
   email: string,
-  owner?: { email: string; org: { id: string } }
+  owner?: { email: string; org: { id: string; name: string } }
 ) {
   const target = activeTarget()
   const ownerEmail = owner?.email ?? uniqueEmail('invitation-owner')
-  if (!owner) await directApi('auth/register', { email: ownerEmail, password: TEST_PASSWORD })
-  const login = await directApi('auth/login', { email: ownerEmail, password: TEST_PASSWORD })
   const org =
     owner?.org ??
-    (await directApi('organizations', { name: 'Invitation browser proof' }, login.accessToken))
+    prepareAdminOrganization(
+      await preparePasswordAccount(ownerEmail, TEST_PASSWORD),
+      'Invitation browser proof'
+    )
+  const login = await directApi('auth/login', { email: ownerEmail, password: TEST_PASSWORD })
   const response = await fetch(
     `http://127.0.0.1:${target.ports.api}/api/v1/organizations/${org.id}/invites`,
     {

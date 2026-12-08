@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
-import { loginViaUi, registerViaUi, uniqueEmail } from '../real-stack/helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from '../real-stack/helpers'
 import { expectNoAxeViolations } from '../shared/axe'
 import { isProductHome, messages, messagesForLocale, productPath } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
@@ -32,7 +32,7 @@ test('host-mode Overview panel renders real readiness, version and process role,
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await registerViaUi(productPage, email)
+  await signInPreparedAccount(productPage, email)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )
@@ -105,7 +105,7 @@ test('host-mode Overview panel denies a demoted session with a live re-check, no
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await registerViaUi(productPage, email)
+  await signInPreparedAccount(productPage, email)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )
@@ -138,7 +138,7 @@ test('host-mode Overview locale switcher stays on the console host and switches 
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await registerViaUi(productPage, email)
+  await signInPreparedAccount(productPage, email)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )

@@ -9,7 +9,7 @@ import { generate } from 'otplib'
 import { expectNoAxeViolations } from '../shared/axe'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
 
-import { loginViaUi, registerViaUi, TEST_PASSWORD, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, TEST_PASSWORD, uniqueEmail } from './helpers'
 
 // Live disposable factors/codes must never enter automatic failure artifacts.
 // Playwright 1.64.1 checks this variable before its error-context DOM snapshot.
@@ -103,7 +103,7 @@ test('real operator enrollment, backup sign-in and code rotation retain browser 
   page,
 }) => {
   const email = uniqueEmail('mfa-browser')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   // Generic account assurance also survives a fork without the Console frontend.
   expect(
     guardedSql(

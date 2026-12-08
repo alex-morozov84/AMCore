@@ -267,6 +267,8 @@ confirm Actions enablement and Dependabot state during the first actual run.
    `api-e2e-attempt-<attempt>-plan`. Find each API suite's shard in its
    `plan.json`. Open the corresponding **API E2E shard (…/…)** job and search
    its log by suite filename.
+   For inherited scenarios, follow [the browser test guide](../frontend/testing.md#write-a-browser-test-for-the-product-settings)
+   to adapt account and organization access.
    For browser tests, open the assigned group from **Web E2E plan**, then search
    **Run isolated E2E lane** by test title. Record one inherited test and one
    product test, their results, and **CI required** from the same run and attempt.

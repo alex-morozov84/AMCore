@@ -6,11 +6,12 @@ import { expect, test } from '@playwright/test'
 
 import { expectNoAxeViolations } from '../shared/axe'
 import { activeTarget } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
 
 import { directApi } from './credential-containment.helpers'
 import {
-  browserCredentialRequest,
   ensureAdministrationSession,
+  signInPreparedBrowserAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
@@ -27,17 +28,9 @@ test('member keys: scoped list, confirmation, permanent revoke and unknown-resul
   )
   const t = catalogue.memberApiKeys
   const email = uniqueEmail('member-keys')
-  const registration = await browserCredentialRequest(context.request, '/api/auth/register', {
-    headers: { origin: target.origins.product },
-    data: { email, password: TEST_PASSWORD },
-  })
-  expect(registration.status()).toBe(201)
+  expect((await signInPreparedBrowserAccount(context.request, email)).status()).toBe(200)
   const login = await directApi('auth/login', { email, password: TEST_PASSWORD })
-  const org = await directApi(
-    'organizations',
-    { name: 'Member key browser proof' },
-    login.accessToken
-  )
+  const org = prepareAdminOrganization(login.user.id, 'Member key browser proof')
   const key = await directApi(
     'api-keys',
     { name: 'Daily export', organizationId: org.id, scopes: ['read:Organization'] },

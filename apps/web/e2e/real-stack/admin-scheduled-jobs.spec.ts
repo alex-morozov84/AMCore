@@ -6,7 +6,7 @@ import { requirePathConsole } from '../shared/console-applicability'
 import { consolePath, isProductHome, messages, messagesForLocale } from '../shared/product-settings'
 
 import { setSystemRole } from './admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
@@ -24,7 +24,7 @@ const JOBS = [
 
 async function signInAsSuperAdmin(page: Page, prefix: string) {
   const email = uniqueEmail(prefix)
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)
