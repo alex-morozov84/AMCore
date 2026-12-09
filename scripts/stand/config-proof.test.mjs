@@ -302,15 +302,7 @@ test('console summary E2E owns its internal fault source and loopback offline Gr
 })
 
 for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] of [
-  [
-    'product-admin-oauth-path',
-    'product-admin-oauth-path',
-    undefined,
-    'host',
-    'path',
-    'mock',
-    false,
-  ],
+  ['product-admin-oauth-path', 'product-admin-oauth-path', undefined, 'host', 'path', 'mock', true],
   ['product-admin-oauth', 'product-admin-oauth', undefined, 'path', 'host', 'mock', false],
   [
     'product-admin-console-path',

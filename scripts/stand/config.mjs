@@ -68,11 +68,12 @@ export async function configuration(m) {
     }),
     EMAIL_PROVIDER: 'mock',
     AUTH_PUBLIC_SIGNUP_ENABLED:
-      isOrganizationMailFixture(m) || m.fixtureProfile === closedSignupOAuthProfile
+      (isOrganizationMailFixture(m) && m.fixtureProfile !== 'product-admin-oauth-path') ||
+      m.fixtureProfile === closedSignupOAuthProfile
         ? 'false'
         : 'true',
     ORG_SELF_SERVICE_CREATION_ENABLED:
-      isOrganizationMailFixture(m) ||
+      (isOrganizationMailFixture(m) && m.fixtureProfile !== 'product-admin-oauth-path') ||
       m.fixtureProfile === closedSignupOAuthProfile ||
       closedCreationProfiles.includes(m.fixtureProfile)
         ? 'false'
@@ -293,9 +294,10 @@ export function validateModel(m) {
           environment.RESEND_API_KEY !== '<fake-e2e-provider-key>')
       )
         throw new Error('Provisioning fixture mail policy changed')
+      const enabled = m.fixtureProfile === 'product-admin-oauth-path' ? 'true' : 'false'
       if (
-        environment.AUTH_PUBLIC_SIGNUP_ENABLED !== 'false' ||
-        environment.ORG_SELF_SERVICE_CREATION_ENABLED !== 'false' ||
+        environment.AUTH_PUBLIC_SIGNUP_ENABLED !== enabled ||
+        environment.ORG_SELF_SERVICE_CREATION_ENABLED !== enabled ||
         environment.AMCORE_SETUP_MAIL_CAPTURE_KEY !== m.mailCaptureKey
       )
         throw new Error('Setup fixture policy changed')

@@ -85,7 +85,12 @@ function PasswordFields({
 
   return (
     <Form {...form}>
-      <form className={cn('space-y-4', className)} onSubmit={form.handleSubmit(submit)} noValidate>
+      <form
+        method="post"
+        className={cn('space-y-4', className)}
+        onSubmit={form.handleSubmit(submit)}
+        noValidate
+      >
         <input
           type="hidden"
           id={`${idPrefix}-username`}

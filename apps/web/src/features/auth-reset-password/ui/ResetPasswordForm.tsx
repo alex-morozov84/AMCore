@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useState, useSyncExternalStore } from 'react'
 import { useTranslations } from 'next-intl'
 
 import type { AuthActionBase } from '@/shared/api/auth-api'
@@ -25,6 +25,10 @@ import {
   newPasswordSchema,
   useResetPassword,
 } from '../model/use-reset-password'
+
+const subscribeToHydration = () => () => {}
+const clientIsReady = () => true
+const serverIsReady = () => false
 
 interface ResetPasswordFormProps {
   /** The `?token=` query param `(auth)/reset-password/page.tsx` read from
@@ -59,6 +63,7 @@ export function ResetPasswordForm({
   const t = useTranslations('auth')
   const tErrors = useTranslations('errors')
   const [submitted, setSubmitted] = useState(false)
+  const ready = useSyncExternalStore(subscribeToHydration, clientIsReady, serverIsReady)
 
   const form = useLocalizedForm<NewPasswordInput>(newPasswordSchema, {
     defaultValues: { password: '' },
@@ -104,7 +109,7 @@ export function ResetPasswordForm({
 
   return render(
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <form method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
         <ApiErrorAlert error={error} />
 
         <FormField
@@ -118,6 +123,8 @@ export function ResetPasswordForm({
                   showLabel={passwordT('showPassword')}
                   hideLabel={passwordT('hidePassword')}
                   {...field}
+                  disabled={!ready}
+                  autoComplete="new-password"
                 />
               </FormControl>
               <FormDescription>{t('passwordRequirements')}</FormDescription>
@@ -126,7 +133,7 @@ export function ResetPasswordForm({
           )}
         />
 
-        <Button type="submit" className="w-full" disabled={isPending}>
+        <Button type="submit" className="w-full" disabled={!ready || isPending}>
           {isPending ? t('resettingPassword') : t('resetPasswordSubmit')}
         </Button>
       </form>

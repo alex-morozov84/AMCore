@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals'
 import type { INestApplication } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
+import { ClsService } from 'nestjs-cls'
 import type { Response } from 'supertest'
 import request from 'supertest'
 
@@ -841,15 +842,28 @@ describe('Auth (e2e)', () => {
     })
 
     it('keeps an unrelated P2028 on the existing server error path', async () => {
-      const transaction = jest.spyOn(prisma, '$transaction').mockRejectedValueOnce(
-        new Prisma.PrismaClientKnownRequestError('Transaction already closed', {
-          code: 'P2028',
-          clientVersion: '7.10.1',
+      const id = 'fixture-refresh-p2028'
+      const cls = app.get(ClsService)
+      const run = prisma.$transaction.bind(prisma)
+      const fault = new Prisma.PrismaClientKnownRequestError('Transaction already closed', {
+        code: 'P2028',
+        clientVersion: '7.10.1',
+      })
+      let injections = 0
+      const transaction = jest
+        .spyOn(prisma, '$transaction')
+        .mockImplementation((...args: Parameters<typeof run>) => {
+          if (cls.getId() !== id) return run(...args)
+          injections++
+          return Promise.reject(fault)
         })
-      )
       try {
-        const response = await agent.post('/auth/refresh')
-        expect(response.status).toBe(500)
+        // The global Prisma service also serves work outside this HTTP request.
+        await expect(
+          prisma.$transaction(async (tx) => tx.session.count())
+        ).resolves.toBeGreaterThan(0)
+        await agent.post('/auth/refresh').set('X-Correlation-Id', id).expect(500)
+        expect(injections).toBe(1)
       } finally {
         transaction.mockRestore()
       }
