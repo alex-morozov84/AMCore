@@ -54,6 +54,7 @@ it('defaults are closed on resources and fields for every ordinary template', as
     const own = subject('User', { id: 'self' } as never)
     expect(ability.can(Action.Read, own, 'email')).toBe(true)
     expect(ability.can(Action.Read, own, 'passwordHash')).toBe(false)
+    expect(ability.can(Action.Read, own, 'hasPassword')).toBe(false)
     expect(ability.can(Action.Update, own, 'name')).toBe(name !== 'VIEWER')
     expect(ability.can(Action.Update, own, 'systemRole')).toBe(false)
     expect(context.teamAccess.ownerTrusted).toBe(name === 'ADMIN')
@@ -65,6 +66,9 @@ it('explicit safe fields match the public response/profile schemas in every loca
   expect([...ORG_READ_FIELDS].sort()).toEqual(
     Object.values(Prisma.OrganizationScalarFieldEnum).sort()
   )
-  expect([...OWN_USER_READ_FIELDS].sort()).toEqual(Object.keys(userResponseSchema.shape).sort())
+  // Auth responses carry credential state for the account UI. Organization grants
+  // cover the ordinary profile fields and do not confer access to credential state.
+  const ordinaryProfile = userResponseSchema.omit({ hasPassword: true })
+  expect([...OWN_USER_READ_FIELDS].sort()).toEqual(Object.keys(ordinaryProfile.shape).sort())
   expect([...OWN_USER_UPDATE_FIELDS].sort()).toEqual(Object.keys(updateProfileSchema.shape).sort())
 })
