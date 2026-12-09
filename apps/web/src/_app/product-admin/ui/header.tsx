@@ -32,6 +32,12 @@ export function ProductAdminSiteLink({ siteOrigin }: { siteOrigin: string }) {
 export function ProductAdminHeader() {
   return (
     <AccountMenu
+      passwordOptions={{
+        actionBase: '/product-admin/auth',
+        loginHref: productAdminPath('/login'),
+        signInAgainHref: productAdminPath('/sign-in-again'),
+        forgotPasswordHref: productAdminPath('/forgot-password'),
+      }}
       logoutOptions={{ submit: actions.logout, loginHref: productAdminPath('/login') }}
     />
   )

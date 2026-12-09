@@ -192,6 +192,26 @@ See [logout semantics](reference.md#security-relevant-response-semantics).
 
 ---
 
+## Change a password from your profile
+
+1. Open the account menu and select **Profile**.
+2. Select **Change password**. Enter your current password and choose a new one.
+3. Select **Change password** to save. All browser sessions end, including this one.
+4. Sign in with the new password. On another device, refresh a protected page to see the sign-in screen.
+5. Check your account notifications for the change.
+
+If you only sign in through an external service, select **Create password** in
+your profile. Request the email for your account and follow its link to set
+your first password. You can then sign in with that password.
+
+If the connection drops, use the sign-in link on the form to try the chosen
+password. If sign-in rejects it, try the previous password once. If you still
+cannot sign in, request a [reset link](#password-reset).
+
+The authenticated change uses `POST /api/v1/auth/change-password`. See the API's
+OpenAPI reference for the request, bearer requirements and errors. The password
+attempt limit is shared with sign-in.
+
 ## Password reset
 
 This is a two-step flow: request a reset link, then use the link to set a new password.

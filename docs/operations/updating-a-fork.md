@@ -304,6 +304,42 @@ Exact behavior on a diverged Fork with its rulesets remains unverified.
 Taking every tag does not guarantee fewer conflicts. You may skip tags after reading their instructions;
 obey mandatory intermediate releases or migrations. Break a difficult update into smaller steps only when useful.
 
+## Use or move the password form in a fork
+
+After updating to a release with [profile password change](../auth/email-auth.md#change-a-password-from-your-profile),
+deploy the API and web from the same revision. The standard account menu
+includes the form. A custom menu can keep the standard profile dialog or
+place the form on an existing protected settings page.
+
+For example, render this inside your portal settings composition:
+
+```tsx
+import { ChangePasswordForm } from '@/features/auth-change-password'
+import { ClientMessages } from '@/i18n/client-message-boundary'
+
+export function PasswordSettings() {
+  return (
+    <ClientMessages namespaces={['account', 'auth']}>
+      <ChangePasswordForm className="max-w-md" />
+    </ClientMessages>
+  )
+}
+```
+
+Include only namespaces absent from the parent. Keep the existing authenticated
+layout and Query provider. The form reads the current session and uses the
+standard same-origin adapter at `POST /api/auth/change-password`. Use `className` for layout and the
+product's shared UI theme for control styling. Give multiple custom forms distinct
+`idPrefix` values so each label points to its own input. Product administration supplies
+`actionBase="/product-admin/auth"` and the existing product administration
+paths for sign-in and sign-in-again. See the [standard header](../../apps/web/src/_app/product-admin/ui/header.tsx).
+
+If your custom profile also replaces the no-password view, link to the
+existing password email flow when the current user's `hasPassword` is false.
+After deployment, verify the form in the languages your product serves.
+Sign in twice with a test account, change its password, and confirm both
+sessions end. Verify the default and custom placement if you serve both.
+
 ## Resolve common conflicts
 
 | Area                      | Preserve and verify                                                                                                                                                                                                                             |

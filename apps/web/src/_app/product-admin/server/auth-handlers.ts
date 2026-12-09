@@ -7,6 +7,7 @@ import {
 } from '@amcore/shared'
 
 import { handleBrowserBootstrap } from '@/shared/api/bff/browser-bootstrap-handler'
+import { handleChangePassword } from '@/shared/api/bff/change-password-handler'
 import { handleCredentialAuth } from '@/shared/api/bff/credential-auth-handler'
 import { handleLogout } from '@/shared/api/bff/logout-handler'
 import {
@@ -46,6 +47,8 @@ export const productAdminAuthHandlers = {
     ),
   logout: (request: Request) =>
     productWebRoute(request, 'admin-auth', (context) => handleLogout(request, context)),
+  changePassword: (request: Request) =>
+    productWebRoute(request, 'admin-auth', (context) => handleChangePassword(request, context)),
   forgotPassword: (request: Request) =>
     productWebRoute(request, 'admin-auth', (context) =>
       handlePublicAuthAction(request, {

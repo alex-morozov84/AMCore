@@ -97,6 +97,177 @@ describe('Auth (e2e)', () => {
       .expect(401)
   })
 
+  describe('change own password', () => {
+    const email = 'password-change@e2e.amcore.test'
+    const password = 'FixtureOldPassword123'
+    const nextPassword = 'FixtureNewPassword456'
+
+    async function register() {
+      return request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ email, password })
+        .expect(201)
+    }
+
+    function change(token: string, currentPassword: string, newPassword = nextPassword) {
+      return request(app.getHttpServer())
+        .post('/auth/change-password')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ currentPassword, newPassword })
+    }
+
+    it('requires the current password, shares policy, and commits only one concurrent change', async () => {
+      const first = await register()
+      const other = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email, password })
+        .expect(200)
+      const token = first.body.accessToken as string
+      const { id } = first.body.user as { id: string }
+      const reset = await app.get(TokenManagerService).generatePasswordResetToken(id)
+
+      await change(token, 'WrongFixturePassword123')
+        .expect(403)
+        .expect(({ body }) => expect(body.errorCode).toBe('INVALID_CREDENTIALS'))
+      await change(token, password, 'weak').expect(400)
+      await change(token, password, password).expect(400)
+
+      const tokens = app.get(TokenManagerService)
+      const verifyReset = tokens.verifyPasswordResetToken.bind(tokens)
+      const resetRead = deferred()
+      const releaseReset = deferred()
+      const holdingReset = jest
+        .spyOn(tokens, 'verifyPasswordResetToken')
+        .mockImplementationOnce(async (...args) => {
+          const hint = await verifyReset(...args)
+          resetRead.resolve()
+          await releaseReset.promise
+          return hint
+        })
+      const recovery = request(app.getHttpServer())
+        .post('/auth/reset-password')
+        .send({ token: reset.token, password })
+        .then((response) => response)
+      await resetRead.promise
+
+      const limiter = app.get(LoginRateLimiterService)
+      const check = limiter.check.bind(limiter)
+      const bothReached = deferred()
+      let attempts = 0
+      const barrier = jest.spyOn(limiter, 'check').mockImplementation(async (...args) => {
+        await check(...args)
+        if (++attempts === 2) bothReached.resolve()
+        await bothReached.promise
+      })
+      const cleanup = jest
+        .spyOn(app.get(SessionService), 'deleteRevokedByUserId')
+        .mockRejectedValueOnce(new Error('Fixture cleanup failure'))
+      const results = await Promise.all([
+        change(token, password),
+        change(token, password, 'FixtureAlternative789'),
+      ]).finally(() => {
+        barrier.mockRestore()
+        cleanup.mockRestore()
+        holdingReset.mockRestore()
+        releaseReset.resolve()
+      })
+      expect(results.map(({ status }) => status).sort()).toEqual([204, 409])
+      const winner = results[0]!.status === 204 ? nextPassword : 'FixtureAlternative789'
+      for (const previous of [first, other]) {
+        await request(app.getHttpServer())
+          .post('/auth/refresh')
+          .set('Cookie', `refresh_token=${extractRefreshToken(previous)}`)
+          .expect(401)
+      }
+      expect((await recovery).status).toBe(401)
+      await request(app.getHttpServer()).post('/auth/login').send({ email, password }).expect(401)
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email, password: winner })
+        .expect(200)
+      const notifications = await prisma.notification.findMany({
+        where: { recipientUserId: id, type: 'account.password_changed' },
+        include: { deliveries: true },
+      })
+      expect(notifications).toHaveLength(1)
+      expect(notifications[0]!.deliveries).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ channel: 'in_app', status: 'DELIVERED' }),
+          expect.objectContaining({ channel: 'email', status: 'SKIPPED' }),
+        ])
+      )
+      expect(await prisma.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        emailVerified: false,
+      })
+    })
+
+    it('rejects a pending change when recovery commits first', async () => {
+      const registered = await register()
+      const { id } = registered.body.user as { id: string }
+      const reset = await app.get(TokenManagerService).generatePasswordResetToken(id)
+      const recoveredPassword = 'FixtureRecoveryPassword123'
+      const limiter = app.get(LoginRateLimiterService)
+      const check = limiter.check.bind(limiter)
+      const barrier = jest.spyOn(limiter, 'check').mockImplementationOnce(async (...args) => {
+        await check(...args)
+        await request(app.getHttpServer())
+          .post('/auth/reset-password')
+          .send({ token: reset.token, password: recoveredPassword })
+          .expect(204)
+      })
+      try {
+        await change(registered.body.accessToken as string, password).expect(409)
+      } finally {
+        barrier.mockRestore()
+      }
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email, password: nextPassword })
+        .expect(401)
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email, password: recoveredPassword })
+        .expect(200)
+      expect(
+        await prisma.notification.count({
+          where: { recipientUserId: id, type: 'account.password_changed' },
+        })
+      ).toBe(1)
+    })
+
+    it('shares the sign-in attempt budget and returns Retry-After', async () => {
+      const registered = await register()
+      const token = registered.body.accessToken as string
+      const wrong = 'WrongFixturePassword123'
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await request(app.getHttpServer())
+          .post('/auth/login')
+          .send({ email, password: wrong })
+          .expect(401)
+        await change(token, wrong).expect(403)
+      }
+      await change(token, wrong).expect(403)
+      await change(token, password).expect(429).expect('Retry-After', '900')
+      await request(app.getHttpServer()).post('/auth/login').send({ email, password }).expect(429)
+      await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200)
+    })
+
+    it('refuses direct change for an account without a local password', async () => {
+      const registered = await register()
+      const { id } = registered.body.user as { id: string }
+      await prisma.user.update({ where: { id }, data: { passwordHash: null } })
+      await change(registered.body.accessToken as string, password)
+        .expect(403)
+        .expect(({ body }) => expect(body.errorCode).toBe('STEP_UP_METHOD_UNAVAILABLE'))
+      expect(await prisma.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        passwordHash: null,
+      })
+    })
+  })
+
   describe('password limiter HTTP boundary', () => {
     afterEach(() => jest.restoreAllMocks())
     it('uses a peer-verified visitor key and preserves aggregate debt on successful login', async () => {
@@ -1129,6 +1300,14 @@ describe('Auth (e2e)', () => {
       await request(app.getHttpServer())
         .get('/auth/sessions')
         .set('Authorization', `Bearer ${apiKey}`)
+        .expect(401)
+    })
+
+    it('rejects POST /auth/change-password with api key auth', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/change-password')
+        .set('Authorization', `Bearer ${apiKey}`)
+        .send({ currentPassword: 'FixtureOldPassword123', newPassword: 'FixtureNewPassword456' })
         .expect(401)
     })
 

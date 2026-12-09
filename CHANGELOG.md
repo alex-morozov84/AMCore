@@ -12,6 +12,11 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Added
+
+- Change your password in your profile. This ends all browser sessions. Accounts
+  without a local password can request a link to create one.
+
 ## [0.13.4] - 2026-12-07
 
 ### Changed

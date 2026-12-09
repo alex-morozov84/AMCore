@@ -373,19 +373,30 @@ needed. Do not replay the consumed link. See [completion failures](email-auth.md
 Already issued JWTs for never-protected independent clients retain their ordinary
 expiry. Browser and protected credentials also require the current account version.
 
+A password change commits the new hash, revokes previous sessions, and retires
+outstanding password reset links in one transaction. The new browser login
+survives cleanup of the revoked sessions. Already issued JWTs for never-protected
+independent clients retain their ordinary expiry.
+
+The change records a security notification after commit. If the process stops
+before recording it, the password can change without a notification. An
+unverified email address receives no email. The account still receives the
+in-app notification when recording succeeds.
+
 Sessions don't just expire — they can be invalidated by specific events:
 
-| Event                                  | What gets invalidated                                                                               |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Password reset                         | All sessions (every device signs out)                                                               |
-| Protected OAuth linking                | All previous sessions and pending continuations; [sign in again](oauth.md#after-successful-linking) |
-| Session revoked by user                | That specific session only                                                                          |
-| "Sign out everywhere"                  | All sessions except current                                                                         |
-| Logout                                 | Current session only                                                                                |
-| System-role change                     | All sessions of the affected user                                                                   |
-| Admin-revoked session                  | That specific session only                                                                          |
-| Admin-revoked all sessions             | All sessions of the target user                                                                     |
-| Session token expired (default 7 days) | Refused by expiry checks; physical rows swept by the cleanup job                                    |
+| Event                                                                | What gets invalidated                                                                               |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [Password change](email-auth.md#change-a-password-from-your-profile) | All browser sessions, including the current one                                                     |
+| Password reset                                                       | All sessions (every device signs out)                                                               |
+| Protected OAuth linking                                              | All previous sessions and pending continuations; [sign in again](oauth.md#after-successful-linking) |
+| Session revoked by user                                              | That specific session only                                                                          |
+| "Sign out everywhere"                                                | All sessions except current                                                                         |
+| Logout                                                               | Current session only                                                                                |
+| System-role change                                                   | All sessions of the affected user                                                                   |
+| Admin-revoked session                                                | That specific session only                                                                          |
+| Admin-revoked all sessions                                           | All sessions of the target user                                                                     |
+| Session token expired (default 7 days)                               | Refused by expiry checks; physical rows swept by the cleanup job                                    |
 
 A **system-role change** (e.g. a `SUPER_ADMIN` promotion or demotion via the
 admin API) revokes **all** of the target user's sessions, so they must

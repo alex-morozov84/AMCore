@@ -1,6 +1,7 @@
 import type {
   AvatarResponse,
   CatalogueLocale,
+  ChangePasswordInput,
   ForgotPasswordInput,
   LoginInput,
   MfaBrowserSignInPending,
@@ -75,6 +76,10 @@ export function authActions(
     logout: (contextSession?: string) =>
       apiClient.post<MessageResponse>(`${base}/logout`, undefined, {
         headers: contextSession ? { 'x-amcore-context-session': contextSession } : {},
+      }),
+    changePassword: (data: ChangePasswordInput, contextSession: string) =>
+      apiClient.post<void>(`${base}/change-password`, data, {
+        headers: { 'x-amcore-context-session': contextSession },
       }),
     forgotPassword: (data: ForgotPasswordInput) =>
       apiClient.post<MessageResponse>(`${base}/forgot-password`, data),

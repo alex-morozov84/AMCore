@@ -28,6 +28,8 @@ The product's [context](../PROJECT_CONTEXT.md#team-process) points to its chosen
 
 | I want to…                                                                               | Go to                                                                                                                                   |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Change your password from your profile                                                   | [Email authentication](auth/email-auth.md#change-a-password-from-your-profile)                                                          |
+| Move the password form to your product settings                                          | [Updating a fork](operations/updating-a-fork.md#use-or-move-the-password-form-in-a-fork)                                                |
 | Store or extend typed ordinary runtime settings                                          | [`backend/settings.md`](backend/settings.md)                                                                                            |
 | Protect a public contact form                                                            | [Runnable contact form example](backend/public-contact-forms.md)                                                                        |
 | Validate API requests and filter typed responses                                         | [`backend/schema-validation.md`](backend/schema-validation.md)                                                                          |

@@ -6,6 +6,7 @@ import { LogOut, UserRound } from 'lucide-react'
 
 import { useCurrentUser, UserAvatar } from '@/entities/user'
 import { useLogout } from '@/features/auth-logout'
+import type { AuthActionBase } from '@/shared/api/auth-api'
 import { Button } from '@/shared/ui/button'
 import {
   DropdownMenu,
@@ -27,7 +28,14 @@ import { ProfileDialog } from './ProfileDialog'
  */
 export function AccountMenu({
   logoutOptions,
+  passwordOptions,
 }: {
+  passwordOptions?: {
+    actionBase: AuthActionBase
+    loginHref: string
+    signInAgainHref: string
+    forgotPasswordHref: string
+  }
   logoutOptions?: { submit(contextSession?: string): Promise<unknown>; loginHref: string }
 } = {}) {
   const t = useTranslations('account')
@@ -77,7 +85,12 @@ export function AccountMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} finalFocus={trigger} />
+      <ProfileDialog
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
+        finalFocus={trigger}
+        {...passwordOptions}
+      />
     </>
   )
 }

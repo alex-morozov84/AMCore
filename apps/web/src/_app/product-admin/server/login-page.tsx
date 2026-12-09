@@ -15,7 +15,11 @@ import 'server-only'
 export async function ProductAdminLoginPage({
   query,
 }: {
-  query: { returnTo?: string | string[]; oauthError?: string | string[] }
+  query: {
+    returnTo?: string | string[]
+    oauthError?: string | string[]
+    passwordChanged?: string | string[]
+  }
 }) {
   // The literal route and actual host select the context before any session read.
   resolveProductWebContext(await headers(), 'admin-auth')
@@ -46,6 +50,7 @@ export async function ProductAdminLoginPage({
       oauthProviders={providers}
       oauthLinks={links}
       oauthError={query.oauthError}
+      passwordChanged={query.passwordChanged === '1'}
       publicSignupEnabled={false}
       loginForm={<ProductAdminLoginForm destination={destination} targetLocale={target?.locale} />}
     />
