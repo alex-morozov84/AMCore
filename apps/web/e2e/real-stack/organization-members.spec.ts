@@ -6,11 +6,12 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { expectNoAxeViolations } from '../shared/axe'
 import { activeTarget } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
 
 import { directApi } from './credential-containment.helpers'
 import {
-  browserCredentialRequest,
   ensureAdministrationSession,
+  signInPreparedBrowserAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
@@ -40,17 +41,9 @@ test('members: real BFF, complete draft, Enter filtering, self-warning, responsi
   test.setTimeout(180000)
   const target = activeTarget()
   const email = uniqueEmail('member-roles')
-  const registration = await browserCredentialRequest(context.request, '/api/auth/register', {
-    headers: { origin: target.origins.product },
-    data: { email, password: TEST_PASSWORD },
-  })
-  expect(registration.status()).toBe(201)
+  expect((await signInPreparedBrowserAccount(context.request, email)).status()).toBe(200)
   const login = await directApi('auth/login', { email, password: TEST_PASSWORD })
-  const org = await directApi(
-    'organizations',
-    { name: 'Member roles browser proof' },
-    login.accessToken
-  )
+  const org = prepareAdminOrganization(login.user.id, 'Member roles browser proof')
   const failures: string[] = []
   page.on('pageerror', (error) => failures.push(error.name))
   await ensureAdministrationSession(context, email)

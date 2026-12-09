@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
 import { isProductHome, messages, productPath } from '../shared/product-settings'
@@ -17,7 +18,15 @@ test('register creates an account, lands on the dashboard, logs out and authenti
   page,
 }) => {
   const email = uniqueEmail('register-logout')
-  await registerViaUi(page, email)
+  const second = SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE)
+  const registration = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/auth/register') &&
+      response.request().method() === 'POST' &&
+      response.status() === 201
+  )
+  await registerViaUi(page, email, { pageLocale: second })
+  expect((await (await registration).json()).user.locale).toBe(DEFAULT_LOCALE)
 
   await expect(page).toHaveURL(isProductHome)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(messages.dashboard.welcome)

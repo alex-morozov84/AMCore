@@ -17,7 +17,7 @@ import { embeddedFlight, serializedClientMessages } from '../shared/client-messa
 import {
   ensureAdministrationSession,
   productAdministrationOrigin,
-  registerViaUi,
+  signInPreparedAccount,
   uniqueEmail,
 } from './helpers'
 
@@ -35,7 +35,7 @@ test('sibling navigation sends new section messages without the departed section
       missing.push(entry.text())
   })
   const email = uniqueEmail('message-boundaries')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   if (PRODUCT_ADMIN_CONFIG.mode === 'host') {
     await ensureAdministrationSession(context, email)
     await page.goto(

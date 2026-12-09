@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { registerViaUi, TEST_PASSWORD, uniqueEmail } from '../real-stack/helpers'
+import { signInPreparedAccount, TEST_PASSWORD, uniqueEmail } from '../real-stack/helpers'
 import { completeMfaSignIn } from '../shared/mfa-login'
 import { isProductHome, messages, productPath } from '../shared/product-settings'
 import { activeTarget, guardedExec } from '../support/managed-target.mjs'
@@ -21,7 +21,7 @@ test('retries an unconfirmed logout for the same Console session', async ({ brow
     ignoreHTTPSErrors: true,
   })
   try {
-    await registerViaUi(await product.newPage(), email)
+    await signInPreparedAccount(await product.newPage(), email)
     setSystemRole(email, 'SUPER_ADMIN')
     const page = await console.newPage()
     await page.goto(productPath('/login'))

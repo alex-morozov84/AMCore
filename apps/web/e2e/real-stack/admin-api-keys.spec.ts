@@ -16,7 +16,7 @@ import {
 import { guardedSql } from '../support/managed-target.mjs'
 
 import { ageSessionLastAuthAt, getUserId, setSystemRole } from './admin-helpers'
-import { loginViaUi, registerViaUi, TEST_PASSWORD, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, TEST_PASSWORD, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
@@ -44,7 +44,7 @@ test('platform key discovery, captured bulk step-up, lifecycle history and respo
   page,
 }) => {
   const email = uniqueEmail('keys-admin')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)

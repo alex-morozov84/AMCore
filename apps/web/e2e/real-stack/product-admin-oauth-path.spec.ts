@@ -6,7 +6,7 @@ import { getBrowserFixture } from '../product-admin-real-stack/get-browser-fixtu
 import { productPath } from '../shared/product-settings'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
 
-import { logoutViaApi, registerViaUi, uniqueEmail } from './helpers'
+import { logoutViaApi, signInPreparedAccount, uniqueEmail } from './helpers'
 import { pauseRedis, sessionRows, sleep, waitForRedisAfterPause } from './redis-outage-support'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
@@ -29,7 +29,7 @@ for (const provider of ['apple', 'google', 'github'] as const) {
     try {
       const page = await context.newPage()
       const email = uniqueEmail(`path-${provider}`)
-      await registerViaUi(page, email)
+      await signInPreparedAccount(page, email)
       expect((await logoutViaApi(context.request, product)).status()).toBe(200)
       const seen =
         provider === 'apple'
@@ -80,7 +80,7 @@ test('google path administration started during a Redis stall waits for Redis, t
   try {
     const page = await context.newPage()
     const email = uniqueEmail('path-stall')
-    await registerViaUi(page, email)
+    await signInPreparedAccount(page, email)
     const userId = guardedSql("SELECT id FROM core.users WHERE email = :'email';", { email })
     expect((await logoutViaApi(context.request, product)).status()).toBe(200)
     const rowsBefore = sessionRows(userId)
@@ -137,7 +137,7 @@ test('google path administration callback during a Redis stall is refused, creat
   try {
     const page = await context.newPage()
     const email = uniqueEmail('path-callback-stall')
-    await registerViaUi(page, email)
+    await signInPreparedAccount(page, email)
     const userId = guardedSql("SELECT id FROM core.users WHERE email = :'email';", { email })
     expect((await logoutViaApi(context.request, product)).status()).toBe(200)
     const rowsBefore = sessionRows(userId)

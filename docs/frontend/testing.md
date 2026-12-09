@@ -182,6 +182,30 @@ Prepare a test account on the owned E2E stand when account creation is outside
 the scenario. Sign in through the product form. Keep separate browser scenarios
 for any registration and invitation paths the product supports.
 
+Keep membership and permissions next to the scenario that requires them.
+For example, the personal key inventory uses two organizations for filtering.
+The account must be able to create a key in Alpha and read its keys in Beta.
+
+```ts
+import { prepareAdminOrganization } from '../support/organization-account'
+import { preparePasswordAccount } from '../support/password-account'
+import { TEST_PASSWORD, uniqueEmail } from './helpers'
+
+// Inside the test in apps/web/e2e/real-stack/.
+const email = uniqueEmail('key-inventory')
+const userId = await preparePasswordAccount(email, TEST_PASSWORD)
+const alpha = prepareAdminOrganization(userId, 'Alpha keys')
+const beta = prepareAdminOrganization(userId, 'Beta keys')
+```
+
+Replace these fixture calls where your fork provisions accounts or assigns
+organization access differently. Use the resulting IDs to seed and select the
+test records. For the inventory, grant the product's create permission in Alpha.
+For the nested organization picker in `own-api-keys.spec.ts`, grant access to
+both organizations on the default locale. Check the actual organization options
+after sign-in. In path mode, use a session on the product origin. In host mode,
+use `ensureAdministrationSession` to sign in on the administration origin.
+
 Use the product's actual public and protected screens for security checks.
 For a protected home, check guest access to the home and to a second protected
 route in separate contexts. Use the sign-in screen for the guest CSP check.

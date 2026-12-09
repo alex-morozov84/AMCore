@@ -13,7 +13,7 @@ import {
 export async function preparePasswordAccount(
   email: string,
   password: string,
-  options: { name?: string; locale?: CatalogueLocale } = {}
+  options: { name?: string; locale?: CatalogueLocale; emailVerified?: boolean } = {}
 ) {
   const target = activeTarget()
   if (target.purpose !== 'e2e' || !email.endsWith('@e2e.amcore.test')) {
@@ -26,8 +26,15 @@ export async function preparePasswordAccount(
   const id = `c${randomUUID().replaceAll('-', '').slice(0, 24)}`
   guardedSql(
     `INSERT INTO core.users (id,email,"emailCanonical","emailVerified","passwordHash",locale,name,"updatedAt")
-     VALUES (:'id',:'email',:'email',true,:'hash',:'locale',NULLIF(:'name',''),now());`,
-    { id, email, hash, locale: options.locale ?? DEFAULT_LOCALE, name: options.name ?? '' }
+     VALUES (:'id',:'email',:'email',:'verified'::boolean,:'hash',:'locale',NULLIF(:'name',''),now());`,
+    {
+      id,
+      email,
+      hash,
+      locale: options.locale ?? DEFAULT_LOCALE,
+      name: options.name ?? '',
+      verified: String(options.emailVerified ?? true),
+    }
   )
   return id
 }

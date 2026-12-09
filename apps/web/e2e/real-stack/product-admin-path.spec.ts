@@ -18,7 +18,7 @@ import {
   ensureAdministrationSession,
   logoutViaApi,
   productAdministrationOrigin,
-  registerViaUi,
+  signInPreparedAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
@@ -42,7 +42,7 @@ test('path administration shares website login/logout and preserves a localized 
   const admin = (locale: typeof DEFAULT_LOCALE, suffix: string) =>
     localizedFrontendUrl(origin, locale, productAdminPath(suffix))
   const email = uniqueEmail('path-admin')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   await ensureAdministrationSession(context, email)
   await page.goto(admin(DEFAULT_LOCALE, '/login'))
   await expect(

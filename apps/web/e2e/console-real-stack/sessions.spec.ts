@@ -5,7 +5,12 @@ import { activeTarget } from '../support/managed-target.mjs'
 const standTarget = activeTarget()
 import { expect, test } from '@playwright/test'
 
-import { loginViaUi, registerViaUi, TEST_PASSWORD, uniqueEmail } from '../real-stack/helpers'
+import {
+  loginViaUi,
+  signInPreparedAccount,
+  TEST_PASSWORD,
+  uniqueEmail,
+} from '../real-stack/helpers'
 import { guardedExec, guardedSql } from '../support/managed-target.mjs'
 
 import { ageSessionLastAuthAt, setSystemRole } from './helpers'
@@ -24,10 +29,10 @@ test('host session helper preserves current UA on actual vault rotation; Session
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await registerViaUi(productPage, email)
+  await signInPreparedAccount(productPage, email)
   await expect(productPage).toHaveURL(isProductHome)
   await product.clearCookies()
-  await registerViaUi(productPage, target)
+  await signInPreparedAccount(productPage, target)
   await expect(productPage).toHaveURL(isProductHome)
   setSystemRole(email, 'SUPER_ADMIN')
   const admin = await browser.newContext({

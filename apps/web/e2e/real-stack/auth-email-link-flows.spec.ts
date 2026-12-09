@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { isProductHome, messages, productPath } from '../shared/product-settings'
 
-import { registerViaUi, uniqueEmail } from './helpers'
+import { signInPreparedAccount, uniqueEmail } from './helpers'
 
 /**
  * The four email-link auth flows (Track 9 PR4): `forgot-password`,
@@ -18,7 +18,7 @@ import { registerViaUi, uniqueEmail } from './helpers'
 
 test('forgot-password shows the same success message for an existing account', async ({ page }) => {
   const email = uniqueEmail('forgot-password-existing')
-  await registerViaUi(page, email, { name: 'E2E Test' })
+  await signInPreparedAccount(page, email, { name: 'E2E Test' })
   await expect(page).toHaveURL(isProductHome)
 
   await page.goto(productPath('/forgot-password'))
