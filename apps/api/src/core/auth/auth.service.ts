@@ -6,6 +6,7 @@ import { PinoLogger } from 'nestjs-pino'
 
 import type {
   CatalogueLocale,
+  ChangePasswordInput,
   InvitedRegisterInput,
   LoginPublication,
   RegisterInput,
@@ -61,6 +62,11 @@ import {
 } from './mfa/mfa-registration-publication.js'
 import { lockMfaAccounts } from './mfa/mfa-transaction.js'
 import { PasswordStepUpService } from './password-step-up.service.js'
+import {
+  capturePasswordStepUp,
+  lockPasswordStepUp,
+  samePasswordSnapshot,
+} from './password-step-up-authority.js'
 import { prepareRegistrationMail, type RegistrationMail } from './registration-mail.js'
 import { SessionService } from './session.service.js'
 import { TokenService } from './token.service.js'
@@ -557,6 +563,65 @@ export class AuthService {
     this.logger.info({ userId }, 'Password reset successfully')
   }
 
+  async changePassword(
+    principal: RequestPrincipal,
+    input: ChangePasswordInput,
+    ip: string
+  ): Promise<void> {
+    const source = capturePasswordStepUp(principal)
+    const options = { maxWait: 2000, timeout: 4000 }
+    const before = await this.prisma.$transaction((tx) => lockPasswordStepUp(tx, source), options)
+    const { id, emailCanonical, passwordHash } = before.user
+    if (!passwordHash)
+      throw new AppException('No local password', 403, AuthErrorCode.STEP_UP_METHOD_UNAVAILABLE)
+
+    await this.loginRateLimiter.check(emailCanonical, ip)
+    if (!(await argon2.verify(passwordHash, input.currentPassword))) {
+      await this.loginRateLimiter.consume(emailCanonical, ip)
+      throw new AppException('Invalid current password', 403, AuthErrorCode.INVALID_CREDENTIALS)
+    }
+    await this.loginRateLimiter.reset(emailCanonical, ip)
+    const newHash = await argon2.hash(input.newPassword)
+    const changedAt = await this.prisma.$transaction(async (tx) => {
+      const current = await lockPasswordStepUp(tx, source, 'change-password').catch(
+        (error: unknown) => {
+          if (error instanceof AppException && error.errorCode === AuthErrorCode.STEP_UP_REQUIRED)
+            throw new AppException('Session changed', 409, AuthErrorCode.SESSION_CHANGED)
+          throw error
+        }
+      )
+      if (!samePasswordSnapshot(before, current))
+        throw new AppException('Session changed', 409, AuthErrorCode.SESSION_CHANGED)
+      await tx.user.update({ where: { id }, data: { passwordHash: newHash } })
+      await this.tokenManager.invalidateLocked(tx, id, 'password-reset')
+      await advanceAccountSecurity(tx, id)
+      return current.at
+    }, options)
+    await this.finishPasswordChange(id, changedAt, randomUUID())
+  }
+
+  private async finishPasswordChange(
+    userId: string,
+    changedAt: Date,
+    operationId: string
+  ): Promise<void> {
+    try {
+      await this.sessionService.deleteRevokedByUserId(userId)
+    } catch {
+      this.logger.warn({ userId }, 'Revoked session cleanup failed after password change')
+    }
+    try {
+      await this.notifications.notify({
+        recipientUserId: userId,
+        type: 'account.password_changed',
+        payload: { changedAt: changedAt.toISOString() },
+        idempotencyKey: `account.password_changed:${operationId}`,
+      })
+    } catch {
+      this.logger.warn({ userId }, 'Failed to emit password-changed notification')
+    }
+  }
+
   /** Verify email address using token */
   async verifyEmail(token: string, frontend?: BrowserFrontendContext): Promise<void> {
     const { userId } = await this.tokenManager.verifyEmailVerificationToken(token, frontend)
@@ -627,6 +692,7 @@ export class AuthService {
     id: string
     email: string
     emailVerified: boolean
+    passwordHash: string | null
     name: string | null
     avatarKey: string | null
     phone: string | null
@@ -639,6 +705,7 @@ export class AuthService {
       id: user.id,
       email: user.email,
       emailVerified: user.emailVerified,
+      hasPassword: Boolean(user.passwordHash),
       name: user.name,
       avatarUrl: avatarUrlOf(this.storage, user.avatarKey),
       phone: user.phone,

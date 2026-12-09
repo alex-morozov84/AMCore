@@ -795,6 +795,7 @@ describe('AuthService', () => {
         id: mockUser.id,
         email: mockUser.email,
         emailVerified: mockUser.emailVerified,
+        hasPassword: true,
         name: mockUser.name,
         avatarUrl: null,
         phone: mockUser.phone,

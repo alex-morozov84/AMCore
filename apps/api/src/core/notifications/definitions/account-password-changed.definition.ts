@@ -14,8 +14,8 @@ import { passwordChangedCopy, passwordChangedEmailCopy } from './account-notific
 /**
  * Starter security notification: the account password was changed (Arc B — the first
  * definition with an external channel and a mandatory delivery). Emitted after a
- * successful password reset; the reset also promotes `emailVerified`, so the verified-
- * only email resolver always materializes this alert (see `auth.service.resetPassword`).
+ * successful password change or reset. Only a verified email address receives
+ * the email delivery; the in-app alert is available to every recipient.
  */
 
 /**

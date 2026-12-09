@@ -3,10 +3,17 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { appleBrowserFixture } from '../product-admin-real-stack/apple-browser-fixture'
 import { getBrowserFixture } from '../product-admin-real-stack/get-browser-fixture'
-import { productPath } from '../shared/product-settings'
+import { isProductHome, messages, productPath } from '../shared/product-settings'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
+import { openSecretMail } from '../support/secret-mail'
 
-import { logoutViaApi, signInPreparedAccount, uniqueEmail } from './helpers'
+import {
+  loginViaUi,
+  logoutViaApi,
+  signInPreparedAccount,
+  TEST_PASSWORD,
+  uniqueEmail,
+} from './helpers'
 import { pauseRedis, sessionRows, sleep, waitForRedisAfterPause } from './redis-outage-support'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
@@ -171,3 +178,67 @@ test('google path administration callback during a Redis stall is refused, creat
     await context.close().catch(() => undefined)
   }
 })
+
+test('OAuth can create a first password by email and change it in a relocated form', async ({
+  page,
+  context,
+}) => {
+  const { product } = activeTarget().origins
+  const email = uniqueEmail('oauth-first-password')
+  const seen = await getBrowserFixture(context, product, email, 'google', 'site')
+  await page.goto(productPath('/login'))
+  await page.evaluate((href) => window.location.assign(href), `${product}/api/auth/oauth/google`)
+  await page.waitForURL(isProductHome)
+  expect(seen()).toBe(true)
+
+  await openAccountProfile(page)
+  await page.getByRole('link', { name: messages.account.createPassword }).click()
+  await page.waitForURL((url) => url.pathname === productPath('/forgot-password'))
+  await page.getByRole('textbox', { name: messages.auth.email, exact: true }).fill(email)
+  await page.getByRole('button', { name: messages.auth.sendResetLink }).click()
+  await expect(page.getByText(messages.auth.forgotPasswordSuccess)).toBeVisible()
+  await openSecretMail(page, email, 'reset-password', product, {
+    pathname: productPath('/reset-password'),
+    phrase: '/reset-password?token=',
+  })
+  const firstPassword = page.getByLabel(messages.auth.newPassword, { exact: true })
+  await expect(page.locator('form').filter({ has: firstPassword })).toHaveAttribute(
+    'method',
+    'post'
+  )
+  await firstPassword.fill(TEST_PASSWORD)
+  await page.getByRole('button', { name: messages.auth.resetPasswordSubmit }).click()
+  await expect(page.getByText(messages.auth.resetPasswordSuccess)).toBeVisible()
+  expect(new URL(page.url()).searchParams.has('password')).toBe(false)
+  expect((await page.request.get('/api/auth/me')).status()).toBe(401)
+
+  await loginViaUi(page, email)
+  await page.waitForURL(isProductHome)
+  await openAccountProfile(page)
+  await expect(page.getByRole('button', { name: messages.account.changePassword })).toBeVisible()
+
+  const fixture = productPath('/settings/e2e-password-form')
+  await page.goto(fixture)
+  const current = page.getByLabel(messages.account.currentPassword, { exact: true })
+  await expect(current).toHaveAttribute('id', 'fork-password-currentPassword')
+  await expect(page.locator('form').filter({ has: current })).toHaveClass(/rounded-lg/)
+  await expect(page.getByText(messages.account.passwordChangeSignOut)).toBeVisible()
+  await current.fill(TEST_PASSWORD)
+  const chosen = 'FixtureRelocatedPassword456'
+  await page.getByLabel(messages.auth.newPassword, { exact: true }).fill(chosen)
+  await page.getByRole('button', { name: messages.account.changePassword }).click()
+  await expect(page.getByText(messages.auth.passwordChangedSignIn)).toBeVisible()
+  expect((await page.request.get('/api/auth/me')).status()).toBe(401)
+
+  await page.goto(fixture)
+  await page.waitForURL((url) => url.pathname === productPath('/login'))
+  await page.getByRole('textbox', { name: messages.auth.email, exact: true }).fill(email)
+  await page.getByLabel(messages.auth.password, { exact: true }).fill(chosen)
+  await page.getByRole('button', { name: messages.auth.login, exact: true }).click()
+  await page.waitForURL(isProductHome)
+})
+
+async function openAccountProfile(page: Page) {
+  await page.getByRole('button', { name: new RegExp(messages.account.menuLabel) }).click()
+  await page.getByRole('menuitem', { name: messages.account.profile }).click()
+}

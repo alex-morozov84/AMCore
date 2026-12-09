@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals'
 import type { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
@@ -14,6 +15,7 @@ import { hashOAuthStateNonce } from '../src/core/auth/oauth/oauth-nonce'
 import { type OAuthStateData, OAuthStateService } from '../src/core/auth/oauth/oauth-state.service'
 import { OAuthProviderFactory } from '../src/core/auth/oauth/providers/oauth-provider.factory'
 import type { OAuthProvider } from '../src/core/auth/oauth/providers/oauth-provider.interface'
+import { EmailService } from '../src/infrastructure/email/index.js'
 import type { PrismaService } from '../src/prisma'
 
 import { cleanDatabase, type E2ETestContext, setupE2ETest, teardownE2ETest } from './helpers'
@@ -295,7 +297,7 @@ describe('OAuth (e2e)', () => {
       expect(refreshCookie).toContain('Path=/')
     })
 
-    it('should exchange valid ticket with refresh cookie for access token', async () => {
+    it('exchanges a ticket and lets an OAuth-only account set its first password by email', async () => {
       const state = 'valid-state-exchange'
       await seedState(state, {
         provider: 'google',
@@ -322,10 +324,50 @@ describe('OAuth (e2e)', () => {
       expect(exchangeRes.body.accessToken).toEqual(expect.any(String))
       expect(exchangeRes.body.accessToken.split('.')).toHaveLength(3)
       expect(await prisma.authSessionFamily.count()).toBe(1)
-      await request(app.getHttpServer())
+      const authorization = `Bearer ${exchangeRes.body.accessToken}`
+      const profile = await request(app.getHttpServer())
         .get('/auth/me')
-        .set('Authorization', `Bearer ${exchangeRes.body.accessToken}`)
+        .set('Authorization', authorization)
         .expect(200)
+      expect(profile.body.user.hasPassword).toBe(false)
+      const email = 'oauth-user@example.com'
+      const password = 'FixtureFirstPassword123'
+      const deliver = jest
+        .spyOn(app.get(EmailService), 'sendPasswordResetEmail')
+        .mockResolvedValue(undefined)
+      try {
+        await request(app.getHttpServer())
+          .post('/auth/forgot-password')
+          .set('Authorization', authorization)
+          .send({ email })
+          .expect(200)
+        expect(deliver).toHaveBeenCalledTimes(1)
+        const token = new URL(deliver.mock.calls[0]![1].resetUrl).searchParams.get('token')
+        expect(token).toEqual(expect.any(String))
+        await request(app.getHttpServer())
+          .post('/auth/reset-password')
+          .send({ token, password })
+          .expect(204)
+        await request(app.getHttpServer())
+          .post('/auth/reset-password')
+          .send({ token, password })
+          .expect(401)
+      } finally {
+        deliver.mockRestore()
+      }
+      await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .set('Cookie', refreshCookie)
+        .expect(401)
+      const login = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email, password })
+        .expect(200)
+      const updated = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${login.body.accessToken}`)
+        .expect(200)
+      expect(updated.body.user.hasPassword).toBe(true)
     })
 
     it('should reject replay of the same ticket', async () => {

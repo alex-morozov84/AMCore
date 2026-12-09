@@ -3,6 +3,7 @@ import { AuthErrorCode, type RequestPrincipal } from '@amcore/shared'
 import { AppException } from '../../common/exceptions/index.js'
 import type { AuthSessionFamily, Prisma, User } from '../../generated/prisma/client.js'
 
+import { lockAuthMailTokens } from './auth-mail-token-lock.js'
 import type { BrowserRequestBinding } from './mfa/browser-binding.js'
 import { requireMfaAdmission } from './mfa/mfa-admission-result.js'
 import { MfaAuthorityReader } from './mfa/mfa-authority-reader.service.js'
@@ -37,7 +38,8 @@ export function passwordStepUpRequired(source: PasswordStepUpSource): AppExcepti
 /** Same source before/after password work. Family liveness never depends on an old SID row. */
 export async function lockPasswordStepUp(
   tx: Prisma.TransactionClient,
-  source: PasswordStepUpSource
+  source: PasswordStepUpSource,
+  operation: 'verify' | 'change-password' = 'verify'
 ): Promise<PasswordStepUpSnapshot> {
   const { principal, browser } = source
   if (principal.type !== 'jwt' || !principal.sid) throw passwordStepUpRequired(source)
@@ -46,7 +48,12 @@ export async function lockPasswordStepUp(
     await tx.$queryRaw`SELECT id FROM core.browser_auth_contexts WHERE id = ${browser.contextId} FOR UPDATE`
   await lockMfaAccounts(tx, [principal.sub])
   if (!principal.fid) await assertLegacySession(tx, source)
-  await tx.$queryRaw`SELECT id FROM core.users WHERE id = ${principal.sub} FOR SHARE`
+  if (operation === 'change-password') {
+    await lockAuthMailTokens(tx, principal.sub)
+    await tx.$queryRaw`SELECT id FROM core.users WHERE id = ${principal.sub} FOR UPDATE`
+  } else {
+    await tx.$queryRaw`SELECT id FROM core.users WHERE id = ${principal.sub} FOR SHARE`
+  }
   const user = await tx.user.findUnique({ where: { id: principal.sub } })
   if (!user) throw passwordStepUpRequired(source)
   requireMfaAdmission(

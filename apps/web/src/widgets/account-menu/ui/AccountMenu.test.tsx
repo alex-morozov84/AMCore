@@ -20,6 +20,9 @@ vi.mock('next-intl', () => ({
 vi.mock('@/shared/lib/route-progress/use-route-progress-router', () => ({
   useRouteProgressRouter: () => ({ push }),
 }))
+vi.mock('@/shared/ui/route-progress-link', () => ({
+  RouteProgressLink: 'a',
+}))
 vi.mock('@/shared/api', () => ({
   authApi: { getMe: vi.fn(), logout: vi.fn(), uploadAvatar: vi.fn(), deleteAvatar: vi.fn() },
 }))
@@ -69,6 +72,14 @@ describe('AccountMenu', () => {
     expect(trigger).toHaveTextContent('Ada Lovelace')
     await userEvent.click(trigger)
     expect(await screen.findByText('ada@example.test')).toBeInTheDocument()
+  })
+
+  it('offers the email flow when the signed-in account has no password', async () => {
+    renderMenu({ ...ada, hasPassword: false })
+    await userEvent.click(screen.getByRole('button', { name: /account\.menuLabel/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'account.profile' }))
+    const link = await screen.findByRole('link', { name: 'account.createPassword' })
+    expect(link).toHaveAttribute('href', '/forgot-password')
   })
 
   it('falls back to the email when the user has no name', async () => {

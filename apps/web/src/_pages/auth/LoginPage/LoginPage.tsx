@@ -10,6 +10,7 @@ interface LoginPageProps {
   oauthProviders: string[]
   /** The raw `?oauthError=` query value — see `OAuthErrorAlert` for normalization/allowlisting. */
   oauthError?: string | string[]
+  passwordChanged?: boolean
   publicSignupEnabled?: boolean | null
   loginForm?: ReactNode
   oauthLinks?: Partial<Record<'google' | 'github' | 'apple', string>>
@@ -19,6 +20,7 @@ interface LoginPageProps {
 export function LoginPage({
   oauthProviders,
   oauthError,
+  passwordChanged,
   publicSignupEnabled = true,
   loginForm,
   oauthLinks,
@@ -35,6 +37,11 @@ export function LoginPage({
         <CardDescription>{t('loginSubtitle')}</CardDescription>
       </CardHeader>
       <CardContent>
+        {passwordChanged && (
+          <p role="status" className="mb-4 text-sm">
+            {t('passwordChangedSignIn')}
+          </p>
+        )}
         <OAuthErrorAlert code={oauthError} className="mb-4" />
         <OAuthSection providers={oauthProviders} links={oauthLinks} />
         {loginForm ?? <LoginForm />}

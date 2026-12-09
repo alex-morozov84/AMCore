@@ -86,6 +86,7 @@ const EXPECTED: Record<string, Expected> = {
   'delete /auth/sessions/{sessionId}': { status: '204', kind: 'none' },
   'delete /auth/sessions': { status: '204', kind: 'none' },
   'post /auth/forgot-password': { status: '200', kind: 'json' },
+  'post /auth/change-password': { status: '204', kind: 'none' },
   'post /auth/reset-password': { status: '204', kind: 'none' },
   'post /auth/verify-email': { status: '204', kind: 'none' },
   'post /auth/resend-verification': { status: '200', kind: 'json' },
@@ -335,6 +336,23 @@ describe('OpenAPI success surface (e2e)', () => {
       expect(responses['429']).toBeDefined()
       expect(responses['503']).toBeDefined()
     }
+  })
+
+  it('documents password change validation and the shared limiter response', () => {
+    const operation = document.paths['/auth/change-password']!.post!
+    expect(operation.security).toEqual([{ bearer: [] }])
+    expect(operation.requestBody).toMatchObject({
+      required: true,
+      content: {
+        'application/json': { schema: { $ref: expect.stringContaining('ChangePasswordDto') } },
+      },
+    })
+    expect(Object.keys(operation.responses)).toEqual(
+      expect.arrayContaining(['204', '400', '401', '403', '409', '429', '503'])
+    )
+    expect(operation.responses['429']).toMatchObject({
+      headers: { 'Retry-After': { schema: { type: 'integer' } } },
+    })
   })
 
   it('documents credential-free partial step-up separately from a complete token response', () => {

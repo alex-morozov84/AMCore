@@ -15,13 +15,13 @@ export default async function Login({
   searchParams,
 }: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ oauthError?: string | string[] }>
+  searchParams: Promise<{ oauthError?: string | string[]; passwordChanged?: string | string[] }>
 }) {
   const locale = await resolveLocaleParam(params)
   setRequestLocale(locale)
   await redirectIfAuthenticated(locale)
 
-  const [oauthProviders, { oauthError }, publicSignupEnabled] = await Promise.all([
+  const [oauthProviders, { oauthError, passwordChanged }, publicSignupEnabled] = await Promise.all([
     getOAuthProviders(),
     searchParams,
     getPublicSignupPolicy(),
@@ -31,6 +31,7 @@ export default async function Login({
     <LoginPage
       oauthProviders={oauthProviders}
       oauthError={oauthError}
+      passwordChanged={passwordChanged === '1'}
       publicSignupEnabled={publicSignupEnabled}
     />
   )

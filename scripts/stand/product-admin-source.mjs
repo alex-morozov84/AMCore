@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { productAdminEdgeFiles, renderProductAdminEdge } from '../lib/product-admin-edge.mjs'
@@ -24,7 +24,10 @@ export async function prepareProductAdminSource(m) {
     config.mode = 'path'
     await writeFile(path, JSON.stringify(config, null, 2) + '\n')
     productAdminEdgeFiles(m.snapshot, true)
-    if (pathOAuth) await prepareAppleOAuthFixture(m)
+    if (pathOAuth) {
+      await prepareAppleOAuthFixture(m)
+      await addPasswordFormFixture(m.snapshot)
+    }
     return
   }
   if (productAdminProfiles.includes(m.fixtureProfile)) {
@@ -67,4 +70,22 @@ ${consoleBlock}
 `
   await writeFile(join(m.snapshot, 'docker/caddy/Caddyfile.product-admin-stand'), content)
   await prepareAppleOAuthFixture(m)
+}
+
+async function addPasswordFormFixture(snapshot) {
+  const page = join(snapshot, 'apps/web/src/app/[locale]/(dashboard)/settings/e2e-password-form')
+  await mkdir(page, { recursive: true })
+  await writeFile(
+    join(page, 'page.tsx'),
+    `import { ChangePasswordForm } from '@/features/auth-change-password'
+import { requireSession } from '@/shared/api/bff/dal'
+
+export const dynamic = 'force-dynamic'
+
+export default async function PasswordFormFixture() {
+  await requireSession()
+  return <ChangePasswordForm className="max-w-md rounded-lg border p-6" idPrefix="fork-password" />
+}
+`
+  )
 }

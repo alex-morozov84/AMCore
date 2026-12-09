@@ -73,6 +73,7 @@ import { Auth } from './decorators/auth.decorator.js'
 import { CurrentUser } from './decorators/current-user.decorator.js'
 import {
   AvatarResponseDto,
+  ChangePasswordDto,
   ForgotPasswordDto,
   LoginDto,
   MessageResponseDto,
@@ -648,6 +649,37 @@ export class AuthController {
       userId,
       currentHash,
       browserSessionContext(req)?.binding ?? null
+    )
+  }
+
+  @Post('change-password')
+  @Auth(AuthType.Bearer)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiBody({ type: ChangePasswordDto })
+  @ApiOperation({ summary: 'Change the signed-in user’s local password' })
+  @ApiNoContentResponse({ description: 'Password changed and previous sessions revoked' })
+  @ApiResponse({ status: 400, description: 'Password validation failed' })
+  @ApiResponse({ status: 401, description: 'Invalid or missing bearer session' })
+  @ApiResponse({
+    status: 403,
+    description: 'INVALID_CREDENTIALS, STEP_UP_METHOD_UNAVAILABLE, or forbidden authorization',
+  })
+  @ApiConflictResponse({ description: 'SESSION_CHANGED' })
+  @ApiTooManyRequestsResponse({
+    description: 'RATE_LIMIT_EXCEEDED',
+    headers: { 'Retry-After': { schema: { type: 'integer' } } },
+  })
+  @ApiServiceUnavailableResponse({ description: 'Shared login protection unavailable' })
+  async changePassword(
+    @CurrentUser() principal: RequestPrincipal,
+    @Body({ schema: ChangePasswordDto.schema }) dto: ChangePasswordDto,
+    @Req() req: Request
+  ): Promise<void> {
+    await this.authService.changePassword(
+      principal,
+      dto,
+      resolveVerifiedVisitorIp(req, this.env) ?? req.ip ?? req.socket?.remoteAddress ?? ''
     )
   }
 

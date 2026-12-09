@@ -604,6 +604,7 @@ export class OAuthService {
       id: user.id,
       email: user.email,
       emailVerified: user.emailVerified,
+      hasPassword: Boolean(user.passwordHash),
       name: user.name,
       avatarUrl: avatarUrlOf(this.storage, user.avatarKey),
       phone: user.phone,

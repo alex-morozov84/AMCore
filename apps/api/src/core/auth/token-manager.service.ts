@@ -136,7 +136,8 @@ export class TokenManagerService {
     })
   }
 
-  private async invalidateLocked(
+  /** Caller holds the common user auth-mail lock. */
+  async invalidateLocked(
     tx: Prisma.TransactionClient,
     userId: string,
     type: TokenType

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import {
+  AuthErrorCode,
   type CatalogueLocale,
   classifyStoredLocale,
   DEFAULT_LOCALE,
@@ -79,9 +80,11 @@ export const timezoneSchema = z.string().refine((tz) => {
 // ===========================================
 
 /** Registration request */
+const newPasswordPolicy = z.string().min(8).regex(/[A-Z]/).regex(/[0-9]/)
+
 export const registerSchema = z.object({
   email: emailInputSchema,
-  password: z.string().min(8).regex(/[A-Z]/).regex(/[0-9]/),
+  password: newPasswordPolicy,
   // Optional means the field may be omitted — an empty string is not the
   // same thing and would otherwise fail this same field's own `min(2)`,
   // which is exactly the state a form's default `name: ''` starts in.
@@ -119,10 +122,20 @@ export const updateProfileSchema = z.object({
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 
 /** Change password request */
-export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1),
-  newPassword: z.string().min(8).regex(/[A-Z]/).regex(/[0-9]/),
-})
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1),
+    newPassword: newPasswordPolicy,
+  })
+  .superRefine(({ currentPassword, newPassword }, context) => {
+    if (newPassword === currentPassword) {
+      context.addIssue({
+        code: 'custom',
+        path: ['newPassword'],
+        params: { errorCode: AuthErrorCode.PASSWORD_UNCHANGED },
+      })
+    }
+  })
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
 
@@ -136,7 +149,7 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>
 /** Reset password request */
 export const resetPasswordSchema = z.object({
   token: z.string().length(64), // 64-char crypto token
-  password: z.string().min(8).regex(/[A-Z]/).regex(/[0-9]/),
+  password: newPasswordPolicy,
 })
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>
@@ -185,6 +198,7 @@ export const userResponseSchema = z.object({
   id: z.string(),
   email: z.email(),
   emailVerified: z.boolean(),
+  hasPassword: z.boolean().optional(),
   name: z.string().nullable(),
   avatarUrl: z
     .string()
