@@ -22,18 +22,21 @@ export const TEST_PASSWORD = 'Test1234Secure'
 export async function signInPreparedAccount(
   page: Page,
   email: string,
-  options: { name?: string } = {}
+  options: Pick<
+    NonNullable<Parameters<typeof preparePasswordAccount>[2]>,
+    'name' | 'emailVerified'
+  > = {}
 ) {
   await preparePasswordAccount(email, TEST_PASSWORD, options)
   await loginViaUi(page, email)
+  await page.waitForURL(isProductHome)
 }
 
 /**
  * `name` is genuinely optional (`registerSchema`, `packages/shared`) — the
  * name field is left blank when `options.name` is omitted, exercising the
  * real optional-field contract end to end. `register-and-logout.spec.ts`
- * does exactly that; the other specs pass a name because filling it isn't
- * what they're testing.
+ * does exactly that.
  */
 export async function registerViaUi(
   page: Page,
@@ -114,7 +117,7 @@ export function productAdministrationOrigin(): string {
   return staff
 }
 
-/** Registration signs into the site; host administration must establish its own real session. */
+/** Host administration needs its own real session in addition to the product session. */
 export async function ensureAdministrationSession(context: BrowserContext, email: string) {
   if (PRODUCT_ADMIN_CONFIG.mode === 'path') return
   const origin = productAdministrationOrigin()
@@ -172,6 +175,15 @@ export async function postBrowserCredentials(
   return browserCredentialRequest(request, path, {
     headers: { Origin: origin },
     data,
+  })
+}
+
+/** Publish a real browser session without depending on public signup. */
+export async function signInPreparedBrowserAccount(request: APIRequestContext, email: string) {
+  await preparePasswordAccount(email, TEST_PASSWORD)
+  return postBrowserCredentials(request, activeTarget().origins.product, '/api/auth/login', {
+    email,
+    password: TEST_PASSWORD,
   })
 }
 

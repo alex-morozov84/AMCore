@@ -5,7 +5,12 @@ import { activeTarget } from '../support/managed-target.mjs'
 const standTarget = activeTarget()
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test'
 
-import { loginViaUi, registerViaUi, TEST_PASSWORD, uniqueEmail } from '../real-stack/helpers'
+import {
+  loginViaUi,
+  signInPreparedAccount,
+  TEST_PASSWORD,
+  uniqueEmail,
+} from '../real-stack/helpers'
 
 import { ageSessionLastAuthAt, countLiveSessions, setSystemRole } from './helpers'
 
@@ -15,7 +20,7 @@ async function registerOnProduct(browser: Browser, email: string): Promise<void>
     ignoreHTTPSErrors: true,
   })
   const page = await product.newPage()
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   await expect(page).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )

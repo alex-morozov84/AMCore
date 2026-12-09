@@ -4,7 +4,7 @@ import { expectNoAxeViolations, scanAccessibility } from '../../shared/axe'
 import { requirePathConsole } from '../../shared/console-applicability'
 import { consolePath, isProductHome, messages, translate } from '../../shared/product-settings'
 import { setSystemRole } from '../admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from '../helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from '../helpers'
 import { holdSessionRefetch, waitForSessionTransitions } from '../sessions-readability'
 
 requirePathConsole()
@@ -17,7 +17,7 @@ for (const theme of ['light', 'dark']) {
       await page.setViewportSize({ width: mobile ? 390 : 1280, height: 900 })
       await page.addInitScript((value) => localStorage.setItem('amcore-theme', value), theme)
       const email = uniqueEmail('contrast-admin')
-      await registerViaUi(page, email, { name: email })
+      await signInPreparedAccount(page, email, { name: email })
       await expect(page).toHaveURL(isProductHome)
       setSystemRole(email, 'SUPER_ADMIN')
       await page.context().clearCookies()

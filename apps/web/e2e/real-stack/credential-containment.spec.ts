@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { isProductHome, productPath } from '../shared/product-settings'
+import { prepareAdminOrganization } from '../support/organization-account'
 
 import { directApi, proveOwnedRefresh, rawWebRequest } from './credential-containment.helpers'
 import { loginViaUi, registerViaUi, signOutViaUi, TEST_PASSWORD, uniqueEmail } from './helpers'
@@ -127,11 +128,7 @@ test('user-only auth, authenticated denial, internal refresh and direct org API 
     await safeJson(alias)
     // Node fetch keeps direct API JWT fixtures out of browser traces.
     const auth = await directApi('auth/login', { email, password: TEST_PASSWORD })
-    const org = await directApi(
-      'organizations',
-      { name: 'Containment fixture', slug: `containment-${Date.now()}` },
-      auth.accessToken
-    )
+    const org = prepareAdminOrganization(user.id, 'Containment fixture')
     const switched = await directApi(`organizations/${org.id}/switch`, {}, auth.accessToken)
     const read = await directApi(`organizations/${org.id}`, undefined, switched.accessToken)
     expect(read.id).toBe(org.id)

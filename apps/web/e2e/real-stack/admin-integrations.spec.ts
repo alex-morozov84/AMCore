@@ -6,8 +6,8 @@ import { requirePathConsole } from '../shared/console-applicability'
 import { completeMfaStepUp } from '../shared/mfa-login'
 import { consolePath, isProductHome, messages, messagesForLocale } from '../shared/product-settings'
 
-import { ageSessionLastAuthAt, setEmailVerified, setSystemRole } from './admin-helpers'
-import { loginViaUi, registerViaUi, TEST_PASSWORD, uniqueEmail } from './helpers'
+import { ageSessionLastAuthAt, setSystemRole } from './admin-helpers'
+import { loginViaUi, signInPreparedAccount, TEST_PASSWORD, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
@@ -22,9 +22,8 @@ const ROWS = [
 
 async function signInAsOperator(page: Page, prefix: string, verified = true) {
   const email = uniqueEmail(prefix)
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email, { emailVerified: verified })
   setSystemRole(email, 'SUPER_ADMIN')
-  if (verified) setEmailVerified(email)
   await page.context().clearCookies()
   await loginViaUi(page, email)
   await expect(page).toHaveURL(isProductHome)

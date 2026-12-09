@@ -5,7 +5,7 @@ import { activeTarget } from '../support/managed-target.mjs'
 const standTarget = activeTarget()
 import { expect, test } from '@playwright/test'
 
-import { registerViaUi, uniqueEmail } from '../real-stack/helpers'
+import { signInPreparedAccount, uniqueEmail } from '../real-stack/helpers'
 
 import { setSystemRole } from './helpers'
 
@@ -18,7 +18,7 @@ test('host Audit uses the isolated console session and closes after demotion', a
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await registerViaUi(productPage, email)
+  await signInPreparedAccount(productPage, email)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )

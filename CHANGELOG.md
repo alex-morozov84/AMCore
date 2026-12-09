@@ -12,6 +12,10 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Fixed
+
+- Shared browser tests prepare existing accounts and organization access independently of public registration.
+
 ## [0.13.4] - 2026-12-07
 
 ### Changed

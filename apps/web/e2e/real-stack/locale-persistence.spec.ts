@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 
 import { isProductHome, messages } from '../shared/product-settings'
 
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from './helpers'
 
 const second = SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE)
 
@@ -13,15 +13,7 @@ test('a locale switch persists to a fresh session on another device/browser', as
 }) => {
   const email = uniqueEmail('locale')
 
-  const registration = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/auth/register') &&
-      response.request().method() === 'POST' &&
-      response.status() === 201
-  )
-  await registerViaUi(page, email, { name: 'E2E Test', pageLocale: second })
-  expect((await (await registration).json()).user.locale).toBe(DEFAULT_LOCALE)
-  await expect(page).toHaveURL(isProductHome)
+  await signInPreparedAccount(page, email, { name: 'E2E Test' })
 
   if (!second) {
     await expect(
@@ -76,7 +68,7 @@ test('a locale switch persists to a fresh session on another device/browser', as
 test.describe(() => {
   test.skip(!second, 'requires:multiple-locales')
   test('a failed profile save does not block the displayed language change', async ({ page }) => {
-    await registerViaUi(page, uniqueEmail('locale-failed-save'), { name: 'E2E Test' })
+    await signInPreparedAccount(page, uniqueEmail('locale-failed-save'), { name: 'E2E Test' })
     await expect(page).toHaveURL(isProductHome)
     await page.route('**/api/auth/me', async (route) => {
       if (route.request().method() !== 'PATCH') return route.continue()

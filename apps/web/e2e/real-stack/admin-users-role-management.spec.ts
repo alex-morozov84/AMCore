@@ -5,12 +5,12 @@ import { completeMfaStepUp } from '../shared/mfa-login'
 import { consolePath, isProductHome, messages } from '../shared/product-settings'
 
 import { ageSessionLastAuthAt, countLiveSessions, setSystemRole } from './admin-helpers'
-import { loginViaUi, registerViaUi, TEST_PASSWORD, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, TEST_PASSWORD, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
 async function signInAsPathAdmin(page: Page, email: string) {
-  await registerViaUi(page, email, { name: 'Role Management Admin' })
+  await signInPreparedAccount(page, email, { name: 'Role Management Admin' })
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)
@@ -32,7 +32,7 @@ test('path-mode: promoting with a fresh session needs no step-up and revokes the
   const targetEmail = uniqueEmail('admin-users-promote-target')
   const targetContext = await browser.newContext()
   const targetPage = await targetContext.newPage()
-  await registerViaUi(targetPage, targetEmail)
+  await signInPreparedAccount(targetPage, targetEmail)
   await expect(targetPage).toHaveURL(isProductHome)
 
   const stepUpResponses: number[] = []
@@ -73,7 +73,7 @@ test('path-mode: demoting with an aged session requires step-up, retries automat
   const targetEmail = uniqueEmail('admin-users-demote-target')
   const targetContext = await browser.newContext()
   const targetPage = await targetContext.newPage()
-  await registerViaUi(targetPage, targetEmail)
+  await signInPreparedAccount(targetPage, targetEmail)
   setSystemRole(targetEmail, 'SUPER_ADMIN')
 
   const stepUpBodies: string[] = []
@@ -127,7 +127,7 @@ test('path-mode: a wrong step-up password stays recoverable and leaves the role 
   const targetEmail = uniqueEmail('admin-users-wrongpw-target')
   const targetContext = await browser.newContext()
   const targetPage = await targetContext.newPage()
-  await registerViaUi(targetPage, targetEmail)
+  await signInPreparedAccount(targetPage, targetEmail)
   await targetContext.close()
 
   await page.goto(consolePath('/users'))

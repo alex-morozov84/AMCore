@@ -7,12 +7,7 @@ import { expect, test } from '@playwright/test'
 import { expectNoAxeViolations } from '../shared/axe'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
 
-import {
-  browserCredentialRequest,
-  ensureAdministrationSession,
-  TEST_PASSWORD,
-  uniqueEmail,
-} from './helpers'
+import { ensureAdministrationSession, signInPreparedBrowserAccount, uniqueEmail } from './helpers'
 import { organizationUi } from './organization-context.helpers'
 
 for (const locale of SERVED_LOCALES) {
@@ -26,11 +21,8 @@ for (const locale of SERVED_LOCALES) {
       readFileSync(join(target.snapshot, `apps/web/messages/${locale}.json`), 'utf8')
     ).organizationCreation
     const email = uniqueEmail(`slug-conflict-${locale}`)
-    const registration = await browserCredentialRequest(context.request, '/api/auth/register', {
-      headers: { origin: target.origins.product },
-      data: { email, password: TEST_PASSWORD },
-    })
-    expect(registration.status()).toBe(201)
+    const signedIn = await signInPreparedBrowserAccount(context.request, email)
+    expect(signedIn.status()).toBe(200)
     const slug = `review-${locale}-${crypto.randomUUID()}`
     const bootstrap = await context.request.get('/api/product-access/bootstrap')
     expect(bootstrap.status()).toBe(200)
@@ -80,11 +72,8 @@ for (const locale of SERVED_LOCALES) {
       readFileSync(join(target.snapshot, `apps/web/messages/${locale}.json`), 'utf8')
     ).organizationCreation
     const email = uniqueEmail(`create-${locale}`)
-    const registration = await browserCredentialRequest(context.request, '/api/auth/register', {
-      headers: { origin: target.origins.product },
-      data: { email, password: TEST_PASSWORD },
-    })
-    expect(registration.status()).toBe(201)
+    const signedIn = await signInPreparedBrowserAccount(context.request, email)
+    expect(signedIn.status()).toBe(200)
     await ensureAdministrationSession(context, email)
     await page.goto(ui.url())
     await page.setViewportSize({ width: 375, height: 900 })

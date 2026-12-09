@@ -6,11 +6,13 @@ import { type CatalogueLocale } from '@amcore/shared'
 import { type BrowserContext, expect, type Page } from '@playwright/test'
 
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
+import { preparePasswordAccount } from '../support/password-account'
 
 import { directApi } from './credential-containment.helpers'
 import {
-  browserCredentialRequest,
   ensureAdministrationSession,
+  signInPreparedBrowserAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
@@ -20,21 +22,11 @@ import { organizationUi } from './organization-context.helpers'
 export async function removalFixture(page: Page, context: BrowserContext, colleagueAdmin = false) {
   const target = activeTarget()
   const email = uniqueEmail('remove-admin')
-  expect(
-    (
-      await browserCredentialRequest(context.request, '/api/auth/register', {
-        headers: { origin: target.origins.product },
-        data: { email, password: TEST_PASSWORD },
-      })
-    ).status()
-  ).toBe(201)
+  expect((await signInPreparedBrowserAccount(context.request, email)).status()).toBe(200)
   const admin = await directApi('auth/login', { email, password: TEST_PASSWORD })
-  const org = await directApi('organizations', { name: 'Removal browser proof' }, admin.accessToken)
+  const org = prepareAdminOrganization(admin.user.id, 'Removal browser proof')
   const colleagueEmail = uniqueEmail('remove-colleague')
-  const colleague = await directApi('auth/register', {
-    email: colleagueEmail,
-    password: TEST_PASSWORD,
-  })
+  const colleagueId = await preparePasswordAccount(colleagueEmail, TEST_PASSWORD)
   const memberId = `c${randomUUID().replaceAll('-', '').slice(0, 24)}`
   guardedSql(
     `INSERT INTO core.org_members (id,"userId","organizationId") VALUES (:'member',:'user',:'org');
@@ -42,7 +34,7 @@ export async function removalFixture(page: Page, context: BrowserContext, collea
     UPDATE core.organizations SET "aclVersion"="aclVersion"+1 WHERE id=:'org';`,
     {
       member: memberId,
-      user: colleague.user.id,
+      user: colleagueId,
       org: org.id,
       role: colleagueAdmin ? 'ADMIN' : 'MEMBER',
       link: `c${randomUUID().replaceAll('-', '').slice(0, 24)}`,
@@ -77,7 +69,7 @@ export async function removalFixture(page: Page, context: BrowserContext, collea
   const storedMembers = () =>
     guardedSql(
       'SELECT id FROM core.org_members WHERE "organizationId"=:\'org\' AND "userId"=:\'user\' ORDER BY id;',
-      { org: org.id, user: colleague.user.id }
+      { org: org.id, user: colleagueId }
     ).trim()
   const storedOrganizationMembers = () =>
     guardedSql(

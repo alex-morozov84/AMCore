@@ -6,13 +6,14 @@ import { expect, test } from '@playwright/test'
 
 import { expectNoAxeViolations } from '../shared/axe'
 import { closeCredentialPage } from '../shared/credential-artifacts'
-import { productPath } from '../shared/product-settings'
+import { isProductHome, productPath } from '../shared/product-settings'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
+import { preparePasswordAccount } from '../support/password-account'
 
-import { directApi } from './credential-containment.helpers'
 import {
-  browserCredentialRequest,
   ensureAdministrationSession,
+  loginViaUi,
   productAdministrationOrigin,
   TEST_PASSWORD,
   uniqueEmail,
@@ -31,17 +32,9 @@ test('personal navigation, full-list filters, details, URL history and independe
   )
   const t = messages.ownApiKeys
   const email = uniqueEmail('key-inventory')
-  expect(
-    (
-      await browserCredentialRequest(context.request, '/api/auth/register', {
-        headers: { origin: target.origins.product },
-        data: { email, password: TEST_PASSWORD },
-      })
-    ).status()
-  ).toBe(201)
-  const login = await directApi('auth/login', { email, password: TEST_PASSWORD })
-  const first = await directApi('organizations', { name: 'Alpha keys' }, login.accessToken)
-  const second = await directApi('organizations', { name: 'Beta keys' }, login.accessToken)
+  const userId = await preparePasswordAccount(email, TEST_PASSWORD)
+  const first = prepareAdminOrganization(userId, 'Alpha keys')
+  const second = prepareAdminOrganization(userId, 'Beta keys')
   guardedSql(
     `INSERT INTO core.api_keys (id,name,"shortToken","keyHash",salt,scopes,"userId","organizationId","expiresAt","createdAt")
     SELECT 'c'||substr(md5(:'user'||n::text),1,24), 'Inventory '||lpad(n::text,2,'0'),
@@ -49,9 +42,11 @@ test('personal navigation, full-list filters, details, URL history and independe
     FROM generate_series(1,24) n;
     INSERT INTO core.api_keys (id,name,"shortToken","keyHash",salt,scopes,"userId","organizationId","expiresAt")
     VALUES ('c'||substr(md5(:'user'||'beta'),1,24),'Inventory 24',:'user'||'beta','not-an-authenticating-verifier','fixture',ARRAY['read:Organization'],:'user',:'second',NULL);`,
-    { user: login.user.id, first: first.id, second: second.id }
+    { user: userId, first: first.id, second: second.id }
   )
   const adminOrigin = productAdministrationOrigin()
+  await loginViaUi(page, email)
+  await page.waitForURL(isProductHome)
   await ensureAdministrationSession(context, email)
   const path = new URL(productPath(productAdminPath('/settings/api-keys')), adminOrigin).href
   await page.goto(path)
