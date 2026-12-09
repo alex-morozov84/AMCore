@@ -11,13 +11,13 @@ import {
 } from '../shared/product-settings'
 
 import { createOrganization, setSystemRole } from './admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
 async function signInAsPathAdmin(page: Page, prefix: string) {
   const email = uniqueEmail(prefix)
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)

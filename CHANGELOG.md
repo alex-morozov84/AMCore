@@ -17,6 +17,10 @@ versions they name. For current source-update instructions, see
 - Change your password in your profile. This ends all browser sessions. Accounts
   without a local password can request a link to create one.
 
+### Fixed
+
+- Shared browser tests prepare existing accounts and organization access independently of public registration.
+
 ## [0.13.4] - 2026-12-07
 
 ### Changed

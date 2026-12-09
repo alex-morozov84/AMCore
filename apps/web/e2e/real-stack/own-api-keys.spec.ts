@@ -12,12 +12,14 @@ import { expect, type Route, test } from '@playwright/test'
 import { androidClose, installAndroidCloseProbe } from '../shared/android-close-request'
 import { expectNoAxeViolations } from '../shared/axe'
 import { closeCredentialPage } from '../shared/credential-artifacts'
+import { isProductHome } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
+import { preparePasswordAccount } from '../support/password-account'
 
-import { directApi } from './credential-containment.helpers'
 import {
-  browserCredentialRequest,
   ensureAdministrationSession,
+  loginViaUi,
   productAdministrationOrigin,
   TEST_PASSWORD,
   uniqueEmail,
@@ -43,19 +45,11 @@ for (const locale of SERVED_LOCALES) {
     )
     const t = messages.ownApiKeys
     const email = uniqueEmail('own-keys')
-    const registration = await browserCredentialRequest(context.request, '/api/auth/register', {
-      headers: { origin: target.origins.product },
-      data: { email, password: TEST_PASSWORD },
-    })
-    expect(registration.status()).toBe(201)
-    const login = await directApi('auth/login', { email, password: TEST_PASSWORD })
-    const organization = await directApi(
-      'organizations',
-      { name: 'Own key browser proof' },
-      login.accessToken
-    )
-    if (locale === DEFAULT_LOCALE)
-      await directApi('organizations', { name: 'Other browser proof' }, login.accessToken)
+    const userId = await preparePasswordAccount(email, TEST_PASSWORD)
+    const organization = prepareAdminOrganization(userId, 'Own key browser proof')
+    if (locale === DEFAULT_LOCALE) prepareAdminOrganization(userId, 'Other browser proof')
+    await loginViaUi(page, email)
+    await page.waitForURL(isProductHome)
     await ensureAdministrationSession(context, email)
     const path = localizedFrontendUrl(
       productAdministrationOrigin(),

@@ -12,7 +12,7 @@ import {
 } from '../../shared/product-settings'
 import { waitForIdleRegions } from '../../shared/visual-stability'
 import { ageSessionLastAuthAt, countLiveSessions, setSystemRole } from '../admin-helpers'
-import { loginViaUi, registerViaUi, TEST_PASSWORD, uniqueEmail } from '../helpers'
+import { loginViaUi, signInPreparedAccount, TEST_PASSWORD, uniqueEmail } from '../helpers'
 import { waitForSessionTransitions } from '../sessions-readability'
 
 requirePathConsole()
@@ -21,7 +21,7 @@ async function signInAsPathAdmin(page: Page, email: string, create = true) {
   // Register once; later calls sign in to the existing admin account.
   // Clear the target user's session before opening the admin login form.
   await page.context().clearCookies()
-  if (create) await registerViaUi(page, email, { name: 'Sessions Panel Admin' })
+  if (create) await signInPreparedAccount(page, email, { name: 'Sessions Panel Admin' })
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)
@@ -57,10 +57,9 @@ test('path-mode: session list shows a parsed device label, never the raw user ag
   await signInAsPathAdmin(page, adminEmail)
 
   const targetEmail = uniqueEmail('sessions-list-target')
-  // An authenticated visitor is redirected away from /register — start the
-  // target's own registration from a logged-out context.
+  // Clear the administrator session before signing in as the target.
   await page.context().clearCookies()
-  await registerViaUi(page, targetEmail)
+  await signInPreparedAccount(page, targetEmail)
   await page.context().clearCookies()
   await addExtraSession(
     browser,
@@ -88,7 +87,7 @@ test('path-mode: revoking one session soft-revokes it and removes it from the li
 
   const targetEmail = uniqueEmail('sessions-revoke-one-target')
   await page.context().clearCookies()
-  await registerViaUi(page, targetEmail)
+  await signInPreparedAccount(page, targetEmail)
   await page.context().clearCookies()
   await addExtraSession(
     browser,
@@ -124,7 +123,7 @@ test('path-mode: revoking all sessions requires confirmation and empties the lis
 
   const targetEmail = uniqueEmail('sessions-revoke-all-target')
   await page.context().clearCookies()
-  await registerViaUi(page, targetEmail)
+  await signInPreparedAccount(page, targetEmail)
   await page.context().clearCookies()
   await addExtraSession(
     browser,
@@ -152,7 +151,7 @@ test('path-mode: revoking with an aged admin session requires step-up', async ({
 
   const targetEmail = uniqueEmail('sessions-stepup-target')
   await page.context().clearCookies()
-  await registerViaUi(page, targetEmail)
+  await signInPreparedAccount(page, targetEmail)
   await page.context().clearCookies()
   await signInAsPathAdmin(page, adminEmail, false)
 
@@ -204,7 +203,7 @@ test('the Sessions card has no axe violations, populated or empty', async ({ pag
 
   const targetEmail = uniqueEmail('sessions-axe-target')
   await page.context().clearCookies()
-  await registerViaUi(page, targetEmail)
+  await signInPreparedAccount(page, targetEmail)
   await page.context().clearCookies()
   await addExtraSession(
     browser,

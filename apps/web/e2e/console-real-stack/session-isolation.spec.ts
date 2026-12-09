@@ -5,7 +5,7 @@ import { activeTarget, guardedSql } from '../support/managed-target.mjs'
 const standTarget = activeTarget()
 import { expect, test } from '@playwright/test'
 
-import { registerViaUi, uniqueEmail } from '../real-stack/helpers'
+import { signInPreparedAccount, uniqueEmail } from '../real-stack/helpers'
 
 import { redisEntry, redisKeys, setSystemRole } from './helpers'
 
@@ -18,7 +18,7 @@ test('host session is isolated, origin-guarded, and loses admission after demoti
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await registerViaUi(productPage, email)
+  await signInPreparedAccount(productPage, email)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )
@@ -113,8 +113,8 @@ test('host MFA reentry retires target reads across browser history and a confirm
     baseURL: standTarget.origins.product,
     ignoreHTTPSErrors: true,
   })
-  const registration = await product.newPage()
-  await registerViaUi(registration, email)
+  const productPage = await product.newPage()
+  await signInPreparedAccount(productPage, email)
   setSystemRole(email, 'SUPER_ADMIN')
   const targetId = guardedSql(`SELECT id FROM core.users WHERE "emailCanonical" = :'email';`, {
     email,

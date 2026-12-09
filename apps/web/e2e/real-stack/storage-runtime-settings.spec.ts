@@ -11,7 +11,7 @@ import {
 } from '../support/runtime-settings-proof'
 
 import { setSystemRole } from './admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
@@ -20,7 +20,7 @@ test('Overview Edit/Cancel/Save and operator reset in path topology', async ({ p
   settingsProof('start')
   try {
     const email = uniqueEmail('storage-setting-path')
-    await registerViaUi(page, email)
+    await signInPreparedAccount(page, email)
     await expect(page).toHaveURL(isProductHome)
     setSystemRole(email, 'SUPER_ADMIN')
     await page.context().clearCookies()
@@ -85,7 +85,7 @@ test('runtime adoption survives Redis outage, worker restart and real database r
   settingsProof('start')
   try {
     const email = uniqueEmail('storage-setting-failures')
-    await registerViaUi(page, email)
+    await signInPreparedAccount(page, email)
     await expect(page).toHaveURL(isProductHome)
     setSystemRole(email, 'SUPER_ADMIN')
     await page.context().clearCookies()

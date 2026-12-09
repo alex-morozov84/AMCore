@@ -7,12 +7,14 @@ import { expect, test } from '@playwright/test'
 import { closeCredentialPage } from '../shared/credential-artifacts'
 import { productPath } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
 
 import { directApi } from './credential-containment.helpers'
 import {
   browserCredentialRequest,
   ensureAdministrationSession,
   productAdministrationOrigin,
+  signInPreparedBrowserAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
@@ -32,15 +34,9 @@ for (const change of ['same-user-login', 'other-user-login'] as const) {
       headers: { origin: target.origins.product },
       data: { email, password: TEST_PASSWORD },
     }
-    expect(
-      (await browserCredentialRequest(context.request, '/api/auth/register', auth)).status()
-    ).toBe(201)
+    expect((await signInPreparedBrowserAccount(context.request, email)).status()).toBe(200)
     const login = await directApi('auth/login', auth.data)
-    const organization = await directApi(
-      'organizations',
-      { name: 'Session boundary proof' },
-      login.accessToken
-    )
+    const organization = prepareAdminOrganization(login.user.id, 'Session boundary proof')
     const adminOrigin = productAdministrationOrigin()
     await ensureAdministrationSession(context, email)
     const path = new URL(productPath(productAdminPath('/settings/api-keys')), adminOrigin).href
@@ -80,11 +76,8 @@ for (const change of ['same-user-login', 'other-user-login'] as const) {
     const separate = adminOrigin !== target.origins.product
     const replacement = change === 'same-user-login' ? email : uniqueEmail('new-owner')
     if (change === 'other-user-login') {
-      const registered = await browserCredentialRequest(context.request, '/api/auth/register', {
-        ...auth,
-        data: { ...auth.data, email: replacement },
-      })
-      expect(registered.status()).toBe(201)
+      const prepared = await signInPreparedBrowserAccount(context.request, replacement)
+      expect(prepared.status()).toBe(200)
     }
     if (separate || change === 'same-user-login') {
       const loginPath = separate ? '/api/product-admin/auth/login' : '/api/auth/login'

@@ -6,11 +6,12 @@ import { expect, test } from '@playwright/test'
 
 import { expectNoAxeViolations } from '../shared/axe'
 import { activeTarget } from '../support/managed-target.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
 
 import { directApi } from './credential-containment.helpers'
 import {
-  browserCredentialRequest,
   ensureAdministrationSession,
+  signInPreparedBrowserAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
@@ -27,16 +28,9 @@ test('manager presentation: themes, reduced motion, CSS zoom and keyboard dismis
   )
   const t = c.organizationInvitations
   const email = uniqueEmail('presentation-owner')
-  expect(
-    (
-      await browserCredentialRequest(context.request, '/api/auth/register', {
-        headers: { origin: target.origins.product },
-        data: { email, password: TEST_PASSWORD },
-      })
-    ).status()
-  ).toBe(201)
+  expect((await signInPreparedBrowserAccount(context.request, email)).status()).toBe(200)
   const login = await directApi('auth/login', { email, password: TEST_PASSWORD })
-  const org = await directApi('organizations', { name: 'Presentation proof' }, login.accessToken)
+  const org = prepareAdminOrganization(login.user.id, 'Presentation proof')
   await ensureAdministrationSession(context, email)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const theme of ['light', 'dark'] as const) {

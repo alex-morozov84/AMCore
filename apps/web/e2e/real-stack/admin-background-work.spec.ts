@@ -16,15 +16,15 @@ import { consolePath, isProductHome, messages } from '../shared/product-settings
 import { settingsProof } from '../support/runtime-settings-proof'
 
 import { setSystemRole } from './admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
 const URL = consolePath('/background-work')
 
-async function signInAsOperator(page: Parameters<typeof registerViaUi>[0], label: string) {
+async function signInAsOperator(page: Parameters<typeof signInPreparedAccount>[0], label: string) {
   const email = uniqueEmail(label)
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   await expect(page).toHaveURL(isProductHome)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
@@ -82,7 +82,7 @@ test('path-mode queue board: an ordinary user and a signed-out visitor get a pla
   })
   expect(signedOut.status()).toBe(404)
   const email = uniqueEmail('admin-queue-board-user')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   await expect(page).toHaveURL(isProductHome)
   const response = await page.goto('/api/console/bull-board/')
   expect(response?.status()).toBe(404)
@@ -95,7 +95,7 @@ test('path-mode queue board: an ordinary user and a signed-out visitor get a pla
 
 test('path-mode Background work: an ordinary user never sees it', async ({ page }) => {
   const email = uniqueEmail('admin-background-work-user')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   await expect(page).toHaveURL(isProductHome)
   const response = await page.goto(URL)
   expect(response?.status()).toBe(404)

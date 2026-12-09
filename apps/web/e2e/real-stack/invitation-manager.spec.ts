@@ -7,11 +7,12 @@ import { expect, type Page, test } from '@playwright/test'
 import { expectNoAxeViolations } from '../shared/axe'
 import { activeTarget } from '../support/managed-target.mjs'
 import { resetBrowserProbeDomainBudget } from '../support/mfa-domain-fixture.mjs'
+import { prepareAdminOrganization } from '../support/organization-account'
 
 import { directApi } from './credential-containment.helpers'
 import {
-  browserCredentialRequest,
   ensureAdministrationSession,
+  signInPreparedBrowserAccount,
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
@@ -33,17 +34,9 @@ test('invitations manager: complete roles,202, reissue,204, search and mobile EN
   test.setTimeout(180000)
   const target = activeTarget()
   const ownerEmail = uniqueEmail('invitation-manager')
-  const registration = await browserCredentialRequest(context.request, '/api/auth/register', {
-    headers: { origin: target.origins.product },
-    data: { email: ownerEmail, password: TEST_PASSWORD },
-  })
-  expect(registration.status()).toBe(201)
+  expect((await signInPreparedBrowserAccount(context.request, ownerEmail)).status()).toBe(200)
   const login = await directApi('auth/login', { email: ownerEmail, password: TEST_PASSWORD })
-  const org = await directApi(
-    'organizations',
-    { name: 'Invitation manager browser proof' },
-    login.accessToken
-  )
+  const org = prepareAdminOrganization(login.user.id, 'Invitation manager browser proof')
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.name))
   page.on('response', async (response) => {

@@ -17,12 +17,12 @@ import {
   createUsersForPagination,
   setSystemRole,
 } from './admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
 async function signInAsPathAdmin(page: Page, email: string) {
-  await registerViaUi(page, email, { name: 'Path Inventory User' })
+  await signInPreparedAccount(page, email, { name: 'Path Inventory User' })
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)

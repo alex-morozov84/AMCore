@@ -9,7 +9,7 @@ import {
   createOrganizationsForPagination,
   setSystemRole,
 } from './admin-helpers'
-import { loginViaUi, registerViaUi, uniqueEmail } from './helpers'
+import { loginViaUi, signInPreparedAccount, uniqueEmail } from './helpers'
 
 requirePathConsole()
 
@@ -34,7 +34,7 @@ test('path-mode Organizations panel renders real data via the reused product ses
   page,
 }) => {
   const email = uniqueEmail('admin-orgs')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   await expect(page).toHaveURL(isProductHome)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
@@ -63,7 +63,7 @@ test('path-mode Organizations panel denies a demoted session with a live re-chec
   page,
 }) => {
   const email = uniqueEmail('admin-orgs-denied')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)
@@ -93,7 +93,7 @@ test('client-side navigation back to Organizations re-checks a demotion that hap
   page,
 }) => {
   const email = uniqueEmail('admin-orgs-clientnav')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)
@@ -115,7 +115,7 @@ test('path-mode Organizations panel paginates real data with the Next/Previous l
   page,
 }) => {
   const email = uniqueEmail('admin-orgs-page2')
-  await registerViaUi(page, email)
+  await signInPreparedAccount(page, email)
   setSystemRole(email, 'SUPER_ADMIN')
   await page.context().clearCookies()
   await loginViaUi(page, email)
