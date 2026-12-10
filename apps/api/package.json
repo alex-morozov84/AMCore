@@ -55,7 +55,7 @@
     "@casl/prisma": "^2.2.1",
     "@fastify/compress": "9.3.1",
     "@fastify/cookie": "11.1.5",
-    "@fastify/helmet": "13.2.0",
+    "@fastify/helmet": "13.2.1",
     "@fastify/multipart": "10.1.9",
     "@fastify/view": "12.0.1",
     "@formatjs/intl": "^6.2.1",
