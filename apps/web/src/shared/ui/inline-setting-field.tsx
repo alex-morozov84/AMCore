@@ -46,17 +46,11 @@ export function InlineSettingField({
       </div>
       {changed && (
         <div className="flex items-center gap-2">
-          <Button type="submit" size="sm" disabled={disabled} aria-busy={saving}>
+          <Button type="submit" disabled={disabled} aria-busy={saving}>
             {saving && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
             {saving ? savingLabel : saveLabel}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={cancelDisabled}
-            onClick={onCancel}
-          >
+          <Button type="button" variant="outline" disabled={cancelDisabled} onClick={onCancel}>
             {cancelLabel}
           </Button>
         </div>

@@ -6,6 +6,9 @@ stack the real app uses, with an automated accessibility gate riding on it.
 This page is the operating guide — what's wired, how to write a story, and
 the two procedural rules this track's own implementation needed twice.
 
+For a form with search, a bottom panel and save feedback, follow the
+[field and button example](./shared-ui-and-shadcn.md#put-a-field-and-button-on-the-same-row).
+
 ## What's wired
 
 `@storybook/nextjs-vite` (the Vite-based Next.js framework, not the

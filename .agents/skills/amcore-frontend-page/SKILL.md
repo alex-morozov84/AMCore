@@ -7,6 +7,10 @@ description: Add or redesign an AMCore page, product card or user journey, or ch
 
 Read PROJECT_CONTEXT.md and applicable checkout instructions.
 
+When adding a field or button, use the [shared sizing rule and running example](../../../docs/frontend/shared-ui-and-shadcn.md#put-a-field-and-button-on-the-same-row).
+For adjacent controls, check equal visible height and touch targets on narrow
+and wide screens.
+
 For photo lists or galleries, propose copies sized to the screen. Check whether
 the photos require a user session and follow [Show photos from private storage](../../../docs/media/private-photos.md)
 for private variants, per-attachment access and cleanup.

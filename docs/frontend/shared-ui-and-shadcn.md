@@ -144,6 +144,37 @@ stories cover empty and populated clear/refocus states.
 For the full field API and feature-level recipes, see
 [Frontend search](./search/README.md).
 
+### Put a field and button on the same row
+
+Use the default `Input` or `SearchField` with `Button`. For an icon-only action,
+give the button an accessible name and use `size="icon"`. All three use
+`--form-control-size`. With a 16 CSS pixel root, controls are 36 CSS pixels high
+at 40 rem and above when the device has a precise pointer and no coarse
+pointer. Other layouts and input capabilities use 44 CSS pixels. A wide
+touchscreen still uses 44 when a mouse is connected. The button's minimum
+width follows the same size. The icon keeps its own dimensions.
+
+The 44 CSS pixel target follows the size in [WCAG 2.2 criterion 2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html).
+Start with an 8 CSS pixel gap between the field and the action. Give the
+search clear button its own room, and check both neighboring actions on a
+phone. Increase the gap if users often activate the neighboring action.
+Wrap the row if it cannot fit.
+
+A fork can override `--form-control-size` on a container or in its global CSS.
+Choose explicit button sizes for a deliberate exception. Check the actual
+target and fit again after overriding the size.
+
+1. Run `pnpm --filter web storybook` from the repository root.
+2. Open **Examples → Mobile form → Catalogue Settings**. Inspect the field and
+   adjacent button on a narrow screen, a wide screen with a mouse, and with
+   touch enabled at a wide width. Compare their visible heights. Test the
+   center, inside edges and space between actions. Type a search, clear it,
+   and verify that focus returns to the field.
+3. Inspect the [story source](../../apps/web/src/test/storybook/mobile-form/mobile-form.stories.tsx)
+   for the row, the settings editor and the SVG sizing. Set `size-full` or
+   an explicit `size-*` utility on the SVG itself when it represents a
+   chart. The button keeps its usual sizing rule for other SVG icons.
+
 ### Inline setting field contract
 
 Import `InlineSettingField` from `@/shared/ui/inline-setting-field` for a small
@@ -160,8 +191,9 @@ small screens wrap without a full-width numeric input.
 The feature owns validation, authoritative saved value, draft and cancellation.
 Saving is explicit: neither blur nor typing commits. Set `saving` for the loader
 and accessible progress text, `disabled` to prevent duplicate save, and
-`cancelDisabled` while committing or waiting for authentication. After successful
-save, acknowledge the value and hide actions. On cancellation restore the saved
+`cancelDisabled` while committing or waiting for authentication. After a successful response, acknowledge the value and hide actions. Use one
+short toast when the effect becomes visible later. When changing a theme,
+the visible change and the selected mode provide the confirmation. On cancellation restore the saved
 value. Keep a draft across conflicts or uncertain outcomes and show a concise
 recoverable message. Essential validation and errors remain visible; tooltip is
 for explanation, not the only source of an error or required action.
@@ -206,6 +238,13 @@ Build a new form with the shared Dialog and place a Select or Combobox in its
 content. Open a shared ConfirmDialog when the form needs confirmation. These
 components register themselves, including when a confirmation is a sibling of
 the form.
+
+Use `@/shared/ui/drawer` for a bottom panel that dismisses with a downward
+swipe. Pass the controlled open state to `DrawerContent`. It registers with
+shared popups and lets Base UI handle Android Back. The backdrop renders
+over a parent dialog. Pass `backdropClassName` to change its strength. Keep
+the form draft in the parent and make the panel's trigger the focus return
+target. Check swipe, explicit close and Android Back with the form open.
 
 For a custom popup, call `useAndroidBackLayer(popupRef, open, requestClose)` from
 `@/shared/ui/android-back-popup`. Pass the ref of its mounted element and its

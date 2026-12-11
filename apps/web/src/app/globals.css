@@ -10,6 +10,7 @@
    ThemeProvider — see shared/store/providers/ThemeProvider.tsx). */
 :root {
   --radius: 0.625rem;
+  --form-control-size: 2.75rem;
 
   /* Core surfaces */
   --qr-background: #fff;
@@ -80,6 +81,13 @@
   --sidebar-accent-foreground: #171717;
   --sidebar-border: #e5e5e5;
   --sidebar-ring: #a1a1aa;
+}
+
+/* Keep adjacent form controls aligned across input capabilities. */
+@media (width >= 40rem) and (any-pointer: fine) and (not (any-pointer: coarse)) {
+  :root {
+    --form-control-size: 2.25rem;
+  }
 }
 
 .dark {

@@ -60,7 +60,7 @@ function SearchTextInput(props: SearchTextInputProps) {
       placeholder={placeholder}
       maxLength={maxLength}
       disabled={disabled}
-      className="pr-8 pl-8"
+      className="pr-[calc(var(--form-control-size)+0.25rem)] pl-8"
       autoComplete="off"
     />
   )
@@ -79,10 +79,10 @@ function SearchClearButton({
     <Button
       type="button"
       variant="ghost"
-      size="icon-sm"
+      size="icon"
       onClick={onClear}
       disabled={disabled}
-      className="absolute top-1/2 right-1 -translate-y-1/2"
+      className="absolute inset-y-0 right-0"
     >
       <X aria-hidden="true" />
       <span className="sr-only">{label}</span>
