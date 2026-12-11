@@ -92,6 +92,26 @@ Nest's native serializer processes arrays element by element and bypasses some
 falsy values. AMCore's narrow interceptor preserves whole-response contracts.
 Request validation uses the native pipe directly.
 
+### Compatibility with open tabs
+
+Before releasing a changed response, pass the proposed JSON to the reader from
+the previous client version. An open tab can request data before it detects the
+deployment. For a list, add a populated new field to one item and check whether
+the previous reader still accepts the entire response.
+
+Run the [Console example](../../packages/shared/examples/api-response-compatibility.mts)
+from the repository root after installing dependencies.
+
+```sh
+pnpm --filter @amcore/shared exec node examples/api-response-compatibility.mts
+```
+
+Expect four `PASS` lines. The example detects the list rejection with the
+v0.13.4 reader, then verifies both request formats and strict server validation.
+If the previous reader rejects your proposed response, preserve the format for
+its existing request or agree on a separate contract version. Keep server
+validation strict for each format and rerun the compatibility check.
+
 ## OpenAPI and checks
 
 `buildApiDocument()` passes `schemaOpenApiConverter` to Swagger. It uses Zod's
