@@ -24,7 +24,8 @@ and again before the owner preview:
    it must not imply a resend or a successful mutation. Offer a safe next step.
 7. **Inspect the actual screen.** Walk the changed journey without author explanations.
    Check supported languages, desktop and narrow layouts, keyboard and accessibility.
-   Inspect text and button bounds inside dialogs, not only page overflow.
+   Inspect text and button bounds inside dialogs. For adjacent controls, apply the
+   [field and button size rule](./shared-ui-and-shadcn.md#put-a-field-and-button-on-the-same-row).
 
 Before handoff, record the relevant pattern choice, actual checks and remaining gaps
 in the project's work record or PR. Use the owner preview after you have walked the changed journey yourself.

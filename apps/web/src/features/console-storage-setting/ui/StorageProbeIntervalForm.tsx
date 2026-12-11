@@ -84,7 +84,7 @@ export function StorageProbeIntervalForm({
                       field.ref(node)
                       inputRef.current = node
                     }}
-                    className="h-9 w-24 text-center tabular-nums"
+                    className="w-24 text-center tabular-nums"
                     type="number"
                     min={30}
                     max={3600}

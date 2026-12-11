@@ -17,6 +17,11 @@ versions they name. For current source-update instructions, see
 - Change your password in your profile. This ends all browser sessions. Accounts
   without a local password can request a link to create one.
 
+### Changed
+
+- Default fields and buttons share an input-aware height. Storybook shows a mobile
+  form with a swipeable bottom panel, an SVG chart and save feedback.
+
 ### Fixed
 
 - Shared browser tests prepare existing accounts and organization access independently of public registration.
