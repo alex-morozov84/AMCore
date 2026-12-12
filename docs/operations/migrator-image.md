@@ -307,6 +307,18 @@ For the required clean preparation comparison, run the complete protocol below.
 
 ### Verify isolated preparation
 
+For PRs into `main` that change the API Dockerfile, migration package manifest,
+preparation scripts or [workflow](../../.github/workflows/migrator-preparation.yml),
+open **Actions → Migrator preparation**. Check both native jobs. Each compares
+the pnpm executable in both samples with the checksum-verified release archive.
+Update both archive hashes in the workflow when changing pnpm. Review the
+platform digests and upstream build provenance separately.
+
+Look for `PASS` and `cleanup: true` in each final result. A missing job or
+unavailable ARM64 runner leaves that platform unverified. Use the procedure
+below on the missing platform. The workflow adds a separate check outside
+the main CI selection.
+
 Use the repository's pinned pnpm, Node, Docker and Buildx with a local Unix engine.
 No database credential is needed. Choose a new absolute output directory outside
 the checkout; its parent must exist. Do not use a directory containing previous results.

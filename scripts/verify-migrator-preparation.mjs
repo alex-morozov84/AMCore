@@ -14,6 +14,7 @@ import {
   label,
 } from './migrator-preparation/resources.mjs'
 import { safeError } from './migrator-lifecycle/safety.mjs'
+const binaryHash = process.env.AMCORE_PNPM_BINARY_SHA256
 const [argument, second] = process.argv.slice(2)
 const requested = argument === '--cleanup' ? second : argument
 assert.ok(requested && isAbsolute(requested), 'Use an absolute output directory')
@@ -50,6 +51,7 @@ async function run(output) {
     return [signal, fn]
   })
   try {
+    if (binaryHash !== undefined) assert.match(binaryHash, /^[a-f0-9]{64}$/)
     f = await resources(output)
     const directory = context(output)
     const arch = docker(f, ['info', '--format', '{{.Architecture}}']).trim()
@@ -126,7 +128,17 @@ async function run(output) {
         image,
         'sh',
         '-ec',
-        'cd /prod/migrator; ./node_modules/.bin/prisma --version; /opt/pnpm/pnpm --version; sha256sum /opt/pnpm/pnpm; ldd /opt/pnpm/pnpm',
+        `cd /prod/migrator
+         ./node_modules/.bin/prisma --version
+         test "$(readlink -f "$(command -v pnpm)")" = /opt/pnpm/pnpm
+         pnpm --version
+         sha256sum /opt/pnpm/pnpm
+         if [ -n "$1" ]; then printf '%s  /opt/pnpm/pnpm\\n' "$1" | sha256sum -c -; fi
+         libraries="$(ldd /opt/pnpm/pnpm)"
+         echo "$libraries"
+         if echo "$libraries" | grep -q 'not found'; then exit 1; fi`,
+        'verify-pnpm',
+        binaryHash ?? '',
       ])
       writeFileSync(
         join(output, `${sample}-artifact.json`),
@@ -190,6 +202,7 @@ async function run(output) {
       verdict: 'CHECKS_PASSED',
       architecture: native,
       independentBuilders: 2,
+      pnpmBinarySha256: binaryHash,
       positiveControl: true,
       packages: results[0].packages.length,
       engines: results[0].engines,
