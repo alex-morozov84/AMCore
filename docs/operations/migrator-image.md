@@ -307,6 +307,20 @@ For the required clean preparation comparison, run the complete protocol below.
 
 ### Verify isolated preparation
 
+For PRs into `main` that change the API Dockerfile, migration package manifest,
+preparation scripts or [workflow](../../.github/workflows/migrator-preparation.yml),
+open **Actions → Migrator preparation**. Check both native jobs. Each compares
+the pnpm executable in both samples with the checksum-verified release archive.
+Update both archive hashes in the workflow when changing pnpm. Review the
+platform digests and upstream build provenance separately.
+
+Look for `PASS` and `cleanup: true` in each final result. A missing job or
+unavailable ARM64 runner leaves that platform unverified. Use the procedure
+below on the missing platform. The separate workflow uses the PR base
+[CI policy](ci-security.md#choose-automatic-checks-for-a-product).
+In `heavy-off` mode it skips both builds. Verify both platforms manually
+before accepting the package-manager change.
+
 Use the repository's pinned pnpm, Node, Docker and Buildx with a local Unix engine.
 No database credential is needed. Choose a new absolute output directory outside
 the checkout; its parent must exist. Do not use a directory containing previous results.
@@ -456,8 +470,11 @@ only the known blocker; the separate lifecycle command still requires zero
 sessions and locks. After closing the blocker, the control also requires zero.
 
 Run the commands on native ARM64 and native AMD64 engines. Emulation does not
-satisfy native admission. The hosted Docker smoke job declares these runtime
-checks and independent cleanup; a local PASS does not mean that CI has passed.
+satisfy native admission. The Docker production image smoke job checks
+AMD64. On [eligible PRs](#verify-isolated-preparation), the Migrator preparation
+workflow also builds the final image on ARM64 and runs the same lifecycle,
+operations and four control checks. Both jobs recover retained journals
+independently. Check both jobs before accepting a pnpm update.
 Record image IDs, architecture, source revision and structured run IDs without
 credentials. Successful disposal deletes fixture databases, keys and journals.
 The full dependency inventory, frozen preparation repeats, application rollout

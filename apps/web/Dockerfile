@@ -1,12 +1,12 @@
 # ===========================================
 # Base — pinned runtime + package manager
 # ===========================================
-# Node 24 + pnpm 12.26.0 to match the repo's engines/packageManager (the root
+# Node 24 + pnpm 12.29.0 to match the repo's engines/packageManager (the root
 # package.json's `packageManager` drives the corepack version regardless of what
 # is prepared here, so they must agree — a Node 20 base broke pnpm 11).
-FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS base
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS base
 
-RUN corepack enable && corepack prepare pnpm@12.26.0 --activate
+RUN corepack enable && corepack prepare pnpm@12.29.0 --activate
 
 # pnpm store in a BuildKit cache mount shared with the api image and every other
 # build on the machine (see apps/api/Dockerfile for the rationale). Not baked
@@ -68,7 +68,7 @@ RUN BUILD_SOURCE_COMMIT="$BUILD_SOURCE_COMMIT" NODE_OPTIONS="$BUILD_NODE_OPTIONS
 # ===========================================
 # Runner — minimal, self-contained, non-root
 # ===========================================
-FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS runner
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runner
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

@@ -49,7 +49,9 @@ coverage in CI; this focused command remains available locally. See the
 Migration image dependencies use a minimal workspace manifest and the root lock.
 Follow [migration image maintenance](docs/operations/migrator-image.md#installation-and-maintenance)
 and run `node scripts/migrator-contract.mjs` before image checks. Keep the Prisma
-CLI/client/adapter family coherent; the image uses its own filtered preparation.
+CLI/client/adapter family coherent. For pnpm updates, refresh both archive hashes
+and check [isolated preparation](docs/operations/migrator-image.md#verify-isolated-preparation)
+on AMD64 and ARM64.
 
 Single app: `pnpm --filter api dev`, `pnpm --filter web test`, etc.
 

@@ -1,0 +1,142 @@
+name: Migrator preparation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - apps/api/Dockerfile
+      - docker/migrator/package.json
+      - scripts/migrator-preparation/**
+      - scripts/verify-migrator-preparation.mjs
+      - .github/workflows/migrator-preparation.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrator-preparation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: Select migrator checks
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.policy.outputs.mode }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Evaluate preparation policy
+        id: policy
+        env:
+          CI_POLICY_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          mode="$(node scripts/ci-policy.mjs | jq -er '.mode')"
+          if [[ "$mode" == heavy-off ]]; then
+            echo 'Native preparation skipped by heavy-off policy. Both platforms remain unverified.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+  prepare:
+    needs: policy
+    if: needs.policy.outputs.mode == 'normal' || needs.policy.outputs.mode == 'full'
+    name: Isolated preparation (${{ matrix.arch }})
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            asset: pnpm-linux-x64.tar.gz
+            sha256: a53b536f534d100d1b1d7e7409495910bd52b2014a73156ae1dd463db8b61eaf
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            asset: pnpm-linux-arm64.tar.gz
+            sha256: 62da1af9a1f23233c9871b5501cfc5ba380d985f9e584018871314d7359780e2
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install verifier dependencies
+        run: pnpm --filter . --fail-if-no-match install --ignore-scripts --frozen-lockfile
+
+      - name: Compare two clean builds with the official pnpm release
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          ASSET: ${{ matrix.asset }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          test "$(dpkg --print-architecture)" = "$ARCH"
+          version="$(pnpm --version)"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/pnpm/pnpm/releases/download/v$version/$ASSET" -o "$RUNNER_TEMP/$ASSET"
+          printf '%s  %s\n' "$SHA256" "$RUNNER_TEMP/$ASSET" | sha256sum --check
+          binary="$(tar -xzOf "$RUNNER_TEMP/$ASSET" pnpm | sha256sum | cut -d' ' -f1)"
+          image="$(awk '$3 == "AS" && $4 == "migrator-pnpm" {print $2}' apps/api/Dockerfile)"
+          docker buildx imagetools inspect "$image"
+          output="$RUNNER_TEMP/preparation"
+          AMCORE_PNPM_BINARY_SHA256="$binary" node scripts/verify-migrator-preparation.mjs "$output"
+          jq -e --arg arch "$ARCH" '.architecture == $arch and .verdict == "PASS" and .cleanup == true' "$output/result.json"
+          cat "$output/result.json"
+
+      - name: Recover interrupted preparation
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/preparation/resources.json"; then
+            node scripts/verify-migrator-preparation.mjs --cleanup "$RUNNER_TEMP/preparation"
+          fi
+
+      # The production smoke job already exercises the runtime on AMD64.
+      - name: Verify native ARM64 migration runtime
+        if: matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          pnpm --filter api --fail-if-no-match install --frozen-lockfile --ignore-scripts
+          image=amcore-migrator:arm64
+          docker build --target migrator -f apps/api/Dockerfile -t "$image" .
+          docker run --rm --network none "$image" ./node_modules/.bin/prisma --version
+          for suite in lifecycle operations; do
+            export AMCORE_MIGRATOR_LIFECYCLE_JOURNAL="$RUNNER_TEMP/migrator-$suite.json"
+            node "scripts/verify-migrator-$suite.mjs" "$image"
+          done
+          for control in network interrupt negative advisory; do
+            export AMCORE_MIGRATOR_LIFECYCLE_JOURNAL="$RUNNER_TEMP/migrator-$control.json"
+            node scripts/verify-migrator-controls.mjs "$image" "$control"
+          done
+
+      - name: Recover ARM64 migration resources
+        if: always() && matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          status=0
+          for journal in lifecycle.json operations.json network.json negative.json advisory.json \
+            interrupt.json.sigterm interrupt.json.sigint interrupt.json.sigkill; do
+            node scripts/cleanup-migrator-lifecycle.mjs "$RUNNER_TEMP/migrator-$journal" || status=1
+          done
+          exit "$status"

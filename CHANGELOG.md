@@ -22,6 +22,10 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- Use pnpm 12.29.0 for frozen installs. The API, migration and web images use
+  Node.js 24.24.0. Debian stages apply targeted security updates for glibc
+  and, on Bookworm, util-linux.
+
 - The profile accepts dropped photos, offers a source menu on browsers exposing
   camera capture and can resize large still images before upload.
 
