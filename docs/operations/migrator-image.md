@@ -470,8 +470,11 @@ only the known blocker; the separate lifecycle command still requires zero
 sessions and locks. After closing the blocker, the control also requires zero.
 
 Run the commands on native ARM64 and native AMD64 engines. Emulation does not
-satisfy native admission. The hosted Docker smoke job declares these runtime
-checks and independent cleanup; a local PASS does not mean that CI has passed.
+satisfy native admission. The Docker production image smoke job checks
+AMD64. On [eligible PRs](#verify-isolated-preparation), the Migrator preparation
+workflow also builds the final image on ARM64 and runs the same lifecycle,
+operations and four control checks. Both jobs recover retained journals
+independently. Check both jobs before accepting a pnpm update.
 Record image IDs, architecture, source revision and structured run IDs without
 credentials. Successful disposal deletes fixture databases, keys and journals.
 The full dependency inventory, frozen preparation repeats, application rollout

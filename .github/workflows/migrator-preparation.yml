@@ -111,3 +111,32 @@ jobs:
           if test -f "$RUNNER_TEMP/preparation/resources.json"; then
             node scripts/verify-migrator-preparation.mjs --cleanup "$RUNNER_TEMP/preparation"
           fi
+
+      # The production smoke job already exercises the runtime on AMD64.
+      - name: Verify native ARM64 migration runtime
+        if: matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          pnpm --filter api --fail-if-no-match install --frozen-lockfile --ignore-scripts
+          image=amcore-migrator:arm64
+          docker build --target migrator -f apps/api/Dockerfile -t "$image" .
+          docker run --rm --network none "$image" ./node_modules/.bin/prisma --version
+          for suite in lifecycle operations; do
+            export AMCORE_MIGRATOR_LIFECYCLE_JOURNAL="$RUNNER_TEMP/migrator-$suite.json"
+            node "scripts/verify-migrator-$suite.mjs" "$image"
+          done
+          for control in network interrupt negative advisory; do
+            export AMCORE_MIGRATOR_LIFECYCLE_JOURNAL="$RUNNER_TEMP/migrator-$control.json"
+            node scripts/verify-migrator-controls.mjs "$image" "$control"
+          done
+
+      - name: Recover ARM64 migration resources
+        if: always() && matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          status=0
+          for journal in lifecycle.json operations.json network.json negative.json advisory.json \
+            interrupt.json.sigterm interrupt.json.sigint interrupt.json.sigkill; do
+            node scripts/cleanup-migrator-lifecycle.mjs "$RUNNER_TEMP/migrator-$journal" || status=1
+          done
+          exit "$status"
