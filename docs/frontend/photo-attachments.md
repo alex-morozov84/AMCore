@@ -50,11 +50,16 @@ deletion of a saved file before reusing its slot.
 
 ## Choose a source
 
-| Goal                    | Configuration and fallback                                                                                                                                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Select an existing file | Omit `camera`. Click, press Enter or drop files. The browser may offer additional actions.                                                                                                                                                                               |
-| Take a picture          | Set `camera="user"` for a selfie or `camera="environment"` for a receipt. Use **Take a photo** when offered. Either request can start with the other camera.                                                                                                             |
-| Offer both              | With a camera preference and browser support for `capture`, one button opens a menu. The regular action keeps the full type list. The camera action requests a single image. If capture is unavailable, take a photo in the device camera app and choose the saved file. |
+For a document-only field, omit `camera` and list the accepted document types.
+For example, use `accept={['application/pdf']}` for PDF alone. One click opens
+the system picker directly. Without an image type, FilePicker skips its source
+menu even if a camera preference was set.
+
+| Goal                    | Configuration and fallback                                                                                                                                                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Select an existing file | Omit `camera`. Click, press Enter or drop files. The browser may offer additional actions.                                                                                                                                                                                                       |
+| Take a picture          | Set `camera="user"` for a selfie or `camera="environment"` for a receipt. Use **Take a photo** when offered. Either request can start with the other camera.                                                                                                                                     |
+| Offer both              | With an accepted image type, a camera preference and browser support for `capture`, one button opens a menu. The regular action keeps the full type list. The camera action requests a single image. If capture is unavailable, take a photo in the device camera app and choose the saved file. |
 
 [HTML file input](<https://html.spec.whatwg.org/multipage/input.html#file-upload-state-(type=file)>)
 leaves the first window to the browser. [HTML Media Capture](https://www.w3.org/TR/2018/REC-html-media-capture-20180201/)
@@ -170,15 +175,26 @@ reopen the profile after a refresh to verify the saved photo.
 
 ## Observations and repeatable checks
 
-| Device and browser                                    | Source and first window                                                                                                                                   | Result                                                                                                                                                                             |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Galaxy S24 Ultra, Android Chrome, versions unrecorded | Plain field for JPEG, PNG and WebP opened the gallery. Multiple selection alone kept that result. Adding PDF offered photos or files, with camera access. | Picker comparison only. No storage check in that experiment.                                                                                                                       |
-| Galaxy S24 Ultra, Android 17, Chrome 158.0.8127.107   | Profile menu → existing photo opened the gallery. Take a photo requested the front camera and opened the rear one. Manual switching was available.        | QR opened the preview. With preparation enabled the owner confirmed both paths, persistence after refresh and cancellation without losing the profile. Permission denial untested. |
-| Mac, Chromium 159.0.8154.6                            | Desktop file dialog and drop target                                                                                                                       | PNG persisted after refresh via both paths. Dropping PDF into the avatar control failed as expected.                                                                               |
-| iPhone, Safari                                        | No physical run                                                                                                                                           | Unverified. Repeat these checks before claiming support for a particular menu.                                                                                                     |
+| Device and browser                                  | Source and first window                                                                                                                            | Result                                                                                                                                                                                                         |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Galaxy S24 Ultra, Android 17, Chrome 158.0.8127.107 | JPEG, PNG and WebP opened the gallery with or without multiple selection. Adding PDF offered camera or files in both cases.                        | `image/*` alone opened the gallery. Adding `capture="user"` opened the rear camera. This comparison checked the first window only.                                                                             |
+| Galaxy S24 Ultra, Android 17, Chrome 158.0.8127.107 | Profile menu → existing photo opened the gallery. Take a photo requested the front camera and opened the rear one. Manual switching was available. | QR opened the preview. With preparation enabled the owner confirmed both paths, persistence after refresh and cancellation without losing the profile. No permission prompt appeared. Denial remains untested. |
+| Galaxy S24 Ultra, Android 17, Chrome 158.0.8127.107 | With JPEG, PNG and WebP, both the menu (`capture="user"`) and the separate button (`capture="environment"`) opened the rear camera.                | The user could switch to the front camera. Android Back from the menu's camera preserved the draft text. The test page confirmed the full URL including query and fragment.                                    |
+| Mac, Chromium 159.0.8154.6                          | Desktop file dialog and drop target                                                                                                                | PNG persisted after refresh via both paths. Dropping PDF into the avatar control failed as expected.                                                                                                           |
+| iPhone, Safari                                      | No physical run                                                                                                                                    | Unverified. Repeat these checks before claiming support for a particular menu.                                                                                                                                 |
+
+On the Galaxy, the tester preferred one button with a source menu. After taking
+a photo in the phone's camera app, the tester selected the same saved photo twice.
+Both selections produced smaller copies. The draft survived rotation and return.
 
 The Android build number was not recorded. Before automatic resizing, the camera
-file exceeded the upload limit. We did not measure the successful phone file.
+file exceeded the upload limit. We did not measure the file saved to the profile.
+
+In a separate local test on the same Galaxy, the browser supplied a portrait
+photo (3000 × 4000, 3,211,499 bytes). The profile settings preserved the orientation
+and aspect ratio (1200 × 1600, 324,171 bytes). The tester could read
+the same small print in both crops, but the copy was visibly blurrier. This
+comparison involved no upload. For documents, keep the browser file by default.
 
 The following measurements used a synthetic sheet in desktop Chromium 159.0.8154.6.
 All inputs were landscape 4000 × 3000. Their pixel count triggered preparation.
