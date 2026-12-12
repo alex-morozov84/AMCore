@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { userKeys } from '@/entities/user'
+import type * as SharedApi from '@/shared/api'
 import { authApi } from '@/shared/api'
 import { readPortalSessionMarker } from '@/shared/api/portal-session-marker'
 
 import { AccountMenu } from './AccountMenu'
+import * as loader from './load-avatar-editor'
 
 const push = vi.fn()
 vi.mock('next-intl', () => ({
@@ -23,7 +25,8 @@ vi.mock('@/shared/lib/route-progress/use-route-progress-router', () => ({
 vi.mock('@/shared/ui/route-progress-link', () => ({
   RouteProgressLink: 'a',
 }))
-vi.mock('@/shared/api', () => ({
+vi.mock('@/shared/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedApi>()),
   authApi: { getMe: vi.fn(), logout: vi.fn(), uploadAvatar: vi.fn(), deleteAvatar: vi.fn() },
 }))
 
@@ -32,7 +35,7 @@ function renderMenu(
   logoutOptions?: NonNullable<Parameters<typeof AccountMenu>[0]>['logoutOptions']
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  queryClient.setQueryData(userKeys.me(), { user })
+  queryClient.setQueryData(userKeys.me(), { user, contextSession: 'session' })
   render(
     <QueryClientProvider client={queryClient}>
       <AccountMenu logoutOptions={logoutOptions} />
@@ -95,6 +98,35 @@ describe('AccountMenu', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: /account\.profile/ }))
     expect(await screen.findByRole('dialog')).toHaveTextContent('account.profileTitle')
     expect(await screen.findByRole('button', { name: 'account.avatar.choose' })).toBeEnabled()
+  })
+
+  it('keeps password input and focus through an editor failure and a delayed retry', async () => {
+    const first = Promise.withResolvers<Awaited<ReturnType<typeof loader.loadAvatarEditor>>>()
+    const second = Promise.withResolvers<Awaited<ReturnType<typeof loader.loadAvatarEditor>>>()
+    const load = vi
+      .spyOn(loader, 'loadAvatarEditor')
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    renderMenu({ ...ada, hasPassword: true })
+    await userEvent.click(screen.getByRole('button', { name: /account\.menuLabel/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'account.profile' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'account.changePassword' }))
+    const field = screen.getByLabelText('account.currentPassword')
+    await userEvent.type(field, '123')
+    await act(async () => first.reject(new Error('Chunk unavailable')))
+    expect(await screen.findByRole('alert')).toHaveTextContent('account.avatar.loadFailed')
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue('123')
+    await userEvent.click(screen.getByRole('button', { name: 'common.retry' }))
+    await userEvent.type(field, '4')
+    await act(async () => second.resolve(await import('@/features/avatar-edit')))
+    expect(await screen.findByRole('button', { name: 'account.avatar.choose' })).toBeEnabled()
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue('1234')
+    expect(load).toHaveBeenCalledTimes(2)
+    load.mockRestore()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('logs out from the menu and goes to the login page', async () => {

@@ -155,7 +155,8 @@ test.describe('account menu and avatar', () => {
     await expect(page.getByRole('menu')).toBeVisible()
     await expectNoAxeViolations(page)
     await page.keyboard.press('Escape')
-    await openProfile(page)
+    const dialog = await openProfile(page)
+    await expect(dialog.getByRole('button', { name: t.avatar.choose })).toBeVisible()
     await expectNoAxeViolations(page)
   })
 

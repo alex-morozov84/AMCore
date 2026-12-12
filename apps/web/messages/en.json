@@ -2514,6 +2514,7 @@
     "nameLabel": "Name",
     "emailLabel": "Email",
     "avatar": {
+      "loadFailed": "Could not load the photo editor. If retrying fails, finish editing the form and reload the page.",
       "sourceLarge": "This photo is too large to process. Choose a smaller photo.",
       "copyLarge": "The resized photo is still too large. Choose a smaller photo.",
       "photoLabel": "Photo",
