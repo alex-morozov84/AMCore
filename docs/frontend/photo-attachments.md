@@ -45,6 +45,8 @@ type and the size of each file. A missing type fails the check. The server must 
 actual content, size, ownership and count independently. For multiple attachments,
 subtract saved files and pending additions from the available slots. With no slots
 left, disable intake and keep removal available. An invalid batch adds nothing.
+Removing a draft file frees a slot immediately. For separate API calls, confirm
+deletion of a saved file before reusing its slot.
 
 ## Choose a source
 
@@ -73,8 +75,16 @@ removal with test files. Reloading clears the draft. Neither example uploads dat
 - Return your controls from `render`. Spread `dropProps` on the drop target.
   Bind buttons to `choose` and, when available, `takePhoto`. Honour `disabled`
   and `busy`. Keep keyboard focus visible, restore focus to the trigger after dismissal
-  and announce `error`. When using `onReject` with the standard controls, show the
-  reason yourself. Keep the form intact after cancellation or refusal.
+  and announce the translated `error`. Your view owns focus. Use a button ref
+  and your menu's close handler if needed. The picker clears the native input
+  after reading it, so the same file can be selected again. Cancellation adds
+  nothing. Keep the form intact after cancellation or refusal.
+- With `onReject`, the standard view leaves error display to you. Handle
+  `count` (remaining slots), `invalidType` (including detected animation during
+  preparation), `tooLarge` (upload limit), `sourceLarge` (processing limits),
+  `prepareFailed` (read or conversion), `copyLarge` (output still too large)
+  and `failed` (unexpected exception). An exception in `onFiles` can occur
+  after a write. Check the saved state before offering a retry.
 - For immediate sending, await your operation in `onFiles`. The
   [profile](../../apps/web/src/features/avatar-edit/ui/AvatarEditor.tsx) calls
   [useAvatarEditor](../../apps/web/src/entities/user/model/use-avatar-editor.ts).
