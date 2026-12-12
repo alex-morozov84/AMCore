@@ -33,6 +33,13 @@ checks in that reduced plan. It leaves the build, browser and API runtime
 scenarios, and disabled scans unverified. Check **Security Scans** separately for
 the Gitleaks result. CodeQL and scheduled OSV report a policy skip when disabled.
 
+PRs into `main` that touch the API Dockerfile, migration package manifest,
+preparation scripts or Migrator preparation workflow also select
+[isolated preparation](migrator-image.md#verify-isolated-preparation).
+In `normal` and `full` modes, check both architecture jobs in that separate
+workflow. In `heavy-off` mode, its summary records the skip. A manual full
+CI run does not include these builds.
+
 To check a version once, open **Actions → CI → Run workflow**. Select its branch,
 enable **Run the full applicable plan once**, and enter its exact commit SHA.
 The workflow rejects a different checkout. It executes the applicable plan

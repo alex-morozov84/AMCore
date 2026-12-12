@@ -316,8 +316,10 @@ platform digests and upstream build provenance separately.
 
 Look for `PASS` and `cleanup: true` in each final result. A missing job or
 unavailable ARM64 runner leaves that platform unverified. Use the procedure
-below on the missing platform. The workflow adds a separate check outside
-the main CI selection.
+below on the missing platform. The separate workflow uses the PR base
+[CI policy](ci-security.md#choose-automatic-checks-for-a-product).
+In `heavy-off` mode it skips both builds. Verify both platforms manually
+before accepting the package-manager change.
 
 Use the repository's pinned pnpm, Node, Docker and Buildx with a local Unix engine.
 No database credential is needed. Choose a new absolute output directory outside

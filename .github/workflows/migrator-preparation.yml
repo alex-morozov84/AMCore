@@ -18,7 +18,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  policy:
+    name: Select migrator checks
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.policy.outputs.mode }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Evaluate preparation policy
+        id: policy
+        env:
+          CI_POLICY_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          mode="$(node scripts/ci-policy.mjs | jq -er '.mode')"
+          if [[ "$mode" == heavy-off ]]; then
+            echo 'Native preparation skipped by heavy-off policy. Both platforms remain unverified.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
   prepare:
+    needs: policy
+    if: needs.policy.outputs.mode == 'normal' || needs.policy.outputs.mode == 'full'
     name: Isolated preparation (${{ matrix.arch }})
     strategy:
       max-parallel: 1
@@ -51,7 +83,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Install verifier dependencies
-        run: pnpm --filter amcore --fail-if-no-match install --ignore-scripts --frozen-lockfile
+        run: pnpm --filter . --fail-if-no-match install --ignore-scripts --frozen-lockfile
 
       - name: Compare two clean builds with the official pnpm release
         shell: bash
