@@ -4,6 +4,7 @@ import { join, relative, basename } from 'node:path'
 import { createHash } from 'node:crypto'
 
 const registryPrepare = {
+  'cross-spawn@7.1.2': 'husky',
   'deepmerge-ts@8.0.2': 'husky',
   'foreground-child@3.3.1': 'tshy',
   'signal-exit@4.1.0':
