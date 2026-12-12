@@ -212,6 +212,53 @@ Scoped tests use `pnpm stand e2e --lane real-stack -- credential-containment.spe
 Low-level Playwright configs require an active supervisor lease; overriding
 baseURL/project/environment does not authorize an external target.
 
+### Diagnose a slow or unavailable stand
+
+1. From the checkout that started the preview, find its ID with `pnpm stand list`.
+2. Run `pnpm stand status --id mobile-review --diagnostics` with that ID.
+   This read-only snapshot sends one login request to the selected HTTPS preview.
+   It can warm the route. HTTP-only previews report `not-applicable`.
+3. Check `errors` first. Exit 1 means invalid arguments, missing or invalid records
+   or incomplete inspection. Check the ID, Docker context and permissions.
+   Keep available observations. Exit 0 means the check completed, even for a failed site.
+
+Match the selected ID to a `verified: true` container. Other checkouts on the
+local engine appear by UUID and attempt. Never act on a matching name alone.
+`lastStage` is the last saved milestone. Watch tracks files. Neither proves
+the application is ready. Different rows can reflect slightly different times.
+
+| Observation                                                       | Next action                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Starting or still waiting for preview                             | Check the terminal or `.amcore/stands/<id>/mobile-preview.log`. A running but unhealthy API can block web startup. Run the command in `checkCompilation` for recent web logs. Look for a fresh compilation message and its completion. Keep logs private. |
+| HTTPS 200 with `lateResponse`                                     | Headers arrived after the normal eight-second mobile check. Allow the page to load. Compare memory and restart counts before repeating.                                                                                                                   |
+| `timeout`                                                         | No headers within the extended 15 seconds. Check container state and logs. A timeout alone cannot identify the cause.                                                                                                                                     |
+| Name mismatch, missing interface, refused connection or TLS error | Check Wi-Fi address, name, listener and certificate respectively. The request uses the expected address independently of name resolution.                                                                                                                 |
+| HTTP 502                                                          | The gateway answered. Check web even when Watch is running.                                                                                                                                                                                               |
+| web exited                                                        | Save exit code, restart count and OOM flag before restarting. Only `confirmedOomExit: true` confirms a Docker out-of-memory termination, even with exit code 0. Code 137 alone is inconclusive. A restart can clear the flag.                             |
+
+For a stopped web with a live Wi-Fi owner, stop only your own preview with
+`pnpm stand down --id mobile-review`, then repeat its original preview command.
+For a changed address or interrupted owner follow [Wi-Fi recovery](#review-a-preview-from-a-phone-on-the-same-wi-fi).
+Verify HTTPS 200, running web and the actual page. Leave other stands alone.
+
+`memory` shows Docker stats usage / limit. A null counter is unknown.
+Desktop and OrbStack run containers inside a VM. Never add VM and container
+figures. Docker stats omits swap. A snapshot cannot identify the cause of memory pressure.
+
+**Optional manual swap check.** This starts a short process inside your own
+running container. Skip it unless the selected row is verified and you trust
+its image. Keep the same local Docker context. Set `cid` to that row's full
+`container` ID. Check each step before continuing.
+
+1. `docker info --format '{{.CgroupVersion}}'` must print `2`.
+2. `docker inspect --format '{{.HostConfig.CgroupnsMode}} {{.State.Running}} {{.State.StartedAt}}' "$cid"`
+   must show `private true`. Save the start time.
+3. `docker exec "$cid" /bin/cat /proc/self/cgroup /sys/fs/cgroup/memory.swap.current`
+   should print `0::/` and a byte count. For example, 1048576 means 1 MiB.
+4. Repeat step 2 and the snapshot. Discard the result if the ID, ownership,
+   state or start time changed. Missing files, permissions or unexpected
+   output mean unknown. Do not elevate privileges or inspect a neighbour.
+
 ### Initial organization installation proof
 
 Use a fresh closed-registration fixture for the first account and organization:
@@ -374,6 +421,21 @@ For local artifact inspection, the aggregate command requires explicit `--local`
 and rejects inherited GitHub run context. Local inspection still checks checkout
 SHA and full evidence; it does not admit stale evidence in CI.
 A new local full run needs a changed hypothesis or its designated delivery stage.
+
+#### Resolve API E2E preparation errors
+
+From `apps/api`, return to the repository root with `cd ../..`. Use the first
+reported cause before retrying.
+
+- Missing API dependencies or a missing or mismatched installed lock file:
+  run `pnpm install --frozen-lockfile`. Check again before rebuilding.
+- Missing or changed generated files, changed preparation inputs (including
+  schema changes), or a missing, invalid or incomplete preparation receipt:
+  run only `node scripts/api-e2e-ci.mjs --prepare`. Keep the receipt intact.
+- For a version, source file or permission error, resolve that error first.
+
+Run `node scripts/api-e2e-ci.mjs --plan=1` to verify preparation and discovery.
+A successful plan does not run the tests. Repeat the original test command.
 
 ### Managed stand admission
 

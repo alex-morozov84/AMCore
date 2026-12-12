@@ -96,6 +96,7 @@ function printReady(m) {
 
 export async function managedMobilePreview(id, options, address, settingsPolicy, lane) {
   await standDirectory(id, true)
+  const hint = `Run pnpm stand status --id ${id} --diagnostics`
   const settings = await sourceSettings(root)
   let child
   let spawnError
@@ -126,7 +127,9 @@ export async function managedMobilePreview(id, options, address, settingsPolicy,
             printReady(m)
             return
           }
-          throw new Error(`Mobile preview unavailable: ${JSON.stringify(health)}`)
+          throw new Error(
+            `Mobile preview unavailable: ${JSON.stringify(health)}${health.https === 'timeout' ? `. ${hint}` : ''}`
+          )
         }
       }
     } else if (!child && !owner) {
@@ -145,7 +148,9 @@ export async function managedMobilePreview(id, options, address, settingsPolicy,
     }
     await delay(500)
   }
-  throw new Error(`Mobile preview readiness timed out; inspect ${directory(id)}/mobile-preview.log`)
+  throw new Error(
+    `Mobile preview readiness timed out. Startup may still be running. ${hint}. Inspect ${directory(id)}/mobile-preview.log`
+  )
 }
 
 function missing(error) {
