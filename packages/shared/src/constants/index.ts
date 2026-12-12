@@ -1,4 +1,3 @@
-export { AvatarErrorCode } from './avatar-error-code'
 export {
   CAPABILITY_CATALOGUE,
   type CapabilityDescriptor,
@@ -53,6 +52,11 @@ export enum AuthErrorCode {
   STEP_UP_REQUIRED = 'STEP_UP_REQUIRED',
   STEP_UP_METHOD_UNAVAILABLE = 'STEP_UP_METHOD_UNAVAILABLE',
 }
+
+export const AvatarErrorCode = {
+  DIMENSIONS_EXCEEDED: 'AVATAR_DIMENSIONS_EXCEEDED',
+  INVALID_IMAGE: 'AVATAR_INVALID_IMAGE',
+} as const
 
 // Resource error codes (machine-readable, used across modules for DB-conflict cases)
 export enum ResourceErrorCode {

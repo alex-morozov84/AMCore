@@ -97,14 +97,14 @@ export class AvatarService {
           throw new AppException(
             'Avatar dimensions exceed the limit',
             HttpStatus.BAD_REQUEST,
-            AvatarErrorCode.AVATAR_DIMENSIONS_EXCEEDED
+            AvatarErrorCode.DIMENSIONS_EXCEEDED
           )
         }
         if (error.code === 'DECODE_FAILED' || error.code === 'UNSUPPORTED_IMAGE') {
           throw new AppException(
             'Invalid avatar image',
             HttpStatus.BAD_REQUEST,
-            AvatarErrorCode.AVATAR_INVALID_IMAGE
+            AvatarErrorCode.INVALID_IMAGE
           )
         }
       }
