@@ -1,8 +1,14 @@
-import { Injectable } from '@nestjs/common'
+import { HttpStatus, Injectable } from '@nestjs/common'
 
-import { ServiceUnavailableException } from '../../common/exceptions/index.js'
+import { AuthErrorCode } from '@amcore/shared'
+
+import { AppException, ServiceUnavailableException } from '../../common/exceptions/index.js'
 import { EnvService } from '../../env/env.service.js'
-import { generateUploadVersion, MediaService } from '../../infrastructure/media/index.js'
+import {
+  generateUploadVersion,
+  MediaProcessingError,
+  MediaService,
+} from '../../infrastructure/media/index.js'
 import {
   LockUnavailableError,
   type MutexOptions,
@@ -81,8 +87,29 @@ export class AvatarService {
   ) {}
 
   async setAvatar(userId: string, file: AvatarUploadFile): Promise<string> {
-    const url = await this.store(userId, file, false)
-    return url!
+    try {
+      const url = await this.store(userId, file, false)
+      return url!
+    } catch (error) {
+      // Only translate deterministic input failures, after derivative cleanup.
+      if (error instanceof MediaProcessingError) {
+        if (error.code === 'IMAGE_TOO_LARGE') {
+          throw new AppException(
+            'Avatar dimensions exceed the limit',
+            HttpStatus.BAD_REQUEST,
+            AuthErrorCode.AVATAR_DIMENSIONS_EXCEEDED
+          )
+        }
+        if (error.code === 'DECODE_FAILED' || error.code === 'UNSUPPORTED_IMAGE') {
+          throw new AppException(
+            'Invalid avatar image',
+            HttpStatus.BAD_REQUEST,
+            AuthErrorCode.AVATAR_INVALID_IMAGE
+          )
+        }
+      }
+      throw error
+    }
   }
 
   /**

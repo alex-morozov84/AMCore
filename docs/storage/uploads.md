@@ -30,15 +30,23 @@ The pipe:
 
 | Preset                | Max size | MIME types           | Serving policy |
 | --------------------- | -------- | -------------------- | -------------- |
-| `AVATAR_VALIDATION`   | 2 MB     | JPEG, PNG, WebP      | inline         |
-| `IMAGE_VALIDATION`    | 5 MB     | JPEG, PNG, WebP, GIF | inline         |
-| `DOCUMENT_VALIDATION` | 10 MB    | PDF, JPEG, PNG       | attachment     |
+| `AVATAR_VALIDATION`   | 2 MiB    | JPEG, PNG, WebP      | inline         |
+| `IMAGE_VALIDATION`    | 5 MiB    | JPEG, PNG, WebP, GIF | inline         |
+| `DOCUMENT_VALIDATION` | 10 MiB   | PDF, JPEG, PNG       | attachment     |
 
 SVG is intentionally excluded from every image preset. Inline SVG is a stored
 XSS risk, and magic-byte detection does not provide the same confidence as for
 raster images.
 
 ## Avatar Flow
+
+For the browser controls and optional resizing, see [Choose files and take photos](../frontend/photo-attachments.md).
+The private original is the actual file sent to the server. It can be a resized copy.
+Oversized uploads return 413. The avatar endpoint returns 400 with
+`AVATAR_DIMENSIONS_EXCEEDED` for dimension or pixel limits and
+`AVATAR_INVALID_IMAGE` for unsupported images or unreadable metadata
+detected during media inspection. File-type checks can reject the upload earlier.
+Choose a lower-resolution or readable still photo as appropriate.
 
 The avatar endpoint sends validated images through the [media pipeline](../media/README.md).
 It keeps the original private and publishes generated WebP derivatives.

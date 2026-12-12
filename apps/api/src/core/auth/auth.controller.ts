@@ -495,7 +495,8 @@ export class AuthController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Missing file, unsupported image content, or invalid dimensions.',
+    description:
+      'Missing file, invalid type, unreadable or unsupported image (AVATAR_INVALID_IMAGE), or excessive dimensions or pixel count (AVATAR_DIMENSIONS_EXCEEDED).',
   })
   @ApiResponse({ status: 413, description: 'The avatar exceeds an upload size limit.' })
   @ApiServiceUnavailableResponse({

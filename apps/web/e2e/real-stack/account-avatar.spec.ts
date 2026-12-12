@@ -126,8 +126,10 @@ test.describe('account menu and avatar', () => {
     })
     await expect(dialog.getByText(t.avatar.invalidType)).toBeVisible()
 
-    await input.setInputFiles(png('big.png', Buffer.alloc(2 * 1024 * 1024 + 1)))
-    await expect(dialog.getByText(t.avatar.tooLarge)).toBeVisible()
+    await input.setInputFiles(png('bad.png', Buffer.alloc(2 * 1024 * 1024 + 1)))
+    await expect(dialog.getByText(t.avatar.prepareFailed)).toBeVisible()
+    await input.setInputFiles(png('big.png', Buffer.alloc(24 * 1024 * 1024 + 1)))
+    await expect(dialog.getByText(t.avatar.sourceLarge)).toBeVisible()
     await expect(dialog.getByRole('button', { name: t.avatar.remove })).toHaveCount(0)
   })
 

@@ -11,7 +11,7 @@ block is built from a public headless operation, so a downstream can move, resty
 | ----------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entities/user`         | `useCurrentUser`, **`useAvatarEditor`**   | Headless data and operations: `upload(file)`, `remove()`, pending, structured error, outcome. No UI, redirect or toast                                                                                                        |
 | `entities/user`         | `UserAvatar`                              | Image or initials presentation (`sm`, `md`, `lg`, `xl`); the image is shown as stored (`next/image` `unoptimized`). `decorative` draws the initials with CSS and gives the image an empty alt, for use next to a visible name |
-| `features/avatar-edit`  | `AvatarEditor` (ready)                    | File picker with the size and type hint, confirmed removal, messages by outcome                                                                                                                                               |
+| `features/avatar-edit`  | `AvatarEditor` (ready)                    | File picker with format and automatic resizing hints, confirmed removal, messages by outcome                                                                                                                                  |
 | `widgets/account-menu`  | `AccountMenu`, `ProfileDialog` (ready)    | Menu and controlled dialog; the dialog has no trigger of its own and closes when the signed-in user changes. The trigger's accessible name is the visible name plus "Account menu" (WCAG 2.5.3)                               |
 | `widgets/app-shell`     | `headerEnd` slot                          | The shell renders whatever the application passes; it never imports the account blocks                                                                                                                                        |
 | Application composition | `OrganizationAccessFrame` and its callers | The frame supplies `<AccountMenu />` by default; product administration passes its own header through `headerEnd`                                                                                                             |
@@ -45,8 +45,10 @@ A result that arrives after the captured session changes never writes state or c
 for the replacement session, including another login to the same account.
 An unknown result remains unknown even after a read: it neither confirms completion
 nor proves rollback. Retain the uncertainty and do not automatically resend upload/remove. The
-pre-check uses `AVATAR_LIMITS` (2 MB; JPEG, PNG or WebP) only to save a round trip; the server
-re-checks the real bytes. Failures are sorted by HTTP status, never by message text.
+pre-check uses `AVATAR_LIMITS` (2 MiB; JPEG, PNG or WebP) only to save a round trip; the server
+re-checks the real bytes. The editor uses the HTTP status and stable image error codes to select a localized message.
+See [photo selection and preparation](../frontend/photo-attachments.md) for the ready editor's
+browser limits and a replacement view. Calling the hook directly skips image preparation.
 
 ## Place or replace the menu
 

@@ -691,6 +691,9 @@ The starter includes two different kinds of frontend surface:
 
 ## Media — avatar upload/delete
 
+For a profile, use [the ready editor or its headless operation](../product-admin/account-menu-and-profile.md).
+To select files for another form, start with [FilePicker](photo-attachments.md).
+
 The only shipped media consumer is the user entity's avatar field
 (`docs/media/README.md`, `docs/media/configuration.md`). It's not a separate
 domain slice — `entities/user/api/user-queries.ts` exposes `useUploadAvatar()`

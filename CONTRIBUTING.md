@@ -157,6 +157,8 @@ Pure schema/lib contract tests for `packages/shared` live beside their source
 | `pnpm --filter web test:e2e`                  | Playwright mocked + server-mocked E2E lanes (auto-starts `next dev`)                                                                                               |
 | `pnpm --filter web test:e2e:real-stack`       | Playwright real-stack E2E lane — managed isolated startup and cleanup; see [local stands](docs/operations/local-stands.md)                                         |
 
+For file selection, camera access and upload examples, see [Choose files and take photos](docs/frontend/photo-attachments.md).
+
 For inherited browser scenarios, see [Write a browser test for the product settings](docs/frontend/testing.md#write-a-browser-test-for-the-product-settings).
 
 On a clean checkout, build the shared package before running Storybook's browser

@@ -37,7 +37,7 @@ callers must prove the caller owns `sourceKey`/`ownerId` first (the bearer-authe
 
 ```
 POST /api/v1/auth/me/avatar   (multipart, bearer)
-  1. FileValidationPipe        magic-byte validate (JPEG/PNG/WebP, ≤ 2 MB, no SVG)
+  1. FileValidationPipe        magic-byte validate (JPEG/PNG/WebP, ≤ 2 MiB, no SVG)
   2. store original PRIVATE     avatars/{userId}/v-{version}/original
   3. MediaService.processImageNow → public WebP derivatives:
        public/avatars/{userId}/v-{version}/avatar-128.webp

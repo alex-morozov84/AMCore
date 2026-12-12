@@ -15,6 +15,8 @@
     "loginTitle": "Sign in"
   },
   "errors": {
+    "AVATAR_DIMENSIONS_EXCEEDED": "This photo has too many pixels or is too wide or tall. Choose a lower-resolution photo.",
+    "AVATAR_INVALID_IMAGE": "Could not read this photo. Choose a still JPEG, PNG or WebP image.",
     "STATE_CHANGED": "This work changed. Refresh it and confirm the action again.",
     "ALREADY_IN_STATE": "The queue is already in the requested state.",
     "CONTENT_UNSUPPORTED": "This job's stored format is outside the supported control contract.",
@@ -202,6 +204,23 @@
     "invalid": "This value is not valid."
   },
   "common": {
+    "files": {
+      "units": { "bytes": "B", "kb": "kB", "mb": "MB", "gb": "GB", "tb": "TB" },
+      "maximum": "Up to {size} per file",
+      "existing": "Choose an existing photo",
+      "take": "Take a photo",
+      "prepareFailed": "Could not read the photo. Choose another image.",
+      "sourceLarge": "This photo is too large to process. Choose a smaller photo.",
+      "copyLarge": "The resized photo is still too large. Choose a smaller photo.",
+      "tooLarge": "This file exceeds the limit. Choose a smaller file.",
+      "mixed": "Choose photos or files",
+      "count": "Too many files. Select fewer files.",
+      "invalidType": "Choose a supported file type.",
+      "failed": "Could not confirm the result. Check your saved files.",
+      "attach": "Attach",
+      "remove": "Remove",
+      "limit": "File limit reached."
+    },
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "loading": "Loading…",
@@ -2495,9 +2514,15 @@
     "nameLabel": "Name",
     "emailLabel": "Email",
     "avatar": {
+      "sourceLarge": "This photo is too large to process. Choose a smaller photo.",
+      "copyLarge": "The resized photo is still too large. Choose a smaller photo.",
       "photoLabel": "Photo",
-      "hint": "JPEG, PNG or WebP, up to 2 MB.",
-      "choose": "Choose a photo",
+      "hint": "JPEG, PNG or WebP. We’ll resize large photos automatically.",
+      "choose": "Attach a photo",
+      "preparing": "Preparing photo…",
+      "prepareFailed": "Could not read the photo. Choose another image.",
+      "dropHint": "On a computer, you can also drop a photo onto the button.",
+      "onePhoto": "Attach one photo at a time.",
       "change": "Change photo",
       "remove": "Remove photo",
       "uploading": "Uploading…",
@@ -2508,7 +2533,7 @@
       "removeDescription": "Your photo will be deleted and your initials will be shown instead.",
       "removeConfirm": "Remove",
       "cancel": "Cancel",
-      "tooLarge": "This photo is larger than 2 MB. Choose a smaller one.",
+      "tooLarge": "This file exceeds the limit. Choose a smaller file.",
       "invalidType": "This file type is not supported. Use a JPEG, PNG or WebP image.",
       "busy": "Another photo change is in progress. Try again in a moment.",
       "unknown": "We could not confirm the change. We are checking your current photo; try once more if it is not what you expect."

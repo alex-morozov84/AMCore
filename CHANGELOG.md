@@ -14,15 +14,24 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- [FilePicker](docs/frontend/photo-attachments.md) supports a custom view, optional
+  photo preparation and mixed attachment drafts.
+
 - Change your password in your profile. This ends all browser sessions. Accounts
   without a local password can request a link to create one.
 
 ### Changed
 
+- The profile accepts dropped photos, offers a source menu on browsers exposing
+  camera capture and can resize large still images before upload.
+
 - Default fields and buttons share an input-aware height. Storybook shows a mobile
   form with a swipeable bottom panel, an SVG chart and save feedback.
 
 ### Fixed
+
+- Avatar uploads now report excessive dimensions and unsupported images detected
+  during inspection as input errors. The previous avatar stays in place.
 
 - Shared browser tests prepare existing accounts and organization access independently of public registration.
 

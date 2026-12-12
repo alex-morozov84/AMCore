@@ -28,6 +28,8 @@
 
 ## Start here
 
+- Adding a photo picker → [Photo attachments and camera capture](./photo-attachments.md)
+
 - Auditing loaded pages and opening Lighthouse reports → [Automatic audits](./testing.md#lighthouse-audits)
 
 - Connecting administration to a product → [Adoption recipes and custom styling](../product-admin/adoption.md)

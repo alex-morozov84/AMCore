@@ -520,10 +520,37 @@ phone_url='https://preview.example.local:4443/ru/example?tab=recent#summary'
 pnpm --filter web exec qrcode -t svg -o "$qr_dir/preview.svg" -- "$phone_url"
 ```
 
-Replace the example URL with the checked phone URL. If the screen requires
-sign-in, add a text area to the local SVG beside the QR. Show the mobile
-stand's test login and password. Escape any XML special characters in those
-values and keep the QR's quiet zone clear. Put only the URL in the QR.
+Replace the example URL with the checked phone URL. Put only that URL in
+the QR. For sign-in, keep the test account next to the code in the local
+SVG. This macOS example uses Python 3 to escape XML characters and leaves
+the QR margin intact. Replace the two placeholders with the stand's test
+credentials, or leave both empty for a public page.
+
+```bash
+preview_user='demo@example.test'
+preview_password='<test password>'
+python3 - "$qr_dir/preview.svg" "$preview_user" "$preview_password" <<'PY'
+import sys
+import xml.etree.ElementTree as xml
+
+path, login, password = sys.argv[1:]
+xml.register_namespace('', 'http://www.w3.org/2000/svg')
+qr = xml.parse(path).getroot()
+qr.attrib.update(x='10', y='48', width='300', height='300')
+width = max(680, 350 + 13 * max(len(login), len(password)))
+page = xml.Element('svg', width=str(width), height='360')
+xml.SubElement(page, 'rect', width='100%', height='100%', fill='white')
+page.append(qr)
+for x, y, label in [(24, 34, 'Scan with your phone to open the preview scenario'),
+                    (320, 168, login), (320, 204, password)]:
+    text = xml.SubElement(page, 'text', x=str(x), y=str(y), fill='black')
+    text.set('font-family', 'monospace')
+    text.set('font-size', '18')
+    text.text = label
+xml.ElementTree(page).write(path, encoding='utf-8', xml_declaration=True)
+PY
+xmllint --noout "$qr_dir/preview.svg"
+```
 
 Open the SVG in the owner's computer browser, for example with
 `open -a Safari "$qr_dir/preview.svg"`. Check that the QR and any sign-in labels

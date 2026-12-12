@@ -1,4 +1,5 @@
 import type { EnvService } from '../../env/env.service'
+import { MediaProcessingError } from '../../infrastructure/media'
 import { LockUnavailableError, type RedisMutexService } from '../../infrastructure/redis'
 import { PrismaService } from '../../prisma'
 
@@ -142,6 +143,18 @@ describe('AvatarService', () => {
 
     expect(result).toBe('https://cdn/public/avatars/u1/v-1-x/avatar-256.webp')
     expect(prisma.user.updateMany).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['IMAGE_TOO_LARGE', 'AVATAR_DIMENSIONS_EXCEEDED'],
+    ['DECODE_FAILED', 'AVATAR_INVALID_IMAGE'],
+    ['UNSUPPORTED_IMAGE', 'AVATAR_INVALID_IMAGE'],
+  ] as const)('rejects %s without replacing the avatar', async (code, errorCode) => {
+    media.processImageNow.mockRejectedValue(new MediaProcessingError('input', code))
+    await expect(
+      service.setAvatar('u1', { buffer: Buffer.from('img'), mimetype: 'image/jpeg' })
+    ).rejects.toMatchObject({ status: 400, response: expect.objectContaining({ errorCode }) })
+    expect(prisma.user.updateMany).not.toHaveBeenCalled()
   })
 
   it('rolls back the new version and does not publish on derive failure', async () => {
