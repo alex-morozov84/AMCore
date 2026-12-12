@@ -65,6 +65,9 @@ async function collect(files: File[], options: Options): Promise<Files | FileRej
 
 function DefaultPicker({ view, label, mixed }: { view: View; label: string; mixed: boolean }) {
   const t = useTranslations('common.files')
+  // Base UI defers a pointer press until the next frame. Escape in that gap
+  // belongs to this menu, even when its parent is a dismissible dialog.
+  const opening = useRef<{ event: MouseEvent; cancelled: boolean } | null>(null)
   const trigger = (
     <Button
       type="button"
@@ -80,8 +83,30 @@ function DefaultPicker({ view, label, mixed }: { view: View; label: string; mixe
   return (
     <>
       {view.takePhoto ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger render={trigger} disabled={view.disabled} />
+        <DropdownMenu
+          onOpenChange={(open, details) => {
+            const press = opening.current
+            opening.current = null
+            if (open && press?.cancelled && details.event === press.event) details.cancel()
+          }}
+        >
+          <DropdownMenuTrigger
+            render={trigger}
+            disabled={view.disabled}
+            onMouseDownCapture={(event) => {
+              if (
+                event.button === 0 &&
+                event.currentTarget.getAttribute('aria-expanded') === 'false'
+              )
+                opening.current = { event: event.nativeEvent, cancelled: false }
+            }}
+            onKeyDownCapture={(event) => {
+              if (event.key !== 'Escape' || !opening.current || opening.current.cancelled) return
+              opening.current.cancelled = true
+              event.preventDefault()
+              event.stopPropagation()
+            }}
+          />
           <DropdownMenuContent className="min-w-56">
             <DropdownMenuItem className="min-h-11" onClick={view.choose}>
               {t(mixed ? 'mixed' : 'existing')}
