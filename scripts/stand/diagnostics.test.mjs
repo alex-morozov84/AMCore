@@ -77,7 +77,8 @@ test('stand diagnostics preserve partial inspect and never sample every Docker c
         assert.equal(args.at(-1), Id)
         return Id + ' ' + usage
       },
-      async () => engine
+      async () => engine,
+      { readdir: async () => [] }
     )
     assert.deepEqual(calls, usage ? ['ps', 'container', 'stats'] : ['ps'])
     if (usage) {
@@ -153,4 +154,30 @@ test('stand diagnostics distinguish a late response from a timeout', async (t) =
     assert.equal(result.lateResponse, late)
     assert.equal(result.name, 'different-address')
   }
+})
+
+test('stand diagnostics separate stored mobile readiness from a stopped preview', async () => {
+  const stopped = { ...m, state: 'stopped', mobileNames: true, mobilePreview: { ready: true } }
+  stopped.origins = { product: `https://${standHostnames(stopped).product}:33001` }
+  const r = await diagnose(
+    m.id,
+    async () => '',
+    async () => engine,
+    { readdir: async () => [m.id], load: async () => stopped }
+  )
+  assert.equal(r.stands[0].lastStage, 'stopped')
+  assert.equal(r.recordedMobileReady, true)
+  assert.equal('mobileReady' in r, false)
+  assert.equal(r.portal.https, 'interface-unavailable')
+})
+
+test('stand diagnostics keep HTTPS 200 when the name lookup times out', async () => {
+  const r = await portalProbe(
+    m,
+    async () => 200,
+    async () => new Promise(() => {})
+  )
+  assert.equal(r.name, 'timeout')
+  assert.equal(r.https, 200)
+  assert.equal(r.lateResponse, false)
 })

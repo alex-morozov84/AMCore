@@ -97,7 +97,7 @@ async function containers(records, report, signal, execute, current) {
   }
 }
 
-export async function diagnose(id, execute = run, identify = engine) {
+export async function diagnose(id, execute = run, identify = engine, registry = { readdir, load }) {
   const report = {
     id,
     errors: [],
@@ -106,14 +106,14 @@ export async function diagnose(id, execute = run, identify = engine) {
     swap: 'unavailable via Docker stats',
   }
   const records = []
-  const entries = await readdir(stateRoot).catch((error) => {
+  const entries = await registry.readdir(stateRoot).catch((error) => {
     if (error.code !== 'ENOENT') report.errors.push('Cannot enumerate stand records')
     return []
   })
   for (const entry of entries) {
     if (entry === localDispatchId) continue
     try {
-      const m = await load(entry)
+      const m = await registry.load(entry)
       records.push(m)
       report.stands.push({ id: entry, uuid: m.uuid, attempt: m.attempt, lastStage: m.state })
     } catch {
@@ -124,7 +124,7 @@ export async function diagnose(id, execute = run, identify = engine) {
   if (!m) report.errors.push('Selected stand record missing or invalid')
   else {
     report.watch = localWatchStatus(m)
-    report.mobileReady = m.mobilePreview?.ready
+    report.recordedMobileReady = m.mobilePreview?.ready
     report.compilation = 'unconfirmed'
     report.buildCompletionUnknown =
       Array.isArray(m.builds) && m.builds.some((b) => b?.state === 'pending')

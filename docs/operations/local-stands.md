@@ -224,15 +224,17 @@ baseURL/project/environment does not authorize an external target.
 
 Match the selected ID to a `verified: true` container. Other checkouts on the
 local engine appear by UUID and attempt. Never act on a matching name alone.
-`lastStage` is the last saved milestone. Watch tracks files. Neither proves
-the application is ready. Different rows can reflect slightly different times.
+`lastStage` and `recordedMobileReady` describe the saved launch. The flag
+can remain true after shutdown. Watch tracks files. Check current container
+state and HTTPS separately. Rows can reflect slightly different times.
 
 | Observation                                                       | Next action                                                                                                                                                                                                                                               |
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Starting or still waiting for preview                             | Check the terminal or `.amcore/stands/<id>/mobile-preview.log`. A running but unhealthy API can block web startup. Run the command in `checkCompilation` for recent web logs. Look for a fresh compilation message and its completion. Keep logs private. |
 | HTTPS 200 with `lateResponse`                                     | Headers arrived after the normal eight-second mobile check. Allow the page to load. Compare memory and restart counts before repeating.                                                                                                                   |
-| `timeout`                                                         | No headers within the extended 15 seconds. Check container state and logs. A timeout alone cannot identify the cause.                                                                                                                                     |
-| Name mismatch, missing interface, refused connection or TLS error | Check Wi-Fi address, name, listener and certificate respectively. The request uses the expected address independently of name resolution.                                                                                                                 |
+| `portal.name` is `timeout`                                        | Name lookup exceeded three seconds. Even with `portal.https` 200 at the expected address, check name resolution on the device before restarting.                                                                                                          |
+| `portal.https` is `timeout`                                       | No headers within the extended 15 seconds. Check container state and logs. A timeout alone cannot identify the cause.                                                                                                                                     |
+| Name mismatch, missing interface, refused connection or TLS error | Check name resolution, Wi-Fi address, listener and certificate respectively. The request uses the expected address independently of name resolution.                                                                                                      |
 | HTTP 502                                                          | The gateway answered. Check web even when Watch is running.                                                                                                                                                                                               |
 | web exited                                                        | Save exit code, restart count and OOM flag before restarting. Only `confirmedOomExit: true` confirms a Docker out-of-memory termination, even with exit code 0. Code 137 alone is inconclusive. A restart can clear the flag.                             |
 
