@@ -12,9 +12,9 @@
   },
   "engines": {
     "node": ">=24.15.0",
-    "pnpm": ">=12.26.0"
+    "pnpm": ">=12.29.0"
   },
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "build": "turbo build",
     "check:route-budgets": "node scripts/check-route-budgets.mjs",
@@ -53,7 +53,7 @@
     "husky": "^9.1.7",
     "lighthouse": "13.7.0",
     "lint-staged": "^17.6.2",
-    "oxlint": "1.96.0",
+    "oxlint": "1.97.0",
     "prettier": "^3.10.2",
     "puppeteer-core": "25.19.0",
     "turbo": "^2.11.11",
