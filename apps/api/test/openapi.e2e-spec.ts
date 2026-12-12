@@ -1625,6 +1625,11 @@ describe('OpenAPI success surface (e2e)', () => {
   })
 
   it('documents a multipart/form-data request body with a binary file field for both upload operations', () => {
+    const avatar = document.paths['/auth/me/avatar']?.post?.responses?.['400']
+    expect(avatar).toMatchObject({
+      description: expect.stringContaining('AVATAR_DIMENSIONS_EXCEEDED'),
+    })
+    expect(avatar).toMatchObject({ description: expect.stringContaining('AVATAR_INVALID_IMAGE') })
     const MULTIPART_UPLOADS = [
       'post /auth/me/avatar',
       'post /ai/conversations/{id}/artifacts',

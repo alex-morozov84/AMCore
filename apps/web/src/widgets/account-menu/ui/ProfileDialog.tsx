@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl'
 
 import { useCurrentUser } from '@/entities/user'
 import { ChangePasswordForm } from '@/features/auth-change-password'
-import { AvatarEditor } from '@/features/avatar-edit'
 import type { AuthActionBase } from '@/shared/api/auth-api'
 import { Button } from '@/shared/ui/button'
 import {
@@ -16,6 +15,46 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog'
 import { RouteProgressLink } from '@/shared/ui/route-progress-link'
+import { Skeleton } from '@/shared/ui/skeleton'
+
+import { loadAvatarEditor } from './load-avatar-editor'
+
+type EditorState = 'loading' | 'failed' | Awaited<ReturnType<typeof loadAvatarEditor>>
+
+function ProfileAvatar() {
+  const t = useTranslations('account.avatar')
+  const common = useTranslations('common')
+  const [editor, setEditor] = useState<EditorState>('loading')
+
+  useEffect(() => {
+    if (editor !== 'loading') return
+    let active = true
+    void loadAvatarEditor().then(
+      (loaded) => {
+        if (active) setEditor(loaded)
+      },
+      () => {
+        if (active) setEditor('failed')
+      }
+    )
+    return () => {
+      active = false
+    }
+  }, [editor])
+
+  if (editor === 'loading') return <Skeleton aria-hidden="true" className="h-20 w-full" />
+  if (editor === 'failed') {
+    return (
+      <div className="grid gap-2">
+        <p role="alert">{t('loadFailed')}</p>
+        <Button type="button" variant="outline" onClick={() => setEditor('loading')}>
+          {common('retry')}
+        </Button>
+      </div>
+    )
+  }
+  return <editor.AvatarEditor />
+}
 
 interface ProfileDialogProps {
   actionBase?: AuthActionBase
@@ -71,7 +110,7 @@ export function ProfileDialog({
           <DialogTitle>{t('profileTitle')}</DialogTitle>
           <DialogDescription>{t('profileDescription')}</DialogDescription>
         </DialogHeader>
-        <AvatarEditor />
+        <ProfileAvatar />
         <dl className="grid gap-3 text-sm">
           <div>
             <dt className="text-xs text-muted-foreground">{t('nameLabel')}</dt>

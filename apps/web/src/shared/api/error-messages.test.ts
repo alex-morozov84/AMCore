@@ -1,6 +1,7 @@
 import {
   ApiKeyScopeErrorCode,
   AuthErrorCode,
+  AvatarErrorCode,
   CommonErrorCode,
   InfrastructureErrorCode,
   IntegrationErrorCode,
@@ -31,6 +32,7 @@ import { ClientErrorCode } from './error-codes'
  */
 const backendCodeFamilies = {
   AuthErrorCode,
+  AvatarErrorCode,
   ResourceErrorCode,
   InfrastructureErrorCode,
   IntegrationErrorCode,

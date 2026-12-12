@@ -32,9 +32,22 @@ function renderEditor(avatarUrl: string | null = null) {
       <AvatarEditor />
     </QueryClientProvider>
   )
+  return queryClient
 }
 
-const photo = (size = 10, type = 'image/png') => new File([new Uint8Array(size)], 'a.png', { type })
+const photo = () =>
+  new File(
+    [
+      Uint8Array.from(
+        atob(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQI12NgYGBgAAAABQABXvMqOgAAAABJRU5ErkJggg=='
+        ),
+        (c) => c.charCodeAt(0)
+      ),
+    ],
+    'a.png',
+    { type: 'image/png' }
+  )
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -63,9 +76,29 @@ describe('AvatarEditor', () => {
     renderEditor()
     await userEvent.upload(
       screen.getByLabelText('account.avatar.photoLabel'),
-      photo(2 * 1024 * 1024 + 1)
+      Object.defineProperty(photo(), 'size', { value: 24 * 1024 * 1024 + 1 })
     )
-    expect(await screen.findByText('account.avatar.tooLarge')).toBeInTheDocument()
+    expect(await screen.findByText('account.avatar.sourceLarge')).toBeInTheDocument()
+    expect(authApi.uploadAvatar).not.toHaveBeenCalled()
+  })
+
+  it('discards a photo if the same user signs in again while it is being prepared', async () => {
+    const client = renderEditor()
+    const original = photo()
+    const header = original.slice()
+    const bytes = await header.arrayBuffer()
+    let finish!: (data: ArrayBuffer) => void
+    vi.spyOn(header, 'arrayBuffer').mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    )
+    vi.spyOn(original, 'slice').mockReturnValue(header)
+    await userEvent.upload(screen.getByLabelText('account.avatar.photoLabel'), original)
+    expect(await screen.findByText('account.avatar.preparing')).toBeInTheDocument()
+    client.setQueryData(userKeys.me(), { user: { id: 'u1' }, contextSession: 'new' })
+    finish(bytes)
+    await waitFor(() => expect(screen.queryByText('account.avatar.preparing')).toBeNull())
     expect(authApi.uploadAvatar).not.toHaveBeenCalled()
   })
 

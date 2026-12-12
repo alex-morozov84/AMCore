@@ -10,7 +10,7 @@ The avatar preset accepts only **JPEG, PNG, WebP** (still images). Validation is
 two-layered:
 
 1. **Transport** — `FileValidationPipe` checks magic bytes (not the client
-   `Content-Type`), enforces the 2 MB avatar limit, and rejects SVG.
+   `Content-Type`), enforces the 2 MiB avatar limit, and rejects SVG.
 2. **Decode** — the processor decodes via `sharp`, re-checks the real format,
    and rejects anything outside the decodable set or over the configured limits.
 

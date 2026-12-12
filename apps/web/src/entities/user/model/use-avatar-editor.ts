@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AvatarErrorCode } from '@amcore/shared'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { authApi } from '@/shared/api'
@@ -46,7 +47,7 @@ export interface AvatarEditorState {
 
 const IDLE: AvatarEditorState = { status: 'idle', action: null, error: null, outcome: null }
 
-function precheck(file: File): AvatarOutcome | null {
+function precheck(file: File): Extract<AvatarOutcome, { kind: 'rejected' }> | null {
   if (file.size > AVATAR_LIMITS.maxBytes)
     return { kind: 'rejected', reason: 'too_large', error: new Error('avatar too large') }
   if (!(AVATAR_LIMITS.mimeTypes as readonly string[]).includes(file.type))
@@ -54,25 +55,21 @@ function precheck(file: File): AvatarOutcome | null {
   return null
 }
 
-/** Sort a failed request into an outcome by HTTP status, never by message text. */
+/** Sort a failed request by HTTP status and machine code, never by message text. */
 function classify(error: unknown): AvatarOutcome {
-  if (error instanceof ApiRequestError) {
-    if (error.status === 413) return { kind: 'rejected', reason: 'too_large', error }
-    if (error.status === 503 || error.status === 429) return { kind: 'busy', error }
-    if (error.status === 400 || error.status === 415 || error.status === 422)
-      return { kind: 'rejected', reason: 'invalid_type', error }
-    if (error.status >= 400 && error.status < 500)
-      return { kind: 'rejected', reason: 'other', error }
-  }
-  return { kind: 'unknown', error }
-}
+  const unknown = { kind: 'unknown', error } as const
+  if (!(error instanceof ApiRequestError)) return unknown
+  const { status, body } = error
+  if (status === 503 || status === 429) return { kind: 'busy', error }
+  if (!(status >= 400 && status < 500)) return unknown
 
-function mergeAvatarUrl(
-  setData: (updater: (old: UserEnvelope | undefined) => unknown) => void,
-  userId: string,
-  avatarUrl: string | null
-): void {
-  setData((old) => (old?.user?.id === userId ? { ...old, user: { ...old.user, avatarUrl } } : old))
+  // Specific image errors use the server code's translation. Other 400s keep the format hint.
+  const invalidType =
+    status === 415 ||
+    status === 422 ||
+    (status === 400 && !Object.values(AvatarErrorCode).some((code) => code === body?.errorCode))
+  const reason = status === 413 ? 'too_large' : invalidType ? 'invalid_type' : 'other'
+  return { kind: 'rejected', reason, error }
 }
 
 /**
@@ -114,10 +111,10 @@ export function useAvatarEditor() {
       if (outcome.kind === 'unknown')
         void queryClient.invalidateQueries({ queryKey: userKeys.me() })
       if (outcome.kind === 'committed') {
-        mergeAvatarUrl(
-          (updater) => queryClient.setQueryData(userKeys.me(), updater),
-          captured.owner.userId,
-          outcome.avatarUrl
+        const { userId } = captured.owner
+        const { avatarUrl } = outcome
+        queryClient.setQueryData<UserEnvelope>(userKeys.me(), (old) =>
+          old?.user?.id === userId ? { ...old, user: { ...old.user, avatarUrl } } : old
         )
         setState({ status: 'idle', action, error: null, outcome })
       } else {
@@ -136,7 +133,7 @@ export function useAvatarEditor() {
         setState({
           status: 'error',
           action: 'upload',
-          error: 'error' in refused ? refused.error : null,
+          error: refused.error,
           outcome: refused,
         })
         return Promise.resolve(refused)

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import type { INestApplication } from '@nestjs/common'
+import sharp from 'sharp'
 import request from 'supertest'
 
 import { GcraRedisLimiter } from '../src/infrastructure/throttling'
@@ -151,6 +152,22 @@ describe('Avatar storage (e2e)', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .attach('file', oversizedPng, { filename: 'avatar.png', contentType: 'image/png' })
       .expect(413)
+  })
+
+  it('rejects an excessive pixel count independently of file size', async () => {
+    const { accessToken } = await registerUser()
+    const file = await sharp({
+      create: { width: 4000, height: 3000, channels: 3, background: 'white' },
+    })
+      .jpeg()
+      .toBuffer()
+    expect(file.length).toBeLessThan(2 * 1024 * 1024)
+    const result = await request(app.getHttpServer())
+      .post('/auth/me/avatar')
+      .set('Authorization', 'Bearer ' + accessToken)
+      .attach('file', file, { filename: 'photo.jpg', contentType: 'image/jpeg' })
+      .expect(400)
+    expect(result.body.errorCode).toBe('AVATAR_DIMENSIONS_EXCEEDED')
   })
 
   it('rejects spoofed executables and svg avatars with 400', async () => {
