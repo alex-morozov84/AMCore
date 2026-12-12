@@ -94,6 +94,7 @@ describe('AccountMenu', () => {
     await userEvent.click(screen.getByRole('button', { name: /account\.menuLabel/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /account\.profile/ }))
     expect(await screen.findByRole('dialog')).toHaveTextContent('account.profileTitle')
+    expect(await screen.findByRole('button', { name: 'account.avatar.choose' })).toBeEnabled()
   })
 
   it('logs out from the menu and goes to the login page', async () => {

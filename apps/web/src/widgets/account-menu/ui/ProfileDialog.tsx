@@ -1,11 +1,10 @@
 'use client'
 
-import { type ComponentProps, useEffect, useRef, useState } from 'react'
+import { type ComponentProps, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 import { useCurrentUser } from '@/entities/user'
 import { ChangePasswordForm } from '@/features/auth-change-password'
-import { AvatarEditor } from '@/features/avatar-edit'
 import type { AuthActionBase } from '@/shared/api/auth-api'
 import { Button } from '@/shared/ui/button'
 import {
@@ -16,6 +15,11 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog'
 import { RouteProgressLink } from '@/shared/ui/route-progress-link'
+import { Skeleton } from '@/shared/ui/skeleton'
+
+const AvatarEditor = lazy(async () => ({
+  default: (await import('@/features/avatar-edit')).AvatarEditor,
+}))
 
 interface ProfileDialogProps {
   actionBase?: AuthActionBase
@@ -71,7 +75,9 @@ export function ProfileDialog({
           <DialogTitle>{t('profileTitle')}</DialogTitle>
           <DialogDescription>{t('profileDescription')}</DialogDescription>
         </DialogHeader>
-        <AvatarEditor />
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-20 w-full" />}>
+          <AvatarEditor />
+        </Suspense>
         <dl className="grid gap-3 text-sm">
           <div>
             <dt className="text-xs text-muted-foreground">{t('nameLabel')}</dt>
