@@ -63,6 +63,15 @@ export async function discover(m, persist = true) {
     return resources
   })
 }
+export function assertNetworkMembership(service, networks, allowed) {
+  const ids = Object.values(networks).map((n) => n.NetworkID)
+  if (ids.some((id) => id && !allowed.includes(id))) throw new Error('Foreign network membership')
+  if (!ids.length || ids.some((id) => !id))
+    throw new Error(
+      `Missing Docker network ID for ${service}. Check stand status and startup logs.`
+    )
+}
+
 export async function dataAdmission(m, bootstrap = false) {
   return withDockerEngine(m, async (execute) => {
     const rendered = await execute([...composeArguments(m), 'config', '--format', 'json'], {
@@ -100,13 +109,7 @@ export async function dataAdmission(m, bootstrap = false) {
       )
       for (const [key, value] of Object.entries(expected ?? {}))
         if (env[key] !== String(value)) throw new Error(`Live ${service} environment mismatch`)
-      if (
-        !Object.values(c.NetworkSettings.Networks).length ||
-        Object.values(c.NetworkSettings.Networks).some(
-          (n) => !m.resources.network.includes(n.NetworkID)
-        )
-      )
-        throw new Error('Foreign network membership')
+      assertNetworkMembership(service, c.NetworkSettings.Networks, m.resources.network)
       for (const mount of c.Mounts ?? [])
         if (mount.Type === 'volume' && !m.resources.volume.includes(mount.Name))
           throw new Error('Mounted volume is not owned')

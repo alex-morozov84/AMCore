@@ -6,6 +6,10 @@ Thanks for your interest in contributing. This document explains how to set up t
 
 ## Getting Started
 
+For a preview timeout, [diagnose the selected stand](docs/operations/local-stands.md#diagnose-a-slow-or-unavailable-stand)
+before restarting. For API tests, [resolve the reported preparation error](docs/operations/local-stands.md#resolve-api-e2e-preparation-errors)
+before reinstalling dependencies.
+
 Use [managed local development](docs/operations/local-stands.md#develop-a-configured-product)
 for day-to-day work. Run `pnpm local` from the project root.
 

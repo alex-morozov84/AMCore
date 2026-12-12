@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
@@ -41,8 +42,29 @@ test('fresh-job receipt refuses missing, stale and changed generated outputs bef
       'packages/shared/tsdown.config.ts',
     ])
       cpSync(join(root, name), join(directory, name))
-    symlinkSync(join(root, 'node_modules'), join(directory, 'node_modules'))
-    symlinkSync(join(root, 'apps/api/node_modules'), join(directory, 'apps/api/node_modules'))
+    const cli = 'scripts/api-e2e-ci.mjs'
+    cpSync(join(root, cli), join(directory, cli))
+    const checkMissing = (reason) => {
+      const missing = spawnSync(process.execPath, [cli, '--plan=1'], {
+        cwd: directory,
+        encoding: 'utf8',
+        env: { ...process.env, API_E2E_OUTPUT: join(directory, 'reports') },
+      })
+      assert.equal(missing.status, 1)
+      assert.match(missing.stderr, reason)
+      assert.doesNotMatch(missing.stderr, /--prepare/)
+      assert.throws(() => readFileSync(join(directory, 'reports/plan.json')), { code: 'ENOENT' })
+    }
+    checkMissing(/jest.*pnpm install/)
+    const modules = join(directory, 'apps/api/node_modules')
+    mkdirSync(modules)
+    symlinkSync(join(root, 'apps/api/node_modules/jest'), join(modules, 'jest'))
+    checkMissing(/lock.yaml.*pnpm install/)
+    const installed = 'node_modules/.pnpm/lock.yaml'
+    mkdirSync(join(directory, 'node_modules/.pnpm'), { recursive: true })
+    cpSync(join(root, installed), join(directory, installed))
+    checkMissing(/express.*pnpm install/)
+    symlinkSync(join(root, 'apps/api/node_modules/express'), join(modules, 'express'))
     writeFileSync(join(directory, 'apps/api/src/generated/prisma/client.ts'), 'fixture')
     writeFileSync(join(directory, 'packages/shared/dist/index.js'), 'fixture')
     const { preflight } = await import(
@@ -52,13 +74,21 @@ test('fresh-job receipt refuses missing, stale and changed generated outputs bef
       pathToFileURL(join(directory, 'scripts/api-e2e/paths.mjs'))
     )
     const receipt = join(directory, '.amcore/api-e2e-prepared.json')
-    assert.throws(preflight, /--prepare/)
+    assert.throws(preflight, /^(?!.*pnpm install).*Missing .*api-e2e-prepared.*--prepare/)
+    for (const raw of ['null', '{}', '{']) {
+      writeFileSync(receipt, raw)
+      assert.throws(preflight, /^(?!.*pnpm install).*preparation receipt.*--prepare/)
+    }
+    const client = join(directory, 'apps/api/src/generated/prisma/client.ts')
+    rmSync(client)
+    assert.throws(preflight, /^(?!.*pnpm install).*client.ts.*--prepare/)
+    writeFileSync(client, 'fixture')
     writeFileSync(receipt, JSON.stringify({ hash: inputHash(), outputs: outputHash() }))
     preflight()
     const builderPath = join(directory, 'packages/shared/tsdown.config.ts')
     const builderOriginal = readFileSync(builderPath)
     writeFileSync(builderPath, Buffer.concat([builderOriginal, Buffer.from('\n// changed target')]))
-    assert.throws(preflight, /--prepare/)
+    assert.throws(preflight, /^(?!.*pnpm install).*inputs changed.*--prepare/)
     writeFileSync(builderPath, builderOriginal)
     preflight()
     const swcPath = join(directory, 'apps/api/jest-swc.config.cjs')
@@ -67,21 +97,22 @@ test('fresh-job receipt refuses missing, stale and changed generated outputs bef
       swcPath,
       Buffer.concat([swcOriginal, Buffer.from('\n// changed compiler setting')])
     )
-    assert.throws(preflight, /--prepare/)
+    assert.throws(preflight, /^(?!.*pnpm install).*inputs changed.*--prepare/)
     writeFileSync(swcPath, swcOriginal)
     preflight()
     // The installed lock must match the root lock's application document; a changed lock is stale.
     const lockPath = join(directory, 'pnpm-lock.yaml')
     const lockOriginal = readFileSync(lockPath)
     writeFileSync(lockPath, Buffer.concat([lockOriginal, Buffer.from('\n# changed lock')]))
-    assert.throws(preflight, /--prepare/)
+    assert.throws(preflight, /^(?!.*--prepare).*pnpm-lock.yaml.*pnpm install/)
     writeFileSync(lockPath, lockOriginal)
+    writeFileSync(join(directory, installed), lockOriginal)
     preflight()
     writeFileSync(join(directory, 'packages/shared/dist/index.js'), 'changed')
-    assert.throws(preflight, /--prepare/)
+    assert.throws(preflight, /^(?!.*pnpm install).*outputs changed.*--prepare/)
     writeFileSync(join(directory, 'packages/shared/dist/index.js'), 'fixture')
     writeFileSync(join(directory, 'packages/shared/src/new.ts'), 'changed')
-    assert.throws(preflight, /--prepare/)
+    assert.throws(preflight, /^(?!.*pnpm install).*inputs changed.*--prepare/)
     assert.equal(readFileSync(join(root, 'pnpm-lock.yaml')).length > 0, true)
   } finally {
     rmSync(directory, { recursive: true, force: true })

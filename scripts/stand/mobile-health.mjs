@@ -1,16 +1,20 @@
 import { lookup } from 'node:dns/promises'
-import { readFile } from 'node:fs/promises'
+import { lstat, readFile } from 'node:fs/promises'
 import { clearTimeout, setTimeout } from 'node:timers'
 import { join } from 'node:path'
+import { standHostnames } from './hostnames.mjs'
+import { directory } from './state.mjs'
 import { labels } from './config.mjs'
 import { request } from 'node:https'
 import { assertMobileInterface } from './mobile-preview.mjs'
 import { previewAuthorityDirectory } from './preview-ca.mjs'
 import { docker } from './docker.mjs'
 
-async function httpsHealth(m, address, origin) {
+async function httpsHealth(m, address, origin, limit = 8000, caDir) {
   try {
-    const ca = await readFile(join(previewAuthorityDirectory(), 'root.crt'))
+    const file = join(caDir ?? previewAuthorityDirectory(), 'root.crt')
+    if (caDir && !(await lstat(file)).isFile()) return 'invalid-ca'
+    const ca = await readFile(file)
     const url = new URL(`${m.localePrefix}/login`, origin)
     return await new Promise((resolve) => {
       const req = request(
@@ -22,11 +26,12 @@ async function httpsHealth(m, address, origin) {
             options.all ? answer(null, [{ address, family: 4 }]) : answer(null, address, 4),
         },
         (response) => {
-          response.resume()
+          if (caDir) response.destroy()
+          else response.resume()
           resolve(response.statusCode)
         }
       )
-      const timer = setTimeout(() => req.destroy(new Error('timeout')), 8000)
+      const timer = setTimeout(() => req.destroy(new Error('timeout')), limit)
       req.once('close', () => clearTimeout(timer))
       req.on('error', (error) => resolve(error.code ?? error.message))
       req.end()
@@ -74,5 +79,46 @@ async function webState(m) {
     return { state, oomKilled, exitCode }
   } catch {
     return { state: 'unknown' }
+  }
+}
+
+export async function portalProbe(m, probe = httpsHealth, resolveName = lookup) {
+  if (m.purpose !== 'preview' || m.topology !== 'host') return { https: 'not-applicable' }
+  const origin = new URL(m.origins.product)
+  const expected = standHostnames(m).product
+  if (
+    origin.href !== `https://${expected}:${m.ports.tls}/` ||
+    !Number.isInteger(m.ports.tls) ||
+    typeof m.localePrefix !== 'string' ||
+    !/^(?:\/[a-zA-Z0-9-]+)?$/.test(m.localePrefix)
+  )
+    throw new Error('Invalid preview target')
+  const address = m.mobileNames ? m.mobilePreview?.address : '127.0.0.1'
+  if (m.mobileNames) {
+    try {
+      assertMobileInterface(address)
+    } catch {
+      return { https: 'interface-unavailable' }
+    }
+  }
+  const ca = m.mobileNames || m.desktopTls ? previewAuthorityDirectory() : directory(m.id)
+  const dns = resolveName(expected, { family: 4, all: true })
+    .then((rows) => (rows.some((row) => row.address === address) ? 'ready' : 'different-address'))
+    .catch((error) => error.code ?? 'unknown')
+  let timer
+  const deadline = new Promise((resolve) => {
+    timer = setTimeout(resolve, 3000, 'timeout')
+  })
+  const name = Promise.race([dns, deadline]).finally(() => clearTimeout(timer))
+  const limitMs = 15000
+  const start = performance.now()
+  const https = await probe(m, address, origin, limitMs, ca)
+  const elapsedMs = Math.round(performance.now() - start)
+  return {
+    https,
+    elapsedMs,
+    limitMs,
+    lateResponse: typeof https === 'number' && elapsedMs > 8000,
+    name: await name,
   }
 }
