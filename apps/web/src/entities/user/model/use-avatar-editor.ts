@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AuthErrorCode } from '@amcore/shared'
+import { AvatarErrorCode } from '@amcore/shared'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { authApi } from '@/shared/api'
@@ -60,8 +60,8 @@ function classify(error: unknown): AvatarOutcome {
   if (error instanceof ApiRequestError) {
     if (
       error.status === 400 &&
-      (error.body?.errorCode === AuthErrorCode.AVATAR_DIMENSIONS_EXCEEDED ||
-        error.body?.errorCode === AuthErrorCode.AVATAR_INVALID_IMAGE)
+      (error.body?.errorCode === AvatarErrorCode.AVATAR_DIMENSIONS_EXCEEDED ||
+        error.body?.errorCode === AvatarErrorCode.AVATAR_INVALID_IMAGE)
     )
       return { kind: 'rejected', reason: 'other', error }
     if (error.status === 413) return { kind: 'rejected', reason: 'too_large', error }

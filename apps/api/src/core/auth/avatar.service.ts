@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 
-import { AuthErrorCode } from '@amcore/shared'
+import { AvatarErrorCode } from '@amcore/shared'
 
 import { AppException, ServiceUnavailableException } from '../../common/exceptions/index.js'
 import { EnvService } from '../../env/env.service.js'
@@ -97,14 +97,14 @@ export class AvatarService {
           throw new AppException(
             'Avatar dimensions exceed the limit',
             HttpStatus.BAD_REQUEST,
-            AuthErrorCode.AVATAR_DIMENSIONS_EXCEEDED
+            AvatarErrorCode.AVATAR_DIMENSIONS_EXCEEDED
           )
         }
         if (error.code === 'DECODE_FAILED' || error.code === 'UNSUPPORTED_IMAGE') {
           throw new AppException(
             'Invalid avatar image',
             HttpStatus.BAD_REQUEST,
-            AuthErrorCode.AVATAR_INVALID_IMAGE
+            AvatarErrorCode.AVATAR_INVALID_IMAGE
           )
         }
       }

@@ -1,3 +1,4 @@
+export { AvatarErrorCode } from './avatar-error-code'
 export {
   CAPABILITY_CATALOGUE,
   type CapabilityDescriptor,
@@ -15,8 +16,6 @@ export { AUDIT_ACTIONS, type AuditAction, HIDDEN_READ_AUDIT_ACTIONS } from './au
 
 // Auth error codes (machine-readable, frontend translates via next-intl)
 export enum AuthErrorCode {
-  AVATAR_DIMENSIONS_EXCEEDED = 'AVATAR_DIMENSIONS_EXCEEDED',
-  AVATAR_INVALID_IMAGE = 'AVATAR_INVALID_IMAGE',
   PUBLIC_SIGNUP_DISABLED = 'PUBLIC_SIGNUP_DISABLED',
   AUTH_HANDOFF_INVALID = 'AUTH_HANDOFF_INVALID',
   AUTH_HANDOFF_ALREADY_STARTED = 'AUTH_HANDOFF_ALREADY_STARTED',
