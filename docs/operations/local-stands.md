@@ -236,7 +236,9 @@ the application is ready. Different rows can reflect slightly different times.
 | HTTP 502                                                          | The gateway answered. Check web even when Watch is running.                                                                                                                                                                                               |
 | web exited                                                        | Save exit code, restart count and OOM flag before restarting. Only `confirmedOomExit: true` confirms a Docker out-of-memory termination, even with exit code 0. Code 137 alone is inconclusive. A restart can clear the flag.                             |
 
-For a stopped web with a live Wi-Fi owner, stop only your own preview with
+A missing Docker network ID can mean a container was created but never started.
+Confirm the startup failure and the selected stand's ownership first.
+For this partial start or a stopped web with a live Wi-Fi owner, stop only your own preview with
 `pnpm stand down --id mobile-review`, then repeat its original preview command.
 For a changed address or interrupted owner follow [Wi-Fi recovery](#review-a-preview-from-a-phone-on-the-same-wi-fi).
 Verify HTTPS 200, running web and the actual page. Leave other stands alone.

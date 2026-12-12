@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { labels } from './config.mjs'
-import { owned } from './ownership.mjs'
+import { assertNetworkMembership, owned } from './ownership.mjs'
 
 const m = {
   uuid: '11111111-1111-4111-8111-111111111111',
@@ -79,4 +79,12 @@ test('the tuple, project and service checks still apply before the creation evid
       ),
     /Foreign container service/
   )
+})
+
+test('missing network identity and foreign membership both refuse admission', () => {
+  const verify = (networks) => assertNetworkMembership('web', networks, ['owned'])
+  for (const networks of [{}, { default: { NetworkID: '' } }])
+    assert.throws(() => verify(networks), /Missing Docker network ID for web/)
+  assert.throws(() => verify({ default: { NetworkID: 'other' } }), /Foreign network membership/)
+  verify({ default: { NetworkID: 'owned' } })
 })
