@@ -93,6 +93,27 @@ describe('useAvatarEditor', () => {
     expect(result.current.avatarUrl).toBe('https://f/old.webp')
   })
 
+  it.each([
+    ['AVATAR_DIMENSIONS_EXCEEDED', 'other'],
+    ['AVATAR_INVALID_IMAGE', 'other'],
+    ['AVATAR_UNKNOWN', 'invalid_type'],
+  ])('preserves the error for HTTP 400 with %s', async (errorCode, reason) => {
+    const error = new ApiRequestError(400, {
+      statusCode: 400,
+      errorCode,
+      message: 'Bad request',
+      timestamp: new Date().toISOString(),
+      path: '/auth/me/avatar',
+      method: 'POST',
+    })
+    vi.mocked(authApi.uploadAvatar).mockRejectedValue(error)
+    const { result } = setup()
+    await act(async () => {
+      await result.current.upload(png())
+    })
+    expect(result.current.outcome).toMatchObject({ kind: 'rejected', reason, error })
+  })
+
   it('reports a locked avatar (503) as busy', async () => {
     vi.mocked(authApi.uploadAvatar).mockRejectedValue(new ApiRequestError(503, undefined))
     const { result } = setup()

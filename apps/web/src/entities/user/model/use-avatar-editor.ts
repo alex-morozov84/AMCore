@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AvatarErrorCode } from '@amcore/shared'
+import type { AvatarErrorCode } from '@amcore/shared'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { authApi } from '@/shared/api'
@@ -55,17 +55,19 @@ function precheck(file: File): AvatarOutcome | null {
   return null
 }
 
-/** Sort a failed request into an outcome by HTTP status, never by message text. */
+// Keep the runtime enum out of the shared client bundle. Type-check every wire code.
+const imageErrors = {
+  AVATAR_DIMENSIONS_EXCEEDED: true,
+  AVATAR_INVALID_IMAGE: true,
+} satisfies Record<AvatarErrorCode, true>
+
+/** Sort a failed request by HTTP status and machine code, never by message text. */
 function classify(error: unknown): AvatarOutcome {
   if (error instanceof ApiRequestError) {
-    if (
-      error.status === 400 &&
-      (error.body?.errorCode === AvatarErrorCode.AVATAR_DIMENSIONS_EXCEEDED ||
-        error.body?.errorCode === AvatarErrorCode.AVATAR_INVALID_IMAGE)
-    )
-      return { kind: 'rejected', reason: 'other', error }
     if (error.status === 413) return { kind: 'rejected', reason: 'too_large', error }
     if (error.status === 503 || error.status === 429) return { kind: 'busy', error }
+    if (error.status === 400 && Object.hasOwn(imageErrors, error.body?.errorCode ?? ''))
+      return { kind: 'rejected', reason: 'other', error }
     if (error.status === 400 || error.status === 415 || error.status === 422)
       return { kind: 'rejected', reason: 'invalid_type', error }
     if (error.status >= 400 && error.status < 500)
