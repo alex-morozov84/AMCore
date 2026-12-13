@@ -1,5 +1,5 @@
 'use client'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import type { OwnKeyOrganizationOption } from '@amcore/shared'
 
@@ -40,6 +40,7 @@ export function OwnKeyOrganizationPicker({
 }) {
   const t = useTranslations('ownApiKeys')
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -77,14 +78,17 @@ export function OwnKeyOrganizationPicker({
     },
   })
   const editing = draft.value.trim() !== search
-  const loading = editing || query.isFetching
+  const loading = editing || query.isFetching || query.isPaused
   const result = !loading && query.isEnabled && query.isSuccess ? query.data : undefined
   if (result && page > 1 && (page - 1) * 20 >= result.total) setPage(1)
-  const status = loading
-    ? t('loading')
-    : result?.total === 0
-      ? t(search ? 'noOrganizationsMatch' : 'noOrganizations')
-      : null
+  const status =
+    query.isPaused && !editing
+      ? t('waitingForConnection')
+      : loading
+        ? t('loading')
+        : result?.total === 0
+          ? t(search ? 'noOrganizationsMatch' : 'noOrganizations')
+          : null
   const options = [
     ...(purpose === 'inventory'
       ? [{ value: '__all', label: t('allOrganizations'), disabled: false }]
@@ -135,6 +139,7 @@ export function OwnKeyOrganizationPicker({
       </ComboboxTrigger>
       <ComboboxContent aria-label={t('selectOrganization')}>
         <ComboboxInput
+          ref={input}
           id={id}
           aria-label={t('organizationSearch')}
           placeholder={t('organizationSearch')}
@@ -148,7 +153,13 @@ export function OwnKeyOrganizationPicker({
         {!loading && query.isError && (
           <>
             <ApiErrorAlert error={query.error} />
-            <Button variant="outline" onClick={() => void query.refetch()}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                input.current?.focus()
+                void query.refetch()
+              }}
+            >
               {t('refresh')}
             </Button>
           </>
@@ -172,7 +183,10 @@ export function OwnKeyOrganizationPicker({
             page={page}
             pageSize={20}
             total={result.total}
-            onPageChange={setPage}
+            onPageChange={(next) => {
+              input.current?.focus()
+              setPage(next)
+            }}
             previousLabel={t('previous')}
             nextLabel={t('next')}
             isFetching={query.isFetching}

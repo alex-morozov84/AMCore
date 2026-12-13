@@ -307,6 +307,7 @@ practical, and visually verify both a narrow and desktop viewport.
    Confirm that the page does not jump or overflow. Check focus, one
    localized status outside hidden or busy content, and removal of
    `aria-busy` when done. Hide decorative rows with `aria-hidden`.
+   Use `inert` on decorative scroll containers so Tab skips them during loading.
    Use [the catalogue example](./shared-ui-and-shadcn.md#try-the-catalogue).
 
 Use route-level `loading.tsx` only when replacing the entire route segment is

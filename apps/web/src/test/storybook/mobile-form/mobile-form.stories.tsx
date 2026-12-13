@@ -160,6 +160,7 @@ export const SearchAndRetry: Story = {
     await userEvent.type(search, 'retry')
     await userEvent.click(await page.findByText('Try again', {}, { timeout: 4000 }))
     await page.findByRole('option', { name: 'Reports' }, { timeout: 4000 })
+    await expect(search).toHaveFocus()
     await userEvent.clear(search)
     await userEvent.type(search, 'weekly')
     await expect(page.getByText('Loading collections…')).toBeVisible()

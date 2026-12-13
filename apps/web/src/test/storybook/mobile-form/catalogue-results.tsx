@@ -19,6 +19,7 @@ export default function Results(filters: Filters) {
     },
     retry: false,
   })
+  if (results.isPaused && !results.data) return <p role="status">Waiting for a connection…</p>
   if (results.isPending) return <CatalogueSkeleton />
   if (results.isError)
     return <Button onClick={() => void results.refetch()}>Retry loading catalogue</Button>

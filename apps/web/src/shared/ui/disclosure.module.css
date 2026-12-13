@@ -1,6 +1,10 @@
 @media (prefers-reduced-motion: no-preference) {
   @supports selector(::details-content) and (interpolate-size: allow-keywords) and
-    (transition-behavior: allow-discrete) {
+    (transition-behavior: allow-discrete) and (interactivity: inert) {
+    .animated:not([open]) > div {
+      interactivity: inert;
+    }
+
     .animated::details-content {
       display: flow-root;
       interpolate-size: allow-keywords;

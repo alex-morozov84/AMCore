@@ -16,7 +16,7 @@ export function UsersResultsSkeleton() {
   return (
     <div role="status">
       <span className="sr-only">{t('loading')}</span>
-      <div className="flex flex-col gap-4" aria-hidden="true" aria-busy="true">
+      <div className="flex flex-col gap-4" inert aria-hidden="true" aria-busy="true">
         <Skeleton className="h-5 w-20" />
         <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-md">
           <Table>

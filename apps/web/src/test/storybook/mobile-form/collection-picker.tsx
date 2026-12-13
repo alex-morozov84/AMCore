@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { useDebouncedDraft } from '@/shared/lib/use-debounced-draft'
@@ -21,6 +21,7 @@ type Props = {
 }
 
 export function CollectionPicker({ items, server, value, select }: Props) {
+  const input = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const [term, setTerm] = useState('')
   const draft = useDebouncedDraft({
@@ -41,7 +42,7 @@ export function CollectionPicker({ items, server, value, select }: Props) {
       return response.json()
     },
   })
-  const waiting = server && (draft.value.trim() !== term || remote.isFetching)
+  const waiting = server && (draft.value.trim() !== term || remote.isFetching || remote.isPaused)
   const failed = server && !waiting && remote.isError
   const options = server ? (!waiting && remote.isSuccess ? remote.data : []) : items
   const hasSource = server ? Boolean(term) : items.length > 0
@@ -63,18 +64,30 @@ export function CollectionPicker({ items, server, value, select }: Props) {
         {value ?? 'Choose a collection'}
       </ComboboxTrigger>
       <ComboboxContent aria-label="Choose a collection">
-        <ComboboxInput aria-label="Search collections" placeholder="Search collections" />
+        <ComboboxInput
+          ref={input}
+          aria-label="Search collections"
+          placeholder="Search collections"
+        />
         <ComboboxEmpty>
-          {waiting
-            ? 'Loading collections…'
-            : failed || (server && !remote.isSuccess)
-              ? null
-              : empty}
+          {server && remote.isPaused && draft.value.trim() === term
+            ? 'Waiting for a connection…'
+            : waiting
+              ? 'Loading collections…'
+              : failed || (server && !remote.isSuccess)
+                ? null
+                : empty}
         </ComboboxEmpty>
         {failed && (
           <>
             <p role="alert">Could not load collections.</p>
-            <Button type="button" onClick={() => void remote.refetch()}>
+            <Button
+              type="button"
+              onClick={() => {
+                input.current?.focus()
+                void remote.refetch()
+              }}
+            >
               Try again
             </Button>
           </>

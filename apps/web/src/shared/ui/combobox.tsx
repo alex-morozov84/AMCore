@@ -41,7 +41,7 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
   )
 }
 
-function ComboboxInput(props: ComboboxPrimitive.Input.Props) {
+function ComboboxInput(props: React.ComponentProps<typeof ComboboxPrimitive.Input>) {
   return <ComboboxPrimitive.Input render={<Input />} {...props} />
 }
 

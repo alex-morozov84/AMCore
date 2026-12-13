@@ -2827,6 +2827,7 @@
     "clearSearch": "Очистить поиск",
     "allOrganizations": "Все организации",
     "selectOrganization": "Выбрать организацию",
+    "waitingForConnection": "Ожидание подключения к сети…",
     "organizationSearch": "Поиск организаций",
     "creationDenied": "Для создания ключа здесь нужно полное управление командой. Выберите другую организацию.",
     "noOrganizationsMatch": "Организации не найдены. Измените поиск.",

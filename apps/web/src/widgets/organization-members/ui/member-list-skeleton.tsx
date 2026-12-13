@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 export function MemberListSkeleton() {
   return (
-    <div aria-hidden="true" className="space-y-4">
+    <div inert aria-hidden="true" className="space-y-4">
       <Skeleton className="h-5 w-28" />
       <DataTableSurface className="hidden md:block">
         <Table>
