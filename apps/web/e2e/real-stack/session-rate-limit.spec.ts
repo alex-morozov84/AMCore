@@ -1,0 +1,146 @@
+import { createHash } from 'node:crypto'
+
+import { productAdminPath } from '@amcore/shared'
+import { expect, test } from '@playwright/test'
+
+import { messages, productPath } from '../shared/product-settings'
+import { guardedExec, guardedSql } from '../support/managed-target.mjs'
+
+import { logoutViaApi, signInPreparedAccount, uniqueEmail } from './helpers'
+
+const user = 'Session Recovery'
+const mePath = '**/api/auth/me'
+
+/** Only the test's disposable Redis is reachable through guardedExec. */
+function probeBudget() {
+  const ip = guardedSql(
+    'SELECT DISTINCT "ipAddress" FROM core.sessions WHERE "ipAddress" IS NOT NULL;'
+  ).trim()
+  const digest = createHash('sha256')
+    .update('BrowserPublicationsController-probe-' + ip)
+    .digest('hex')
+  const key = 'ratelimit:v1:' + digest
+  const redis = (...args: string[]) => guardedExec('redis', 'redis-cli', ...args).trim()
+  return {
+    release: () => redis('DEL', key),
+    read: () => Number(redis('GET', key)),
+    start: (ms: number) =>
+      Number(
+        redis(
+          'EVAL',
+          `local t=redis.call('TIME')
+local stamp=t[1]*1000+math.floor(t[2]/1000)+tonumber(ARGV[1])
+redis.call('SET',KEYS[1],stamp,'PX',ARGV[1])
+return stamp`,
+          '1',
+          key,
+          String(ms)
+        )
+      ),
+  }
+}
+
+test('rechecks server admission before displaying the dashboard', async ({ page }) => {
+  await signInPreparedAccount(page, uniqueEmail('session-retry'), { name: user })
+  const menu = page.getByLabel(messages.account.menuLabel)
+  await expect(menu).toBeVisible()
+  const budget = probeBudget()
+  let reads = 0
+  await page.route(mePath, async (route) => {
+    reads++
+    await route.continue()
+  })
+  let stamp = budget.start(20_000)
+  for (let i = 0; i < 4; i++) {
+    await (i === 0 ? page.goto(productPath()) : page.reload())
+    await expect(menu).toBeVisible()
+    const next = budget.read()
+    expect(next - stamp).toBe(1200)
+    stamp = next
+  }
+  expect(reads).toBe(4)
+
+  const heading = page.getByRole('heading', { name: new RegExp(user) })
+  const waiting = page.getByRole('status').filter({ hasText: /\d/ })
+  for (const [index, path] of [productPath(), productPath(productAdminPath())].entries()) {
+    await test.step(`recover ${path}`, async () => {
+      // Limit only the server read. Release capacity before automatic recovery.
+      budget.start(33_500)
+      const started = Date.now()
+      await page.goto(path)
+      await expect(waiting).toBeVisible()
+      await expect(heading).toHaveCount(0)
+      expect(reads).toBe(4 + index)
+      budget.release()
+      await expect(heading).toBeVisible({ timeout: 12_000 })
+      expect(Date.now() - started).toBeGreaterThanOrEqual(3000)
+      await expect(menu).toBeVisible()
+      expect(reads).toBe(5 + index)
+    })
+  }
+})
+
+test('recovers the first browser read without reloading the document', async ({ page }) => {
+  await signInPreparedAccount(page, uniqueEmail('session-retry'), { name: user })
+  const requests: number[] = []
+  await page.route(mePath, async (route) => {
+    requests.push(Date.now())
+    if (requests.length > 1) return route.continue()
+    await route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '1' },
+      json: { statusCode: 429, message: 'Rate limited', errorCode: 'RATE_LIMIT_EXCEEDED' },
+    })
+  })
+  await page.reload()
+  await expect(page.getByLabel(messages.account.menuLabel)).toBeVisible()
+  expect(requests).toHaveLength(2)
+  expect(requests[1]! - requests[0]!).toBeGreaterThanOrEqual(1000)
+})
+
+test('hides the previous account while confirming a new session after 429', async ({
+  page,
+  context,
+}) => {
+  await signInPreparedAccount(page, uniqueEmail('session-before'), { name: user })
+  const before = page.getByRole('heading', { name: new RegExp(user) })
+  await expect(before).toBeVisible()
+  await expect(page.getByLabel(messages.account.menuLabel)).toBeVisible()
+
+  await page.evaluate((name) => {
+    let hidden = false
+    document.documentElement.dataset.sessionRecovery = 'checking'
+    const observer = new MutationObserver(() => {
+      const shown = [...document.querySelectorAll('h1')].some((h) => h.textContent?.includes(name))
+      if (!shown) hidden = true
+      if (shown && hidden) document.documentElement.dataset.sessionRecovery = 'exposed'
+    })
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+  }, user)
+
+  let confirmations = 0
+  await page.route(mePath, async (route) => {
+    if (++confirmations > 1) return route.continue()
+    await route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '1' },
+      json: { statusCode: 429, message: 'Rate limited', errorCode: 'RATE_LIMIT_EXCEEDED' },
+    })
+  })
+
+  const origin = new URL(page.url()).origin
+  const anotherTab = await context.newPage()
+  try {
+    await logoutViaApi(context.request, origin)
+    await signInPreparedAccount(anotherTab, uniqueEmail('session-after'), { name: 'New Account' })
+    await page.bringToFront()
+    await expect(page.getByRole('status').filter({ hasText: /\d/ })).toBeVisible()
+    await expect(before).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /New Account/ })).toBeVisible()
+    await expect(before).toHaveCount(0)
+    await expect(page.locator('html')).toHaveAttribute('data-session-recovery', 'checking')
+    expect(confirmations).toBe(2)
+  } finally {
+    await anotherTab.close()
+  }
+})

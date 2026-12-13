@@ -5,6 +5,7 @@ import { AccountSecurityPage } from '@/_pages/account-security'
 import { ClientMessages } from '@/i18n/client-message-boundary'
 import { getOptionalSession, redirectToLogin, requireSession } from '@/shared/api/bff/dal'
 import { resolveProductWebContext } from '@/shared/api/bff/product-web-context.server'
+import { sessionAdmission } from '@/shared/ui/session-admission.server'
 
 import { AccountSecurityClient } from '../ui/client'
 
@@ -22,8 +23,11 @@ export async function AccountSecurityMount({
     frontend === 'site' ? 'site-auth' : 'admin-auth'
   )
   if (!pending) {
-    if (frontend === 'site') await requireSession()
-    else if (!(await getOptionalSession('admin-auth'))) await redirectToLogin(context.loginPath)
+    const access = await sessionAdmission(
+      frontend === 'site' ? requireSession() : getOptionalSession('admin-auth')
+    )
+    if (!access.admitted) return access.fallback
+    if (!access.session) await redirectToLogin(context.loginPath)
   }
   return (
     <ClientMessages namespaces={['accountMfa']}>

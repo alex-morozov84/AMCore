@@ -225,6 +225,7 @@
     "hidePassword": "Hide password",
     "loading": "Loading…",
     "error": "Something went wrong",
+    "sessionRetry": "Checking your session. We’ll retry in {seconds, plural, one {# second} other {# seconds}}.",
     "rateLimitReason": "Too many requests.",
     "rateLimitWait": "The server asks you to wait {seconds, plural, one {# second} other {# seconds}}.",
     "temporarilyUnavailable": "This is temporarily unavailable. Please try again.",

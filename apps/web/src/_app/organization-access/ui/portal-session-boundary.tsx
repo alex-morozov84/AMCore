@@ -7,36 +7,47 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { ApiRequestError, authApi } from '@/shared/api'
 import {
-  readPortalSessionMarker,
+  readSessionChange,
   subscribeToPortalSessionMarker,
 } from '@/shared/api/portal-session-marker'
 import { currentUserKey, publishCurrentUser, queryOwner } from '@/shared/api/query-session'
+import { readSession } from '@/shared/api/session-read'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
+import { endSessionWait } from '@/shared/lib/session-wait'
 import { Button } from '@/shared/ui/button'
+import { SessionWait } from '@/shared/ui/session-wait'
 
-export function PortalSessionBoundary({ children }: { children: ReactNode }) {
+export function PortalSessionBoundary({
+  children,
+  loginHref = '/login',
+}: {
+  children: ReactNode
+  loginHref?: string
+}) {
   const client = useQueryClient()
   const router = useRouteProgressRouter()
   const t = useTranslations('common')
   const [state, setState] = useState<'ready' | 'checking' | 'failed'>('ready')
+  const [limited, setLimited] = useState<ApiRequestError>()
   const retry = useRef<() => void>(() => {})
 
   useLayoutEffect(() => {
-    let observed = readPortalSessionMarker()
+    let observed = readSessionChange()
     let pending: AbortController | undefined
 
-    async function confirm(marker: ReturnType<typeof readPortalSessionMarker>) {
+    async function confirm(marker: ReturnType<typeof readSessionChange>) {
       pending?.abort()
       const controller = new AbortController()
       pending = controller
-      const current = () => !controller.signal.aborted && marker === readPortalSessionMarker()
+      const current = () => !controller.signal.aborted && marker === readSessionChange()
 
       if (!(await publishCurrentUser(client, { user: null }, current))) return
       try {
-        const envelope = await authApi.getMe(controller.signal)
+        const envelope = await readSession(controller.signal, authApi.getMe)
         if (!current()) return
-        if (!queryOwner(envelope)) return router.replace('/login')
+        if (!queryOwner(envelope)) return router.replace(loginHref)
         if (!(await publishCurrentUser(client, envelope, current))) return
+        endSessionWait(client)
         startTransition(() => {
           router.refresh()
           setState('ready')
@@ -44,15 +55,16 @@ export function PortalSessionBoundary({ children }: { children: ReactNode }) {
       } catch (error) {
         if (!current()) return
         if (error instanceof ApiRequestError && error.status === 401) {
-          router.replace('/login')
+          router.replace(loginHref)
         } else {
+          setLimited(error instanceof ApiRequestError && error.status === 429 ? error : undefined)
           setState('failed')
         }
       }
     }
 
     function check(force = false) {
-      const marker = readPortalSessionMarker()
+      const marker = readSessionChange()
       if (!force && marker !== undefined && marker === observed) return
       observed = marker
       // Commit the visibility change before the browser paints the returning tab.
@@ -74,9 +86,17 @@ export function PortalSessionBoundary({ children }: { children: ReactNode }) {
       pending?.abort()
       unsubscribe()
     }
-  }, [client, router])
+  }, [client, loginHref, router])
 
   if (state === 'ready') return children
+  if (limited && state === 'failed')
+    return (
+      <SessionWait
+        response={limited}
+        seconds={limited.retryAfterSeconds}
+        retry={() => retry.current()}
+      />
+    )
   if (state === 'checking') return <p role="status">{t('loading')}</p>
   return (
     <div>

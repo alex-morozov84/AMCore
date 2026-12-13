@@ -39,7 +39,7 @@ export function SessionsTable() {
   const locale = useLocale()
   const [page, setPage] = useState(1)
   const [sorting, setSorting] = useState<SortingState>([])
-  const { data, isPending, isFetching, isError } = useSessions(page, PAGE_SIZE)
+  const { data, isPending, isFetching, isError, sessionLimited } = useSessions(page, PAGE_SIZE)
   useClampPage(page, setPage, data?.total, PAGE_SIZE)
 
   const columns = useMemo(
@@ -103,6 +103,7 @@ export function SessionsTable() {
     state: { sorting },
   })
 
+  if (sessionLimited) return null
   if (isError) {
     return <p className="text-sm text-destructive">{t('loadError')}</p>
   }

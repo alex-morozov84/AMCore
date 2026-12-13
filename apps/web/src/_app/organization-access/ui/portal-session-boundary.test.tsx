@@ -4,6 +4,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 import { authApi } from '@/shared/api'
+import { ApiRequestError } from '@/shared/api/http-client'
 import { markPortalSessionChanged } from '@/shared/api/portal-session-marker'
 import { currentUserKey, type UserEnvelope } from '@/shared/api/query-session'
 
@@ -15,7 +16,10 @@ const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }))
 vi.mock('@/shared/lib/route-progress/use-route-progress-router', () => ({
   useRouteProgressRouter: () => router,
 }))
-vi.mock('@/shared/api', () => ({ authApi: { getMe: vi.fn() } }))
+vi.mock('@/shared/api', async () => ({
+  ApiRequestError: (await import('@/shared/api/http-client')).ApiRequestError,
+  authApi: { getMe: vi.fn() },
+}))
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -85,4 +89,24 @@ it('confirms an existing owner when the marker changed before subscription', asy
   await waitFor(() => expect(client.getQueryData(currentUserKey)).toEqual({ user: null }))
   await act(async () => check.resolve(owner('Account B')))
   expect(await screen.findByText('Account B')).toBeVisible()
+})
+
+it('cancels the rate-limited confirmation when another session takes over', async () => {
+  const client = new QueryClient()
+  client.setQueryData(currentUserKey, owner('Account A'))
+  vi.mocked(authApi.getMe)
+    .mockResolvedValueOnce(owner('Account A'))
+    .mockRejectedValueOnce(new ApiRequestError(429, undefined, 60))
+    .mockResolvedValueOnce(owner('Account B'))
+
+  showPortal(client)
+  expect(await screen.findByText('Account A')).toBeVisible()
+  act(signalAnotherTab)
+  expect(await screen.findByRole('button', { name: en.common.retry })).toBeDisabled()
+  expect(screen.queryByText('Account A')).toBeNull()
+
+  act(signalAnotherTab)
+  expect(await screen.findByText('Account B')).toBeVisible()
+  expect(client.getQueryData(currentUserKey)).toEqual(owner('Account B'))
+  expect(authApi.getMe).toHaveBeenCalledTimes(3)
 })

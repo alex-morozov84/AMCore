@@ -15,6 +15,7 @@ import {
   sameQueryOwner,
   type UserEnvelope,
 } from '@/shared/api/query-session'
+import { readSession, sessionReadLimited } from '@/shared/api/session-read'
 
 export const userKeys = {
   all: ['user'] as const, // Bootstrap only; owned sessions use sessionsAll(owner).
@@ -32,10 +33,14 @@ const SESSIONS_KEY_LOCALE_INDEX = 4
 
 export function useCurrentUser() {
   const client = useQueryClient()
+  const canFetch = () => !sessionReadLimited(client)
   return useQuery({
     queryKey: userKeys.me(),
     queryFn: async ({ signal }) => {
-      const envelope = await authApi.getMe(signal)
+      const envelope =
+        client.getQueryData(currentUserKey) === undefined
+          ? await readSession(signal, authApi.getMe)
+          : await authApi.getMe(signal)
       signal.throwIfAborted()
       await retirePersonalQueries(client, queryOwner(envelope), () => !signal.aborted)
       signal.throwIfAborted()
@@ -43,6 +48,10 @@ export function useCurrentUser() {
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
     retry: false,
+    enabled: canFetch,
+    retryOnMount: canFetch,
+    refetchOnWindowFocus: () => process.env.NODE_ENV === 'production' && canFetch(),
+    refetchOnReconnect: canFetch,
   })
 }
 
@@ -96,11 +105,12 @@ export function useSessions(page: number, limit: number) {
         : (me.error ?? new ClientStateError(ClientErrorCode.AUTH_CONTINUATION_CHANGED)),
     isPending: owner ? list.isPending : waiting,
     isFetching: owner ? list.isFetching : me.isFetching,
+    sessionLimited: !owner && sessionReadLimited(client),
     isError: owner ? list.isError : !waiting,
     isSuccess: !!owner && list.isSuccess,
     refetch: async () => {
       if (owner) await list.refetch()
-      else await me.refetch()
+      else if (!sessionReadLimited(client)) await me.refetch()
     },
   }
 }

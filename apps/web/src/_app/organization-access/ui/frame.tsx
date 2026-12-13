@@ -23,12 +23,14 @@ export async function OrganizationAccessFrame({
   headerEnd,
   sessionsHref,
   sidebarFooter,
+  sessionLoginHref,
 }: {
   children: ReactNode
   placement?: OrganizationAccessPlacement
   headerEnd?: ReactNode
   sessionsHref?: string
   sidebarFooter?: ReactNode
+  sessionLoginHref?: string
 }) {
   const value = (await cookies()).get(SIDEBAR_COOKIE_NAME)?.value
   const shell = (
@@ -55,7 +57,11 @@ export async function OrganizationAccessFrame({
         'dashboard',
       ]}
     >
-      {headerEnd ? shell : <PortalSessionBoundary>{shell}</PortalSessionBoundary>}
+      {!headerEnd || sessionLoginHref ? (
+        <PortalSessionBoundary loginHref={sessionLoginHref}>{shell}</PortalSessionBoundary>
+      ) : (
+        shell
+      )}
     </ClientMessages>
   )
 }

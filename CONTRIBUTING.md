@@ -390,4 +390,8 @@ adding plugins, cookies, uploads, raw responses or middleware. Run affected HTTP
 contract fixtures and API typecheck; full API E2E and generated consumer checks
 remain required CI.
 
+When changing a protected page, preserve its access check and use the existing
+[session recovery](docs/frontend/api-consumption.md#recover-a-rate-limited-session-read)
+for a known rate-limit refusal.
+
 Web server requests must use the [enforced transport boundary](docs/frontend/api-consumption.md#server-request-boundary). Preserve original request headers and exact adapter exceptions.
