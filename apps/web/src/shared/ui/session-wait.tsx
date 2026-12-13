@@ -4,11 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useQueryClient } from '@tanstack/react-query'
 
-import {
-  readSessionChange,
-  subscribeToPortalSessionMarker,
-} from '@/shared/api/portal-session-marker'
 import { currentUserKey } from '@/shared/api/query-session'
+import { readSessionChange, subscribeToSessionChange } from '@/shared/api/session-change'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
 import { endSessionWait, getSessionConfirmation, startSessionWait } from '@/shared/lib/session-wait'
 
@@ -89,7 +86,7 @@ export function SessionWait({ response, seconds, retry }: Refusal) {
       episode.onPage?.()
     }
     wake()
-    const unsubscribe = subscribeToPortalSessionMarker(() => {
+    const unsubscribe = subscribeToSessionChange(() => {
       if (changed()) {
         clearTimeout(timer)
         endSessionWait(client)

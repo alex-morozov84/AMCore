@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 
-import { readSessionChange } from '@/shared/api/portal-session-marker'
+import { readSessionChange } from '@/shared/api/session-change'
 
 import 'client-only'
 

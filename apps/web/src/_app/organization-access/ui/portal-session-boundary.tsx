@@ -13,12 +13,9 @@ import { useTranslations } from 'next-intl'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { ApiRequestError, authApi } from '@/shared/api'
-import {
-  readSessionChange,
-  subscribeToPortalSessionMarker,
-} from '@/shared/api/portal-session-marker'
 import { currentUserKey, publishCurrentUser, queryOwner } from '@/shared/api/query-session'
-import { readSession } from '@/shared/api/session-read'
+import { readSessionChange, subscribeToSessionChange } from '@/shared/api/session-change'
+import { readSession, sessionReadLimited } from '@/shared/api/session-read'
 import { SessionReadScope } from '@/shared/api/session-read-scope'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
 import {
@@ -114,7 +111,7 @@ export function PortalSessionBoundary({
     }
 
     retry.current = () => check(true)
-    const unsubscribe = subscribeToPortalSessionMarker(check)
+    const unsubscribe = subscribeToSessionChange(check)
     const cached = client.getQueryState(currentUserKey)
     const refusal = getSessionConfirmation(client)
     if (refusal) {
@@ -134,7 +131,17 @@ export function PortalSessionBoundary({
     }
   }, [client, endSession, router])
 
-  if (state === 'ready') return <SessionReadScope value={endSession}>{children}</SessionReadScope>
+  if (state === 'ready') {
+    const scope = {
+      endSession,
+      read: (signal: AbortSignal) =>
+        client.getQueryData(currentUserKey) === undefined
+          ? readSession(signal, authApi.getMe)
+          : authApi.getMe(signal),
+      canRead: () => !sessionReadLimited(client),
+    }
+    return <SessionReadScope value={scope}>{children}</SessionReadScope>
+  }
   if (limited && state === 'failed')
     return (
       <SessionWait

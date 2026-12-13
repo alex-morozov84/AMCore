@@ -4,7 +4,7 @@ import { type CatalogueLocale, productAdminPath } from '@amcore/shared'
 
 import { LoginForm } from '@/features/auth-login'
 import { authActions } from '@/shared/api/auth-api'
-import { markProductAdminSessionChanged } from '@/shared/api/portal-session-marker'
+import { markProductAdminSessionChanged } from '@/shared/api/session-change'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
 
 const actions = authActions('/product-admin/auth')

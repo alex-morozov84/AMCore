@@ -16,7 +16,6 @@ import {
   sameQueryOwner,
   type UserEnvelope,
 } from '@/shared/api/query-session'
-import { readSession, sessionReadLimited } from '@/shared/api/session-read'
 import { SessionReadScope } from '@/shared/api/session-read-scope'
 
 export const userKeys = {
@@ -35,14 +34,11 @@ const SESSIONS_KEY_LOCALE_INDEX = 4
 
 export function useCurrentUser() {
   const client = useQueryClient()
-  const managed = useContext(SessionReadScope) !== null
+  const scope = useContext(SessionReadScope)
   return useQuery({
     queryKey: userKeys.me(),
     queryFn: async ({ signal }) => {
-      const envelope =
-        managed && client.getQueryData(currentUserKey) === undefined
-          ? await readSession(signal, authApi.getMe)
-          : await authApi.getMe(signal)
+      const envelope = await (scope?.read ?? authApi.getMe)(signal)
       signal.throwIfAborted()
       await retirePersonalQueries(client, queryOwner(envelope), () => !signal.aborted)
       signal.throwIfAborted()
@@ -51,7 +47,7 @@ export function useCurrentUser() {
     staleTime: 5 * 60 * 1000, // 5 minutes
     retry: false,
     // TanStack checks enabled for mount, focus, reconnect and invalidation.
-    enabled: () => !managed || !sessionReadLimited(client),
+    enabled: scope?.canRead,
   })
 }
 
@@ -75,7 +71,7 @@ export function useCurrentUser() {
 export function useSessions(page: number, limit: number) {
   const locale = useLocale() as CatalogueLocale
   const client = useQueryClient()
-  const managed = useContext(SessionReadScope) !== null
+  const scope = useContext(SessionReadScope)
   const me = useCurrentUser()
   const owner = queryOwner(me.data)
 
@@ -106,12 +102,12 @@ export function useSessions(page: number, limit: number) {
         : (me.error ?? new ClientStateError(ClientErrorCode.AUTH_CONTINUATION_CHANGED)),
     isPending: owner ? list.isPending : waiting,
     isFetching: owner ? list.isFetching : me.isFetching,
-    sessionLimited: managed && !owner && sessionReadLimited(client),
+    sessionLimited: !owner && scope?.canRead() === false,
     isError: owner ? list.isError : !waiting,
     isSuccess: !!owner && list.isSuccess,
     refetch: async () => {
       if (owner) await list.refetch()
-      else if (!managed || !sessionReadLimited(client)) await me.refetch()
+      else if (scope?.canRead() !== false) await me.refetch()
     },
   }
 }

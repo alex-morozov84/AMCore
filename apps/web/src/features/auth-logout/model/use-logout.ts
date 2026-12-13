@@ -3,11 +3,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { authApi } from '@/shared/api'
-import {
-  markPortalSessionChanged,
-  markProductAdminSessionChanged,
-} from '@/shared/api/portal-session-marker'
+import { markPortalSessionChanged } from '@/shared/api/portal-session-marker'
 import { currentUserKey } from '@/shared/api/query-session'
+import { markProductAdminSessionChanged } from '@/shared/api/session-change'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
 import { endSessionWait } from '@/shared/lib/session-wait'
 
