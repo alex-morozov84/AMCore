@@ -82,3 +82,14 @@ it('shows the rate limit from administration access before checking key admissio
   expect(readAdmission).not.toHaveBeenCalled()
   expect(renderKeys).not.toHaveBeenCalled()
 })
+
+it('rethrows a 503 from the session check and leaves key admission untouched', async () => {
+  const unavailable = new ContextRequestError(503, 'SERVICE_UNAVAILABLE')
+  await expect(
+    mount(async () => {
+      throw unavailable
+    })
+  ).rejects.toBe(unavailable)
+  expect(readAdmission).not.toHaveBeenCalled()
+  expect(redirect).not.toHaveBeenCalled()
+})

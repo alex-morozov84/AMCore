@@ -1,3 +1,4 @@
+import { useContext } from 'react'
 import { useLocale } from 'next-intl'
 import type { CatalogueLocale, SessionsListResponse } from '@amcore/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,6 +17,7 @@ import {
   type UserEnvelope,
 } from '@/shared/api/query-session'
 import { readSession, sessionReadLimited } from '@/shared/api/session-read'
+import { SessionReadScope } from '@/shared/api/session-read-scope'
 
 export const userKeys = {
   all: ['user'] as const, // Bootstrap only; owned sessions use sessionsAll(owner).
@@ -33,12 +35,12 @@ const SESSIONS_KEY_LOCALE_INDEX = 4
 
 export function useCurrentUser() {
   const client = useQueryClient()
-  const canFetch = () => !sessionReadLimited(client)
+  const managed = useContext(SessionReadScope) !== null
   return useQuery({
     queryKey: userKeys.me(),
     queryFn: async ({ signal }) => {
       const envelope =
-        client.getQueryData(currentUserKey) === undefined
+        managed && client.getQueryData(currentUserKey) === undefined
           ? await readSession(signal, authApi.getMe)
           : await authApi.getMe(signal)
       signal.throwIfAborted()
@@ -48,10 +50,8 @@ export function useCurrentUser() {
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
     retry: false,
-    enabled: canFetch,
-    retryOnMount: canFetch,
-    refetchOnWindowFocus: () => process.env.NODE_ENV === 'production' && canFetch(),
-    refetchOnReconnect: canFetch,
+    // TanStack checks enabled for mount, focus, reconnect and invalidation.
+    enabled: () => !managed || !sessionReadLimited(client),
   })
 }
 
@@ -75,6 +75,7 @@ export function useCurrentUser() {
 export function useSessions(page: number, limit: number) {
   const locale = useLocale() as CatalogueLocale
   const client = useQueryClient()
+  const managed = useContext(SessionReadScope) !== null
   const me = useCurrentUser()
   const owner = queryOwner(me.data)
 
@@ -105,12 +106,12 @@ export function useSessions(page: number, limit: number) {
         : (me.error ?? new ClientStateError(ClientErrorCode.AUTH_CONTINUATION_CHANGED)),
     isPending: owner ? list.isPending : waiting,
     isFetching: owner ? list.isFetching : me.isFetching,
-    sessionLimited: !owner && sessionReadLimited(client),
+    sessionLimited: managed && !owner && sessionReadLimited(client),
     isError: owner ? list.isError : !waiting,
     isSuccess: !!owner && list.isSuccess,
     refetch: async () => {
       if (owner) await list.refetch()
-      else if (!sessionReadLimited(client)) await me.refetch()
+      else if (!managed || !sessionReadLimited(client)) await me.refetch()
     },
   }
 }

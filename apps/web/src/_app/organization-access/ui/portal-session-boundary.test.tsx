@@ -36,7 +36,7 @@ function Account() {
 }
 
 function showPortal(client: QueryClient) {
-  render(
+  return render(
     <NextIntlClientProvider locale="en" messages={en}>
       <QueryClientProvider client={client}>
         <PortalSessionBoundary>
@@ -109,4 +109,27 @@ it('cancels the rate-limited confirmation when another session takes over', asyn
   expect(await screen.findByText('Account B')).toBeVisible()
   expect(client.getQueryData(currentUserKey)).toEqual(owner('Account B'))
   expect(authApi.getMe).toHaveBeenCalledTimes(3)
+})
+
+it('retains the confirmation cooldown across remount and visibility checks', async () => {
+  const client = new QueryClient()
+  client.setQueryData(currentUserKey, owner('Account A'))
+  const storage = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('Storage unavailable')
+  })
+  vi.mocked(authApi.getMe).mockRejectedValue(new ApiRequestError(429, undefined, 60))
+
+  try {
+    const first = showPortal(client)
+    expect(await screen.findByRole('button', { name: en.common.retry })).toBeDisabled()
+    first.unmount()
+    showPortal(client)
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    expect(await screen.findByRole('button', { name: en.common.retry })).toBeDisabled()
+    expect(screen.queryByText('Account A')).toBeNull()
+    await act(async () => {})
+    expect(authApi.getMe).toHaveBeenCalledOnce()
+  } finally {
+    storage.mockRestore()
+  }
 })

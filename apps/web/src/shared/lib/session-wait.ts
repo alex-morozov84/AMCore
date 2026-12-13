@@ -11,7 +11,10 @@ interface Episode {
   page?: string
   mount?: symbol
   browser?: WeakRef<Error>
-  resume?: () => void
+  manual?: boolean
+  confirmation?: { response: Error; seconds?: number }
+  onPage?: () => void
+  onBrowser?: () => void
 }
 
 // A refusal can move from a page into its layout during refresh. Keep only the
@@ -19,7 +22,11 @@ interface Episode {
 const episodes = new WeakMap<QueryClient, Episode>()
 
 export function endSessionWait(client: QueryClient, browserOnly = false) {
-  if (browserOnly && episodes.get(client)?.page) return
+  const episode = episodes.get(client)
+  if (browserOnly && episode?.page) {
+    episode.confirmation = undefined
+    return
+  }
   episodes.delete(client)
 }
 
@@ -29,6 +36,7 @@ export function startSessionWait(client: QueryClient, response: string | Error, 
   const episode: Episode =
     previous && previous.marker === marker ? previous : { marker, until: 0, attempted: false }
   if (response !== episode.page && response !== episode.browser?.deref()) {
+    episode.manual ||= seconds > 5
     episode.until = Math.max(episode.until, Date.now() + Math.max(1, seconds) * 1000)
     if (typeof response === 'string') episode.page = response
     else episode.browser = new WeakRef(response)
@@ -38,4 +46,18 @@ export function startSessionWait(client: QueryClient, response: string | Error, 
     episode,
     current: () => episodes.get(client) === episode && marker === readSessionChange(),
   }
+}
+
+export function getSessionConfirmation(client: QueryClient) {
+  const episode = episodes.get(client)
+  return episode?.marker === readSessionChange() ? episode?.confirmation : undefined
+}
+
+export function rememberSessionConfirmation(
+  client: QueryClient,
+  response: Error,
+  seconds?: number
+) {
+  const { episode } = startSessionWait(client, response, seconds ?? 1)
+  episode.confirmation = { response, seconds }
 }

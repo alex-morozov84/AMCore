@@ -27,6 +27,7 @@ export function SessionWait({ response, seconds, retry }: Refusal) {
   const [view, setView] = useState<
     'hidden' | 'waiting' | 'manual' | 'ready' | 'sending' | 'expired'
   >((seconds ?? 1) > 5 ? 'manual' : 'waiting')
+  const [wait, setWait] = useState(Math.max(1, seconds ?? 1))
   const send = useRef<() => void>(() => {})
   const dispatch = useRef<() => void>(() => {})
   useLayoutEffect(() => {
@@ -54,12 +55,15 @@ export function SessionWait({ response, seconds, retry }: Refusal) {
       timer = setTimeout(() => setView('expired'), 10_000)
       dispatch.current()
     }
-    const automatic = !episode.attempted && (seconds ?? 1) <= 5
     function wake() {
+      if (sent) return
       clearTimeout(timer)
       if (!page && episode.page) return setView('hidden')
       const remaining = episode.until - Date.now()
+      const automatic = !episode.attempted && !episode.manual
       if (remaining > 0) {
+        setWait(Math.ceil(remaining / 1000))
+        setView(automatic ? 'waiting' : 'manual')
         timer = setTimeout(wake, remaining)
         return
       }
@@ -73,18 +77,17 @@ export function SessionWait({ response, seconds, retry }: Refusal) {
         attempt()
       else setView('ready')
     }
-    // A replacement refusal can arrive at the same mounted boundary.
-
-    setView(automatic ? 'waiting' : 'manual')
     send.current = attempt
-    if (!page) episode.resume = wake
-    else {
-      const notify = episode.resume
-      notify?.()
-    }
     const mount = Symbol()
-    if (page) episode.mount = mount
-    timer = setTimeout(wake, Math.max(0, episode.until - Date.now()))
+    if (page) {
+      episode.mount = mount
+      episode.onPage = wake
+      episode.onBrowser?.()
+    } else {
+      episode.onBrowser = wake
+      episode.onPage?.()
+    }
+    wake()
     const unsubscribe = subscribeToPortalSessionMarker(() => {
       if (changed()) {
         clearTimeout(timer)
@@ -96,7 +99,7 @@ export function SessionWait({ response, seconds, retry }: Refusal) {
       clearTimeout(timer)
       unsubscribe()
       if (!page) {
-        if (episode.resume === wake) episode.resume = undefined
+        if (episode.onBrowser === wake) episode.onBrowser = undefined
         return
       }
       // A replacement fallback mounts before this microtask. Preserve its budget.
@@ -104,7 +107,8 @@ export function SessionWait({ response, seconds, retry }: Refusal) {
         if (!current() || episode.mount !== mount) return
         episode.page = undefined
         episode.mount = undefined
-        if (episode.resume) episode.resume()
+        episode.onPage = undefined
+        if (episode.onBrowser) episode.onBrowser()
         else if (Date.now() >= episode.until) endSessionWait(client)
       })
     }
@@ -114,16 +118,14 @@ export function SessionWait({ response, seconds, retry }: Refusal) {
   if (view === 'waiting' || view === 'sending') {
     return (
       <p role="status">
-        {view === 'sending'
-          ? t('loading')
-          : t('sessionRetry', { seconds: Math.max(1, seconds ?? 1) })}
+        {view === 'sending' ? t('loading') : t('sessionRetry', { seconds: wait })}
       </p>
     )
   }
   return (
     <PrimaryUnavailableFallback
       reason="rate-limited"
-      retryAfterMs={view === 'manual' ? (seconds ?? 1) * 1000 : undefined}
+      retryAfterMs={view === 'manual' ? wait * 1000 : undefined}
       retryDisabled={view === 'manual'}
       onRetry={view === 'expired' ? () => window.location.reload() : () => send.current()}
     />

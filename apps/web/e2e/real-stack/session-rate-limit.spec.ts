@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { productAdminPath } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
+import { expectNoAxeViolations } from '../shared/axe'
 import { messages, productPath } from '../shared/product-settings'
 import { guardedExec, guardedSql } from '../support/managed-target.mjs'
 
@@ -80,6 +81,24 @@ test('rechecks server admission before displaying the dashboard', async ({ page 
   }
 })
 
+test('retries page admission during navigation under an already visible shell', async ({
+  page,
+}) => {
+  await signInPreparedAccount(page, uniqueEmail('session-navigation'), { name: user })
+  const menu = page.getByLabel(messages.account.menuLabel)
+  await expect(menu).toBeVisible()
+  const budget = probeBudget()
+  budget.start(33_500)
+  await page.getByRole('link', { name: messages.sessions.title, exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: /\d/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: messages.sessions.title })).toHaveCount(0)
+  budget.release()
+  await expect(page.getByRole('heading', { name: messages.sessions.title })).toBeVisible({
+    timeout: 12_000,
+  })
+  await expect(menu).toBeVisible()
+})
+
 test('recovers the first browser read without reloading the document', async ({ page }) => {
   await signInPreparedAccount(page, uniqueEmail('session-retry'), { name: user })
   const requests: number[] = []
@@ -118,6 +137,19 @@ test('hides the previous account while confirming a new session after 429', asyn
     observer.observe(document.body, { childList: true, subtree: true, characterData: true })
   }, user)
 
+  const pathname = new URL(page.url()).pathname
+  let refreshStarted = false
+  const releaseRefresh = Promise.withResolvers<void>()
+  await page.route('**/*', async (route) => {
+    if (
+      route.request().headers().rsc === '1' &&
+      new URL(route.request().url()).pathname === pathname
+    ) {
+      refreshStarted = true
+      await releaseRefresh.promise
+    }
+    await route.continue()
+  })
   let confirmations = 0
   await page.route(mePath, async (route) => {
     if (++confirmations > 1) return route.continue()
@@ -136,11 +168,47 @@ test('hides the previous account while confirming a new session after 429', asyn
     await page.bringToFront()
     await expect(page.getByRole('status').filter({ hasText: /\d/ })).toBeVisible()
     await expect(before).toHaveCount(0)
+    await expect.poll(() => refreshStarted).toBe(true)
+    await expect(before).toHaveCount(0)
+    releaseRefresh.resolve()
     await expect(page.getByRole('heading', { name: /New Account/ })).toBeVisible()
     await expect(before).toHaveCount(0)
     await expect(page.locator('html')).toHaveAttribute('data-session-recovery', 'checking')
     expect(confirmations).toBe(2)
   } finally {
+    releaseRefresh.resolve()
     await anotherTab.close()
   }
 })
+
+for (const seconds of [1, 6]) {
+  test(`returns to sign-in if a session ends during recovery after ${seconds}s`, async ({
+    page,
+    context,
+  }) => {
+    await signInPreparedAccount(page, uniqueEmail('session-expired'), { name: user })
+    let reads = 0
+    await page.route(mePath, async (route) => {
+      const first = ++reads === 1
+      if (!first) await context.clearCookies()
+      await route.fulfill({
+        status: first ? 429 : 401,
+        headers: first ? { 'Retry-After': String(seconds) } : {},
+        json: { statusCode: first ? 429 : 401, message: 'Session check refused' },
+      })
+    })
+    if (seconds > 5) await page.emulateMedia({ colorScheme: 'dark' })
+    await page.reload()
+    if (seconds > 5) {
+      const button = page.getByRole('button', { name: messages.common.retry, exact: true })
+      await expect(button).toBeDisabled()
+      await expectNoAxeViolations(page)
+      await expect(button).toBeEnabled({ timeout: 10_000 })
+      await button.focus()
+      await button.press('Enter')
+    }
+    await expect(page).toHaveURL(new RegExp(productPath('/login') + '$'))
+    await expect(page.getByRole('heading', { name: new RegExp(user) })).toHaveCount(0)
+    expect(reads).toBe(2)
+  })
+}

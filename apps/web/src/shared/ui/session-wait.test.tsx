@@ -64,3 +64,27 @@ it('preserves the waiting period across remount and stops the old retry after a 
   await act(() => vi.advanceTimersByTimeAsync(1))
   expect(retry).not.toHaveBeenCalled()
 })
+
+it.each([true, false])(
+  'uses the longer wait when both readers are refused, page first %s',
+  async (pageFirst) => {
+    const wrap = prepare()
+    const retry = vi.fn()
+    const browser = (
+      <SessionWait key="browser" response={new Error('refusal')} seconds={7} retry={retry} />
+    )
+    const page = <SessionWait key="page" response="page refusal" seconds={1} />
+    const { rerender } = render(wrap(pageFirst ? page : browser))
+    rerender(wrap(pageFirst ? [page, browser] : [browser, page]))
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent('7')
+    const button = screen.getByRole('button', { name: en.common.retry })
+    await act(() => vi.advanceTimersByTimeAsync(6999))
+    expect(button).toBeDisabled()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(retry).not.toHaveBeenCalled()
+    expect(refresh).not.toHaveBeenCalled()
+    fireEvent.click(button)
+    expect(refresh).toHaveBeenCalledOnce()
+  }
+)

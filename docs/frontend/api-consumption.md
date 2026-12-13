@@ -240,11 +240,14 @@ current-user Query key and shares its result with other readers.
 The page or menu makes one automatic attempt after a delay of up to five
 seconds. It waits one second if the response carries no usable delay or a zero
 delay. For a longer pause or another 429, it shows **Retry** and enables it after
-the full indicated pause. A detected session change cancels pending recovery.
+the full indicated pause. When both reads are limited, the later deadline applies.
+A detected session change cancels pending recovery. Public pages keep their existing
+current-user Query behavior.
 
 Keep this policy at the session boundary when extending a protected screen.
-Reuse the existing recovery UI for page admission and the existing Query for
-browser data. Pass the original 429 and its timing through the boundary. Keep
+Use [sessionAdmission and SessionShell](../../apps/web/src/shared/ui/session-admission.server.tsx)
+for server admission and [SessionBanner](../../apps/web/src/widgets/account-menu/ui/SessionBanner.tsx)
+within the protected frame. Pass the original 429 and its timing through the boundary. Keep
 the page's access check and the original rules for refreshing tokens. When a
 session has already ended, the next check follows the existing sign-in flow.
 
