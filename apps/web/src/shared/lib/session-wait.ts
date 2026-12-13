@@ -35,7 +35,11 @@ export function startSessionWait(client: QueryClient, response: string | Error, 
   const previous = episodes.get(client)
   const episode: Episode =
     previous && previous.marker === marker ? previous : { marker, until: 0, attempted: false }
-  if (response !== episode.page && response !== episode.browser?.deref()) {
+  if (
+    response !== episode.page &&
+    response !== episode.browser?.deref() &&
+    response !== episode.confirmation?.response
+  ) {
     episode.manual ||= seconds > 5
     episode.until = Math.max(episode.until, Date.now() + Math.max(1, seconds) * 1000)
     if (typeof response === 'string') episode.page = response
@@ -60,7 +64,6 @@ export function rememberSessionConfirmation(
 ) {
   const response = new Error('Session admission rate limited')
   const { episode } = startSessionWait(client, queryRefusal ?? response, seconds ?? 1)
-  episode.browser = new WeakRef(response)
   episode.confirmation = { response, seconds }
   return episode.confirmation
 }

@@ -161,3 +161,39 @@ it('blocks repeat reads after an initial Query 429 when storage is unavailable',
     storage.mockRestore()
   }
 })
+
+it.each([5, 6])('retains the original deadline and a usable retry after %ss', async (seconds) => {
+  vi.useFakeTimers()
+  const client = new QueryClient()
+  const storage = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('Storage unavailable')
+  })
+  vi.mocked(authApi.getMe)
+    .mockRejectedValueOnce(new ApiRequestError(429, undefined, seconds))
+    .mockResolvedValueOnce(owner('Account B'))
+
+  try {
+    const first = showPortal(client, true)
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(authApi.getMe).toHaveBeenCalledOnce()
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    if (seconds === 5) {
+      first.unmount()
+      showPortal(client, true)
+      await act(() => vi.advanceTimersByTimeAsync(3000))
+    } else {
+      await act(() => vi.advanceTimersByTimeAsync(306_000))
+      expect(client.getQueryState(currentUserKey)).toBeUndefined()
+      const button = screen.getByRole('button', { name: en.common.retry })
+      expect(button).toBeEnabled()
+      act(() => button.click())
+    }
+    await act(async () => {})
+    expect(authApi.getMe).toHaveBeenCalledTimes(2)
+  } finally {
+    storage.mockRestore()
+    vi.useRealTimers()
+  }
+})

@@ -10,7 +10,7 @@ import {
 } from '@/shared/api/portal-session-marker'
 import { currentUserKey } from '@/shared/api/query-session'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
-import { endSessionWait, startSessionWait } from '@/shared/lib/session-wait'
+import { endSessionWait, getSessionConfirmation, startSessionWait } from '@/shared/lib/session-wait'
 
 import { PrimaryUnavailableFallback } from './primary-unavailable-fallback'
 
@@ -46,7 +46,8 @@ export function SessionWait({ response, seconds, retry }: Refusal) {
       if (
         !page &&
         (episode.page ||
-          query !== client.getQueryCache().find({ queryKey: currentUserKey, exact: true }))
+          (getSessionConfirmation(client)?.response !== response &&
+            query !== client.getQueryCache().find({ queryKey: currentUserKey, exact: true })))
       )
         return
       sent = true
