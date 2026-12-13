@@ -14,6 +14,10 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- [Searchable selection and optional fields](docs/frontend/shared-ui-and-shadcn.md#expandable-details)
+  now include `ComboboxEmpty`, opt-in `Disclosure` animation and a runnable
+  catalogue example. User and member skeletons follow the responsive layout.
+
 - [FilePicker](docs/frontend/photo-attachments.md) supports a custom view, optional
   photo preparation and mixed attachment drafts.
 

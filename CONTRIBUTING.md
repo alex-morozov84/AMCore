@@ -159,6 +159,10 @@ Pure schema/lib contract tests for `packages/shared` live beside their source
 | `pnpm --filter web test:e2e`                  | Playwright mocked + server-mocked E2E lanes (auto-starts `next dev`)                                                                                               |
 | `pnpm --filter web test:e2e:real-stack`       | Playwright real-stack E2E lane — managed isolated startup and cleanup; see [local stands](docs/operations/local-stands.md)                                         |
 
+When changing a screen or connecting data, check
+[loading skeletons](docs/frontend/architecture-and-conventions.md#loading-skeletons)
+and [the catalogue example](docs/frontend/shared-ui-and-shadcn.md#try-the-catalogue).
+
 For file selection, camera access and upload examples, see [Choose files and take photos](docs/frontend/photo-attachments.md).
 
 For inherited browser scenarios, see [Write a browser test for the product settings](docs/frontend/testing.md#write-a-browser-test-for-the-product-settings).

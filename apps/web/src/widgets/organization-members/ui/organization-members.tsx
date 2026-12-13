@@ -70,6 +70,8 @@ export function OrganizationMembers({
     authorityStatus !== undefined && authorityStatus !== 'pending' && authorityStatus !== 'ready'
   const totalPages = Math.max(1, Math.ceil((members.data?.total ?? 0) / 20))
   const recoveringPage = Boolean(members.data && query.page > totalPages)
+  const loading =
+    !authorityUnavailable && !members.error && (members.pending || !members.ready || recoveringPage)
   const navigatePage = (page: number) => {
     setNavigation((value) => value + 1)
     setQuery({ ...query, page }, 'page')
@@ -179,19 +181,12 @@ export function OrganizationMembers({
                 {t('count', { count: members.data.total })}
               </p>
             )}
-          <div
-            aria-busy={
-              !authorityUnavailable && (members.pending || !members.ready || recoveringPage)
-            }
-          >
-            {authorityUnavailable || members.error ? null : members.pending || recoveringPage ? (
+          <span className="sr-only" role="status">
+            {loading ? t('loading') : null}
+          </span>
+          <div aria-busy={loading}>
+            {authorityUnavailable || members.error ? null : loading ? (
               <MemberListSkeleton />
-            ) : !members.ready ? (
-              authorityStatus === undefined ||
-              authorityStatus === 'pending' ||
-              authorityStatus === 'ready' ? (
-                <MemberListSkeleton />
-              ) : null
             ) : members.data && members.data.data.length > 0 ? (
               <MemberTable
                 rows={members.data.data}

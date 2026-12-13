@@ -5,6 +5,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import {
   Combobox,
   ComboboxContent,
+  ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
@@ -19,6 +20,7 @@ function CollectionSelect({ disabled = false }: { disabled?: boolean }) {
       <ComboboxTrigger aria-label="Collection">{value ?? 'Select a collection'}</ComboboxTrigger>
       <ComboboxContent aria-label="Choose a collection">
         <ComboboxInput aria-label="Search collections" />
+        <ComboboxEmpty>No matches</ComboboxEmpty>
         <ComboboxList aria-label="Collections">
           {(item: string) => (
             <ComboboxItem key={item} value={item}>
@@ -41,7 +43,11 @@ export const SearchAndKeyboard: Story = {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByLabelText('Collection'))
     const popup = within(canvasElement.ownerDocument.body)
-    await userEvent.type(await popup.findByLabelText('Search collections'), 'Reports')
+    const input = await popup.findByLabelText('Search collections')
+    await userEvent.type(input, 'xyz')
+    await expect(await popup.findByText('No matches')).toBeVisible()
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Reports')
     await waitFor(() => expect(popup.getAllByRole('option')).toHaveLength(1))
     await userEvent.keyboard('{ArrowDown}{Enter}')
     await waitFor(() => expect(canvas.getByLabelText('Collection')).toHaveTextContent('Reports'))

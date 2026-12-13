@@ -22,6 +22,10 @@ and again before the owner preview:
 6. **Complete the recovery path.** Cover empty, loading, success, refusal, failure
    and unknown results. Keep unfinished work discoverable. Refresh shows freshness;
    it must not imply a resend or a successful mutation. Offer a safe next step.
+   For new screens, layout changes and live data, compare
+   [loading skeletons](./architecture-and-conventions.md#loading-skeletons)
+   with the ready page and nested results on desktop and phone. Check code
+   and data delays separately, including search and filters.
 7. **Inspect the actual screen.** Walk the changed journey without author explanations.
    Check supported languages, desktop and narrow layouts, keyboard and accessibility.
    Inspect text and button bounds inside dialogs. For adjacent controls, apply the

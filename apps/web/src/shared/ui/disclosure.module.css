@@ -1,0 +1,19 @@
+@media (prefers-reduced-motion: no-preference) {
+  @supports selector(::details-content) and (interpolate-size: allow-keywords) and
+    (transition-behavior: allow-discrete) {
+    .animated::details-content {
+      display: flow-root;
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      overflow-clip-margin: 4px;
+      transition:
+        block-size 200ms ease-out,
+        content-visibility 200ms allow-discrete;
+    }
+
+    .animated[open]::details-content {
+      block-size: auto;
+    }
+  }
+}

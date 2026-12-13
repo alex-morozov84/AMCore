@@ -1,3 +1,5 @@
+import { useTranslations } from 'next-intl'
+
 import { Skeleton } from '@/shared/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 
@@ -9,30 +11,25 @@ const ROWS = Array.from({ length: 6 }, (_, index) => index)
 const HEADER_WIDTHS = ['w-28', 'w-20', 'w-16', 'w-28', 'w-24', 'w-24', 'w-16']
 const CELL_WIDTHS = ['w-16', 'w-20', 'w-24', 'w-24', 'w-24', 'w-8']
 
-/**
- * Mirrors what `UsersResults` renders once its fetch settles: the
- * aria-live result count and the table, including its narrow-screen
- * overflow behavior. Deliberately excludes the heading and search box —
- * see `UsersPageSkeleton`, which composes this with those for the
- * cold/first-load case; `UsersPage`'s own `<Suspense>` around
- * `UsersResults` uses this skeleton alone for every later
- * search/sort/page navigation.
- */
 export function UsersResultsSkeleton() {
+  const t = useTranslations('common')
   return (
-    <div className="flex flex-col gap-4" aria-busy="true">
-      <Skeleton className="h-5 w-20" />
-      <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-md">
-        <Table>
-          <TableHeader>
-            <UsersSkeletonHeader />
-          </TableHeader>
-          <TableBody>
-            {ROWS.map((row) => (
-              <UsersSkeletonRow key={row} />
-            ))}
-          </TableBody>
-        </Table>
+    <div role="status">
+      <span className="sr-only">{t('loading')}</span>
+      <div className="flex flex-col gap-4" aria-hidden="true" aria-busy="true">
+        <Skeleton className="h-5 w-20" />
+        <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-md">
+          <Table>
+            <TableHeader>
+              <UsersSkeletonHeader />
+            </TableHeader>
+            <TableBody>
+              {ROWS.map((row) => (
+                <UsersSkeletonRow key={row} />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </div>
     </div>
   )

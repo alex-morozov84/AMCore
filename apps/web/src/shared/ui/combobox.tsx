@@ -23,6 +23,7 @@ function Combobox<Value, Multiple extends boolean | undefined = false, Item = Va
     </AndroidBackPopupRoot>
   )
 }
+const ComboboxEmpty = ComboboxPrimitive.Empty
 const ComboboxList = ComboboxPrimitive.List
 
 function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Trigger.Props) {
@@ -81,4 +82,12 @@ function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.
   )
 }
 
-export { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger }
+export {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxTrigger,
+}

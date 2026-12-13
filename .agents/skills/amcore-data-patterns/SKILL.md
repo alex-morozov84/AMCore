@@ -12,6 +12,9 @@ or authorize a migration of unrelated consumers.
 ## Start from the data owner
 
 Read [Data ownership for interactive pages](../../../docs/frontend/api-consumption.md#data-ownership-for-interactive-pages).
+When connecting data to a view, update and verify its
+[loading skeletons](../../../docs/frontend/architecture-and-conventions.md#loading-skeletons).
+For suggestion pickers, distinguish [search outcomes](../../../docs/frontend/shared-ui-and-shadcn.md#searchable-selection-and-timestamps).
 Choose per resource, not once for the entire page:
 
 | Need                                                                      | Pattern                 | Starting point                                             |

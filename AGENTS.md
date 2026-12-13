@@ -346,6 +346,8 @@ before rollout. Do not change API/worker role defaults to satisfy image checks.
 - **Frontend usability:** before designing or materially changing a user journey,
   read and apply `docs/frontend/ux-checklist.md`. Check it again before owner
   preview; record the pattern choice, actual checks and gaps in task evidence.
+- For new screens, layout changes and data connections, apply
+  [Loading skeletons](docs/frontend/architecture-and-conventions.md#loading-skeletons).
 - **Frontend interaction patterns:** read
   `docs/frontend/architecture-and-conventions.md#interaction-patterns-buttons-tabs-and-lists`
   before adding buttons, tabs, filters or list/detail journeys. Reuse shared

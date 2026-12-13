@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { Plus } from 'lucide-react'
 import { delay, http, HttpResponse } from 'msw'
+import { expect, userEvent, within } from 'storybook/test'
 
 import { applyTheme, type ResolvedTheme } from '@/shared/lib/theme'
 import { Button } from '@/shared/ui/button'
@@ -15,10 +16,11 @@ import {
 import { SearchField } from '@/shared/ui/search-field'
 import { Toaster } from '@/shared/ui/toast'
 
+import { Catalogue, mockCatalogue } from './catalogue'
 import { type Settings, SettingsForm, settingsPath } from './settings-form'
 import { verifySettings } from './settings-scenario'
 
-function MobileForm() {
+function MobileForm({ searchMode }: { searchMode?: 'local' | 'server' | 'empty' }) {
   const [query, setQuery] = useState('')
   const [saved, setSaved] = useState<Settings>({ interval: '60', filter: 'All items' })
   const [chartSelected, setChartSelected] = useState(false)
@@ -75,6 +77,7 @@ function MobileForm() {
           <SettingsForm saved={saved} onSaved={setSaved} />
         </DialogContent>
       </Dialog>
+      {searchMode && <Catalogue query={query} mode={searchMode} />}
       <div role="group" aria-label="Theme" className="flex flex-wrap gap-2">
         {(['light', 'dark'] as const).map((mode) => (
           <Button
@@ -127,4 +130,43 @@ export const SaveAndRetry: Story = {
     msw.use(mockSave(true))
   },
   play: ({ canvasElement }) => verifySettings(canvasElement),
+}
+
+export const CatalogueSearch: Story = {
+  args: { searchMode: 'local' },
+  beforeEach({ msw }) {
+    msw.use(mockSave(), ...mockCatalogue())
+  },
+}
+
+export const ServerSearch: Story = {
+  ...CatalogueSearch,
+  args: { searchMode: 'server' },
+}
+
+export const EmptyCatalogue: Story = {
+  ...CatalogueSearch,
+  args: { searchMode: 'empty' },
+}
+
+export const SearchAndRetry: Story = {
+  ...ServerSearch,
+  async play({ canvasElement }) {
+    const page = within(canvasElement.ownerDocument.body)
+    const summary = page.getByText('More filters')
+    await userEvent.click(summary)
+    await userEvent.click(page.getByText('Choose a collection'))
+    const search = await page.findByLabelText('Search collections')
+    await userEvent.type(search, 'retry')
+    await userEvent.click(await page.findByText('Try again', {}, { timeout: 4000 }))
+    await page.findByRole('option', { name: 'Reports' }, { timeout: 4000 })
+    await userEvent.clear(search)
+    await userEvent.type(search, 'weekly')
+    await expect(page.getByText('Loading collections…')).toBeVisible()
+    await expect(page.queryByText('No matches')).toBeNull()
+    await userEvent.click(await page.findByRole('option', { name: 'Reports' }, { timeout: 4000 }))
+    await userEvent.click(summary)
+    await userEvent.click(summary)
+    await expect(page.getByLabelText('Collection: Reports')).toBeVisible()
+  },
 }

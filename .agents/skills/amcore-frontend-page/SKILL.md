@@ -7,6 +7,12 @@ description: Add or redesign an AMCore page, product card or user journey, or ch
 
 Read PROJECT_CONTEXT.md and applicable checkout instructions.
 
+For new screens, layout changes and connecting real data, follow
+[Loading skeletons](../../../docs/frontend/architecture-and-conventions.md#loading-skeletons)
+before editing and verify each wait in the running screen. For searchable
+choices or optional fields, start with [Disclosure](../../../docs/frontend/shared-ui-and-shadcn.md#expandable-details)
+and the [catalogue example](../../../docs/frontend/shared-ui-and-shadcn.md#try-the-catalogue).
+
 When adding a field or button, use the [shared sizing rule and running example](../../../docs/frontend/shared-ui-and-shadcn.md#put-a-field-and-button-on-the-same-row).
 For adjacent controls, check equal visible height and touch targets on narrow
 and wide screens.

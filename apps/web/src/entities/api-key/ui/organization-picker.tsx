@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui/button'
 import {
   Combobox,
   ComboboxContent,
+  ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
@@ -75,14 +76,23 @@ export function OwnKeyOrganizationPicker({
       setPage(1)
     },
   })
+  const editing = draft.value.trim() !== search
+  const loading = editing || query.isFetching
+  const result = !loading && query.isEnabled && query.isSuccess ? query.data : undefined
+  if (result && page > 1 && (page - 1) * 20 >= result.total) setPage(1)
+  const status = loading
+    ? t('loading')
+    : result?.total === 0
+      ? t(search ? 'noOrganizationsMatch' : 'noOrganizations')
+      : null
   const options = [
     ...(purpose === 'inventory'
       ? [{ value: '__all', label: t('allOrganizations'), disabled: false }]
       : []),
-    ...(purpose === 'inventory' && query.data?.hasUnavailable
+    ...(purpose === 'inventory' && result?.hasUnavailable
       ? [{ value: '__unavailable', label: t('organizationUnavailable'), disabled: false }]
       : []),
-    ...(query.data?.data.map((option) => ({
+    ...(result?.data.map((option) => ({
       value: option.id,
       label: t('namedPair', { name: option.name, other: option.slug }),
       disabled:
@@ -106,11 +116,11 @@ export function OwnKeyOrganizationPicker({
         if (details.reason === 'input-change') draft.setValue(value)
       }}
       onValueChange={(value) => {
-        if (!value) return
+        if (!value || !options.some((option) => option.value === value && !option.disabled)) return
         if (value === '__all') onSelect(null)
         else if (value === '__unavailable') onSelect(null, true)
         else {
-          const option = query.data?.data.find((option) => option.id === value)
+          const option = result?.data.find((option) => option.id === value)
           if (option) onSelect(option)
         }
         setOpen(false)
@@ -130,12 +140,12 @@ export function OwnKeyOrganizationPicker({
           placeholder={t('organizationSearch')}
           maxLength={100}
         />
-        {query.isPending && (
-          <p role="status" aria-busy="true">
-            {t('loading')}
-          </p>
+        {purpose === 'creation' ? (
+          <ComboboxEmpty>{status}</ComboboxEmpty>
+        ) : (
+          <div role="status">{status}</div>
         )}
-        {query.isError && (
+        {!loading && query.isError && (
           <>
             <ApiErrorAlert error={query.error} />
             <Button variant="outline" onClick={() => void query.refetch()}>
@@ -157,14 +167,11 @@ export function OwnKeyOrganizationPicker({
             </ComboboxItem>
           ))}
         </ComboboxList>
-        {query.data && !query.data.data.length && (
-          <p>{t(search ? 'noOrganizationsMatch' : 'noOrganizations')}</p>
-        )}
-        {query.data && (
+        {result && (
           <PaginationButtons
             page={page}
             pageSize={20}
-            total={query.data.total}
+            total={result.total}
             onPageChange={setPage}
             previousLabel={t('previous')}
             nextLabel={t('next')}
