@@ -12,6 +12,18 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-13
+
+### Updating an existing fork
+
+- From v0.13.4, follow [Updating a fork](docs/operations/updating-a-fork.md).
+  This update adds no database migrations or required environment variables.
+- Use pnpm 12.29.0 for frozen installs. Deploy API and web from the same
+  revision. In staging, try changing a password and check that open sessions
+  require sign-in again. Check mobile file selection if your fork uses it.
+- Existing disclosures keep their default behavior. Set `animated` where your
+  product calls for an animated transition.
+
 ### Added
 
 - [Searchable selection and optional fields](docs/frontend/shared-ui-and-shadcn.md#expandable-details)
@@ -3133,7 +3145,8 @@ production-readiness work and the platform foundation built so far.
 ---
 
 [unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.3...HEAD
-[Unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.13.4...HEAD
+[Unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/alex-morozov84/AMCore/compare/v0.13.4...v0.14.0
 [0.13.4]: https://github.com/alex-morozov84/AMCore/compare/v0.13.3...v0.13.4
 [0.13.3]: https://github.com/alex-morozov84/AMCore/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/alex-morozov84/AMCore/compare/v0.13.1...v0.13.2
