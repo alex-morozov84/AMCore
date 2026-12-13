@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { isIP } from 'node:net'
 
 import { productAdminPath } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
@@ -13,10 +14,14 @@ const user = 'Session Recovery'
 const mePath = '**/api/auth/me'
 
 /** Only the test's disposable Redis is reachable through guardedExec. */
-function probeBudget() {
+function probeBudget(email: string) {
   const ip = guardedSql(
-    'SELECT DISTINCT "ipAddress" FROM core.sessions WHERE "ipAddress" IS NOT NULL;'
+    `SELECT DISTINCT s."ipAddress" FROM core.sessions s
+      JOIN core.users u ON u.id = s."userId"
+      WHERE u."emailCanonical" = :'email' AND s."revokedAt" IS NULL;`,
+    { email }
   ).trim()
+  if (!isIP(ip)) throw new Error('Expected one source address for the scenario session')
   const digest = createHash('sha256')
     .update('BrowserPublicationsController-probe-' + ip)
     .digest('hex')
@@ -42,10 +47,11 @@ return stamp`,
 }
 
 test('rechecks server admission before displaying the dashboard', async ({ page }) => {
-  await signInPreparedAccount(page, uniqueEmail('session-retry'), { name: user })
+  const email = uniqueEmail('session-retry')
+  await signInPreparedAccount(page, email, { name: user })
   const menu = page.getByLabel(messages.account.menuLabel)
   await expect(menu).toBeVisible()
-  const budget = probeBudget()
+  const budget = probeBudget(email)
   let reads = 0
   await page.route(mePath, async (route) => {
     reads++
@@ -84,10 +90,11 @@ test('rechecks server admission before displaying the dashboard', async ({ page 
 test('retries page admission during navigation under an already visible shell', async ({
   page,
 }) => {
-  await signInPreparedAccount(page, uniqueEmail('session-navigation'), { name: user })
+  const email = uniqueEmail('session-navigation')
+  await signInPreparedAccount(page, email, { name: user })
   const menu = page.getByLabel(messages.account.menuLabel)
   await expect(menu).toBeVisible()
-  const budget = probeBudget()
+  const budget = probeBudget(email)
   budget.start(33_500)
   await page.getByRole('link', { name: messages.sessions.title, exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: /\d/ })).toBeVisible()
