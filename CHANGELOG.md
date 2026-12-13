@@ -18,6 +18,10 @@ versions they name. For current source-update instructions, see
   now include `ComboboxEmpty`, opt-in `Disclosure` animation and a runnable
   catalogue example. User and member skeletons follow the responsive layout.
 
+- [Stand diagnostics](docs/operations/local-stands.md#diagnose-a-slow-or-unavailable-stand)
+  show response time and container state. API E2E preparation errors now
+  distinguish installation from rebuilding generated files.
+
 - [FilePicker](docs/frontend/photo-attachments.md) supports a custom view, optional
   photo preparation and mixed attachment drafts.
 
@@ -37,6 +41,9 @@ versions they name. For current source-update instructions, see
   form with a swipeable bottom panel, an SVG chart and save feedback.
 
 ### Fixed
+
+- The portal and product administration recover from a brief session check
+  limit. A longer limit shows when the user can retry.
 
 - Avatar uploads now report excessive dimensions and unsupported images detected
   during inspection as input errors. The previous avatar stays in place.

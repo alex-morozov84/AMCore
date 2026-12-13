@@ -1,5 +1,6 @@
 import { OrganizationMembersMount } from '@/_app/organization-access/index.server'
 import { ProductAdminRecovery, requireProductAdmin } from '@/_app/product-admin'
+import { sessionAdmission } from '@/shared/ui/session-admission.server'
 
 export const dynamic = 'force-dynamic'
 export default async function Members({
@@ -10,7 +11,10 @@ export default async function Members({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const { id } = await params
-  await requireProductAdmin({ page: 'members', orgId: id }, await searchParams)
+  const access = await sessionAdmission(
+    requireProductAdmin({ page: 'members', orgId: id }, await searchParams)
+  )
+  if (!access.admitted) return access.fallback
   return (
     <OrganizationMembersMount
       deniedContent={<ProductAdminRecovery />}

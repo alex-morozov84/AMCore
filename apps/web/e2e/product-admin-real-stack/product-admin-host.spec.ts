@@ -16,6 +16,26 @@ async function login(page: Page, origin: string, email: string) {
   await page.waitForURL((url) => url.origin === origin && !url.pathname.endsWith('/login'))
 }
 
+async function recoverStaffMenu(page: Page, staff: string) {
+  let reads = 0
+  const path = `${staff}/api/auth/me`
+  await page.route(path, async (route) => {
+    if (++reads !== 1) return route.continue()
+    await route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '1' },
+      json: { statusCode: 429, message: 'Rate limited', errorCode: 'RATE_LIMIT_EXCEEDED' },
+    })
+  })
+  try {
+    await page.reload()
+    await expect(page.getByLabel(messages.account.menuLabel)).toBeVisible()
+    expect(reads).toBe(2)
+  } finally {
+    await page.unroute(path)
+  }
+}
+
 test('one browser preserves product, staff and Console identities and contains copied cookies', async ({
   browser,
 }) => {
@@ -36,6 +56,7 @@ test('one browser preserves product, staff and Console identities and contains c
     setSystemRole(operator, 'SUPER_ADMIN')
     await login(page, consoleOrigin, operator)
     await login(page, staff, member)
+    await recoverStaffMenu(page, staff)
     await login(page, product, buyer)
     for (const [origin, email] of [
       [product, buyer],

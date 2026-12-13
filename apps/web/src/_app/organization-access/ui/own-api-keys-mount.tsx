@@ -14,6 +14,7 @@ import {
 } from '@/shared/api/bff/errors'
 import { PageTitle } from '@/shared/ui/page-title'
 import { PrimaryUnavailableFallback } from '@/shared/ui/primary-unavailable-fallback'
+import { sessionAdmission } from '@/shared/ui/session-admission.server'
 
 import { type OrganizationAccessPlacement, organizationAccessPlacement } from '../model/placement'
 
@@ -30,7 +31,8 @@ export async function OwnApiKeysMount({
 }) {
   let admission
   try {
-    await requireAccess()
+    const access = await sessionAdmission(requireAccess())
+    if (!access.admitted) return access.fallback
     admission = await readOwnApiKeyAdmission(await headers())
   } catch (error) {
     if (

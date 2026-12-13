@@ -50,6 +50,10 @@ Claude Code reads it via the `@AGENTS.md` import in `CLAUDE.md`.
 hooks _declare_ the intended policy; GitHub-side enforcement is external repository state applied
 separately (see [`docs/operations/ci-security.md` → What a fork inherits](docs/operations/ci-security.md#what-a-fork-inherits-and-what-it-doesnt)).
 
+For a preview timeout, [diagnose the selected stand](docs/operations/local-stands.md#diagnose-a-slow-or-unavailable-stand)
+before restarting. For API tests, [resolve the reported preparation error](docs/operations/local-stands.md#resolve-api-e2e-preparation-errors)
+before reinstalling dependencies.
+
 ## Before running checks
 
 Choose the smallest check that exercises the changed behavior. If setup stops a

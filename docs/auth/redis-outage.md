@@ -138,7 +138,9 @@ with `errorCode` `SERVICE_UNAVAILABLE`; the session is not ended and the cookie 
 carries a `Retry-After` header only when the backend relayed one (for example a rate-limited binding
 check). A Server Component page does not get that JSON: the data layer returns "not signed in" only
 for an explicit invalid or lost-exclusivity outcome and otherwise lets the page's error boundary
-show the temporary failure. The HTTP status of a streamed page is not described here.
+show the temporary failure. Protected portal and product administration pages handle
+a known 429 as a [bounded session recovery](../frontend/api-consumption.md#recover-a-rate-limited-session-read).
+The HTTP status of a streamed page can depend on when rendering begins.
 
 **One refresh owner.** In each web-server process one owner refreshes a session, whatever the number
 of waiting requests. A request may leave at its 3 s limit while the owner continues under its own

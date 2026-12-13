@@ -1,4 +1,5 @@
 import { NextIntlClientProvider } from 'next-intl'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -71,11 +72,24 @@ it('shows the rate limit from administration access before checking key admissio
     .mockRejectedValue(new ContextRequestError(429, 'RATE_LIMIT_EXCEEDED', 7))
   render(
     <NextIntlClientProvider locale="ru" messages={ru}>
-      {await mount(requireAccess)}
+      <QueryClientProvider client={new QueryClient()}>
+        {await mount(requireAccess)}
+      </QueryClientProvider>
     </NextIntlClientProvider>
   )
-  expect(screen.getByRole('heading', { name: ru.ownApiKeys.title })).toBeVisible()
+  expect(screen.getByRole('button', { name: ru.common.retry })).toBeDisabled()
   expect(screen.getByRole('alert')).toHaveTextContent('Сервер просит подождать 7 секунд.')
   expect(readAdmission).not.toHaveBeenCalled()
   expect(renderKeys).not.toHaveBeenCalled()
+})
+
+it('rethrows a 503 from the session check and leaves key admission untouched', async () => {
+  const unavailable = new ContextRequestError(503, 'SERVICE_UNAVAILABLE')
+  await expect(
+    mount(async () => {
+      throw unavailable
+    })
+  ).rejects.toBe(unavailable)
+  expect(readAdmission).not.toHaveBeenCalled()
+  expect(redirect).not.toHaveBeenCalled()
 })

@@ -6,6 +6,10 @@ Thanks for your interest in contributing. This document explains how to set up t
 
 ## Getting Started
 
+For a preview timeout, [diagnose the selected stand](docs/operations/local-stands.md#diagnose-a-slow-or-unavailable-stand)
+before restarting. For API tests, [resolve the reported preparation error](docs/operations/local-stands.md#resolve-api-e2e-preparation-errors)
+before reinstalling dependencies.
+
 Use [managed local development](docs/operations/local-stands.md#develop-a-configured-product)
 for day-to-day work. Run `pnpm local` from the project root.
 
@@ -393,5 +397,9 @@ The API uses Fastify. Follow [HTTP runtime](docs/backend/http-runtime.md) when
 adding plugins, cookies, uploads, raw responses or middleware. Run affected HTTP
 contract fixtures and API typecheck; full API E2E and generated consumer checks
 remain required CI.
+
+When changing a protected page, preserve its access check and use the existing
+[session recovery](docs/frontend/api-consumption.md#recover-a-rate-limited-session-read)
+for a known rate-limit refusal.
 
 Web server requests must use the [enforced transport boundary](docs/frontend/api-consumption.md#server-request-boundary). Preserve original request headers and exact adapter exceptions.

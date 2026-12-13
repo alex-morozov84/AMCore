@@ -134,6 +134,11 @@ contracts. The deployment activation boundary still applies.
 
 ## Session admission
 
+After a temporary limit, the web app may repeat a
+[session read](../frontend/api-consumption.md#recover-a-rate-limited-session-read).
+Each attempt verifies current authority. The session vault owns token rotation
+and applies its existing limits and publication rules.
+
 A parameterized primary SQL projection reads account, family, browser context and
 current database time together. The JWT strategy can retain that projection only
 for its enclosing request's selected principal. Admission consumes it once; role

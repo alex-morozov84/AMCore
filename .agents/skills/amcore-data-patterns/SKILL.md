@@ -56,6 +56,9 @@ Reuse the host's QueryClientProvider. Standalone consumers must supply one.
   [personal data and session changes](../../../docs/frontend/api-consumption.md#personal-data-and-session-changes).
   Reuse the confirmed owner and key factories. User ID alone does not identify
   a session. Do not replace the stable current-user bootstrap key.
+- For a rate-limited session read, follow
+  [session recovery](../../../docs/frontend/api-consumption.md#recover-a-rate-limited-session-read).
+  Reuse page admission and the current-user Query where each applies.
 - Keep mutations attached to their initiating session. Late results must not
   alter a replacement session's cache. Reuse existing ownership helpers;
   cancellation does not undo a server write.
