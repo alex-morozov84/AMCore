@@ -14,6 +14,10 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- [Stand diagnostics](docs/operations/local-stands.md#diagnose-a-slow-or-unavailable-stand)
+  show response time and container state. API E2E preparation errors now
+  distinguish installation from rebuilding generated files.
+
 - [FilePicker](docs/frontend/photo-attachments.md) supports a custom view, optional
   photo preparation and mixed attachment drafts.
 

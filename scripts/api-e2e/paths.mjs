@@ -7,7 +7,18 @@ import { createHash } from 'node:crypto'
 export const root = fileURLToPath(new URL('../../', import.meta.url))
 export const api = resolve(root, 'apps/api')
 export const apiRequire = createRequire(resolve(api, 'package.json'))
-export const jest = apiRequire.resolve('jest/bin/jest')
+export function installationRequired(reason) {
+  throw new Error(`${reason}. From the repository root run pnpm install --frozen-lockfile`)
+}
+export function resolveDependency(name) {
+  try {
+    return apiRequire.resolve(name)
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error
+    installationRequired(`Cannot resolve API dependency ${name}`)
+  }
+}
+export const jest = resolveDependency('jest/bin/jest')
 export function files(directory, suffix = '') {
   return readdirSync(directory, { withFileTypes: true })
     .flatMap((entry) => {

@@ -42,7 +42,12 @@ test(
         const path = join(copy.root, name),
           original = readFileSync(path)
         writeFileSync(path, Buffer.concat([original, Buffer.from('\n')]))
-        assert.throws(preflight, /--prepare/)
+        assert.throws(
+          preflight,
+          name === 'pnpm-lock.yaml'
+            ? /^(?!.*--prepare).*pnpm install/
+            : /^(?!.*pnpm install).*--prepare/
+        )
         writeFileSync(path, original)
         preflight()
       }
