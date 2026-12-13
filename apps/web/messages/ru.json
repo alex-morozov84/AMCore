@@ -225,6 +225,7 @@
     "hidePassword": "Скрыть пароль",
     "loading": "Загрузка…",
     "error": "Что-то пошло не так",
+    "sessionRetry": "Проверяем сеанс. Повторим автоматически через {seconds, plural, one {# секунду} few {# секунды} many {# секунд} other {# секунды}}.",
     "rateLimitReason": "Слишком много запросов.",
     "rateLimitWait": "Сервер просит подождать {seconds, plural, one {# секунду} few {# секунды} many {# секунд} other {# секунды}}.",
     "temporarilyUnavailable": "Временно недоступно. Пожалуйста, попробуйте ещё раз.",

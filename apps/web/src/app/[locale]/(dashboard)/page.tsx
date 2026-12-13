@@ -1,5 +1,6 @@
 import { DashboardPage } from '@/_pages/dashboard'
 import { requireSession } from '@/shared/api/bff/dal'
+import { sessionAdmission } from '@/shared/ui/session-admission.server'
 
 // `requireSession()` always reads `cookies()` — without this, `next build`
 // would still attempt a static-shell render first, discover the dynamic API
@@ -15,7 +16,9 @@ export const dynamic = 'force-dynamic'
  * would stop being a real gate the moment a second protected page exists.
  */
 export default async function Dashboard() {
-  const { user } = await requireSession()
+  const access = await sessionAdmission(requireSession())
+  if (!access.admitted) return access.fallback
+  const { user } = access.session
 
   return <DashboardPage userName={user.name} />
 }

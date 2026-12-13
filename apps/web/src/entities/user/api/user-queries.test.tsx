@@ -5,11 +5,18 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { authApi } from '@/shared/api'
+import { ApiRequestError } from '@/shared/api/http-client'
 
-import { useDeleteAvatar, userKeys, useSessions, useUploadAvatar } from './user-queries'
+import {
+  useCurrentUser,
+  useDeleteAvatar,
+  userKeys,
+  useSessions,
+  useUploadAvatar,
+} from './user-queries'
 
 vi.mock('@/shared/api', () => ({
-  authApi: { getSessions: vi.fn(), uploadAvatar: vi.fn(), deleteAvatar: vi.fn() },
+  authApi: { getMe: vi.fn(), getSessions: vi.fn(), uploadAvatar: vi.fn(), deleteAvatar: vi.fn() },
 }))
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -162,3 +169,18 @@ it.each(['tokenless', 'missing', 'removed', 'changed-token'] as const)(
     await waitFor(() => expect(hook.result.current.isSuccess).toBe(true))
   }
 )
+
+it('keeps mount recovery for readers outside the protected shell', async () => {
+  const client = new QueryClient()
+  vi.mocked(authApi.getMe)
+    .mockRejectedValueOnce(new ApiRequestError(429, undefined, 1))
+    .mockResolvedValueOnce({ user: null })
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  )
+  const first = renderHook(useCurrentUser, { wrapper })
+  await waitFor(() => expect(first.result.current.isError).toBe(true))
+  first.unmount()
+  const second = renderHook(useCurrentUser, { wrapper })
+  await waitFor(() => expect(second.result.current.data).toEqual({ user: null }))
+})

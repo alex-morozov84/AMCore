@@ -19,6 +19,7 @@ export interface PrimaryUnavailableFallbackProps {
    * presentation for a failed Query passes its own `refetch` here instead.
    * Server-rendered call sites omit this and keep the original behavior.
    */
+  retryDisabled?: boolean
   onRetry?: () => void
 }
 
@@ -38,6 +39,7 @@ export interface PrimaryUnavailableFallbackProps {
 export function PrimaryUnavailableFallback({
   reason,
   retryAfterMs,
+  retryDisabled,
   onRetry,
 }: PrimaryUnavailableFallbackProps) {
   const t = useTranslations('common')
@@ -58,7 +60,7 @@ export function PrimaryUnavailableFallback({
           {message}
           {wait && ` ${wait}`}
         </span>
-        <Button size="sm" onClick={onRetry ?? (() => router.refresh())}>
+        <Button disabled={retryDisabled} size="sm" onClick={onRetry ?? (() => router.refresh())}>
           <RefreshCw className="size-4" />
           {t('retry')}
         </Button>

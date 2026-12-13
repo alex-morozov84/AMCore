@@ -38,6 +38,9 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- The portal and product administration recover from a brief session check
+  limit. A longer limit shows when the user can retry.
+
 - Avatar uploads now report excessive dimensions and unsupported images detected
   during inspection as input errors. The previous avatar stays in place.
 
