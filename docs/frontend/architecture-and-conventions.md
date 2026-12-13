@@ -277,6 +277,10 @@ of the journey.
 
 ## Loading skeletons
 
+When creating a screen, changing its structure or connecting real data, trace
+every wait from the route to nested lists. Find each Suspense fallback, lazy
+import and request state. Update their skeletons in the same change.
+
 A loading state preserves the page's stable context. Do not replace persistent
 chrome such as an application shell, sidebar, header, breadcrumbs, or the
 current user context merely because page data is loading. Put the Suspense
@@ -289,6 +293,22 @@ containers, column or card layout, spacing, and responsive behavior. In
 particular, a narrow-screen table skeleton must use the same horizontal-scroll
 or reflow strategy as the real table. Reuse the same layout primitives where
 practical, and visually verify both a narrow and desktop viewport.
+
+1. Compare the first load, opening a nested list, searching and changing a
+   filter with the ready view. Keep the input and focus in place. Replace
+   changing rows when a new result is pending. A background refresh of the
+   same resource can keep valid data visible with a progress indication.
+2. On a cold page, hold the component's JavaScript request. The shell must
+   already include the fallback. Separately let the code load and hold the
+   data response. For a service worker mock, delay its handler. If there is
+   no separate chunk or request, record which wait applies.
+3. At phone and desktop widths, compare positions before and after each
+   response, especially the first row, headers, actions and scroll area.
+   Confirm that the page does not jump or overflow. Check focus, one
+   localized status outside hidden or busy content, and removal of
+   `aria-busy` when done. Hide decorative rows with `aria-hidden`.
+   Use `inert` on decorative scroll containers so Tab skips them during loading.
+   Use [the catalogue example](./shared-ui-and-shadcn.md#try-the-catalogue).
 
 Use route-level `loading.tsx` only when replacing the entire route segment is
 intentional and safe. If the route has an admission, authorization, or other

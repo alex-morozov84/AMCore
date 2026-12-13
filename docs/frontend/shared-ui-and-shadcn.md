@@ -62,6 +62,12 @@ new dependency. Use `contentClassName` when a real composition needs different
 spacing. Domain wrappers supply their content and layout without copying summary
 markup.
 
+Pass `animated` to transition the content in both directions. The default
+opens immediately. Browsers without the required CSS support keep native
+toggling. Reduced motion also disables the chevron transition. Keep children
+mounted for closing animation and draft retention. When closing must discard
+private content, remove it and use the default mode.
+
 ### Searchable selection and timestamps
 
 Use `combobox.tsx` for a searchable selection popup. It wraps the installed Base UI
@@ -70,6 +76,39 @@ Combobox primitives with shared tokens and keyboard behavior. Compose `Combobox`
 `ComboboxItem`; supply localized labels and controlled selection/search values.
 For server-filtered options, pass `filter={null}`. Keep fetching, debounce,
 pagination, permissions and option identity in the owning feature or entity.
+
+Pass `items` to the root. Keep `ComboboxEmpty` mounted between
+`ComboboxInput` and `ComboboxList` inside the popup. It announces its
+children when no filtered items remain. Change the children, never hide the
+status or add a selectable placeholder.
+
+- While typing ahead of a server request or waiting for it, withhold old
+  options and pagination. Announce loading once. On failure, show an error
+  and retry the current request outside the list.
+- After success, show “No matches” only for the current search. Show “No
+  collections” when the source itself is empty. For a local search, check
+  the original collection before filtering.
+- If “All organizations” remains selectable, the list still has an item.
+  Announce zero real results in a separate status instead. See the
+  [organization picker](../../apps/web/src/entities/api-key/ui/organization-picker.tsx).
+
+### Try the catalogue
+
+Run `pnpm --filter web storybook` and open **Examples → Mobile form**.
+
+1. In **Catalogue Search**, type `weekly` in the top field. Only the list
+   reloads. Clear it, open **More filters**, choose **Reports** and collapse
+   the section. The filter remains visible. **Reset filter** clears it.
+2. In **Server Search**, open **More filters → Choose a collection**. Enter
+   `xyz` for no matches. Replace `slow` with `weekly` before the mock replies.
+   Reports matches by document title. Type `retry` and select **Try again**
+   after the simulated failure.
+3. **Empty Catalogue** has no collections even before a search.
+
+See the [picker](../../apps/web/src/test/storybook/mobile-form/collection-picker.tsx)
+and [loading boundaries](../../apps/web/src/test/storybook/mobile-form/catalogue.tsx).
+
+### Timestamps
 
 Use `Timestamp` from `@/shared/ui/timestamp` for the common numeric date and smaller
 clock below it. Supply an ISO value and an optional time zone; `inline` and `date`

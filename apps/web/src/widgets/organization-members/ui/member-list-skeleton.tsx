@@ -1,32 +1,53 @@
-import { useTranslations } from 'next-intl'
-
+import { Card, CardContent } from '@/shared/ui/card'
 import { DataTableSurface } from '@/shared/ui/data-table-surface'
 import { Skeleton } from '@/shared/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 
 export function MemberListSkeleton() {
-  const t = useTranslations('organizationMembers')
   return (
-    <div role="status">
-      <span className="sr-only">{t('loading')}</span>
-      <DataTableSurface className="hidden md:block" aria-hidden="true">
-        <div className="space-y-4 p-4">
-          {[0, 1, 2, 3, 4].map((row) => (
-            <div key={row} className="grid grid-cols-4 gap-6 border-b border-line-soft py-3">
-              <Skeleton className="h-10 motion-reduce:animate-none" />
-              <Skeleton className="h-6 motion-reduce:animate-none" />
-              <Skeleton className="h-6 motion-reduce:animate-none" />
-              <Skeleton className="h-8 motion-reduce:animate-none" />
-            </div>
-          ))}
-        </div>
+    <div inert aria-hidden="true" className="space-y-4">
+      <Skeleton className="h-5 w-28" />
+      <DataTableSurface className="hidden md:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {['w-24', 'w-16', 'w-20', 'w-8'].map((width) => (
+                <TableHead key={width}>
+                  <Skeleton className={`h-4 ${width}`} />
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {[0, 1, 2, 3, 4].map((row) => (
+              <TableRow key={row} className="border-line-soft">
+                <TableCell>
+                  <Skeleton className="h-10 w-32" />
+                </TableCell>
+                <TableCell>
+                  <Skeleton className="h-6 w-20" />
+                </TableCell>
+                <TableCell>
+                  <Skeleton className="h-5 w-24" />
+                </TableCell>
+                <TableCell>
+                  <Skeleton className="size-8" />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </DataTableSurface>
-      <div className="space-y-3 md:hidden" aria-hidden="true">
+      <div className="space-y-3 md:hidden">
         {[0, 1, 2].map((row) => (
-          <div key={row} className="space-y-3 rounded-xl border bg-card p-6">
-            <Skeleton className="h-8 w-2/3 motion-reduce:animate-none" />
-            <Skeleton className="h-6 motion-reduce:animate-none" />
-            <Skeleton className="h-8 w-1/2 motion-reduce:animate-none" />
-          </div>
+          <Card key={row}>
+            <CardContent className="space-y-3">
+              <Skeleton className="h-10 w-2/3" />
+              <Skeleton className="h-6" />
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="size-8" />
+            </CardContent>
+          </Card>
         ))}
       </div>
     </div>

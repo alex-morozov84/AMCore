@@ -2828,6 +2828,7 @@
     "clearSearch": "Clear search",
     "allOrganizations": "All organizations",
     "selectOrganization": "Choose organization",
+    "waitingForConnection": "Waiting for a connection…",
     "organizationSearch": "Search organizations",
     "creationDenied": "Full team administration is required to create a key here. Choose another organization.",
     "noOrganizationsMatch": "No organizations match. Change your search.",
