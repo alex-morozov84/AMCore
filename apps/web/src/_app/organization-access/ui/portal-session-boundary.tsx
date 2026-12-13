@@ -78,11 +78,7 @@ export function PortalSessionBoundary({
         } else {
           if (error instanceof ApiRequestError && error.status === 429) {
             // Preserve a refusal across remount without retaining its response body.
-            rememberSessionConfirmation(
-              client,
-              new Error('Session admission rate limited'),
-              error.retryAfterSeconds
-            )
+            rememberSessionConfirmation(client, error.retryAfterSeconds)
           } else endSessionWait(client, true)
           setLimited(getSessionConfirmation(client))
           setState('failed')
@@ -98,6 +94,20 @@ export function PortalSessionBoundary({
       )
         return
       observed = marker
+      const refusal = client.getQueryState(currentUserKey)?.error
+      if (
+        !force &&
+        marker === undefined &&
+        refusal instanceof ApiRequestError &&
+        refusal.status === 429
+      ) {
+        const wait = rememberSessionConfirmation(client, refusal.retryAfterSeconds, refusal)
+        flushSync(() => {
+          setLimited(wait)
+          setState('failed')
+        })
+        return
+      }
       // Commit the visibility change before the browser paints the returning tab.
       flushSync(() => setState('checking'))
       void confirm(marker)

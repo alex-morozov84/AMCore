@@ -4,10 +4,9 @@ import { useContext, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { useCurrentUser } from '@/entities/user'
-import { getRetryAfterMs } from '@/shared/api/errors'
-import { getErrorStatus } from '@/shared/api/errors'
+import { getErrorStatus, getRetryAfterMs } from '@/shared/api/errors'
 import { readSessionChange } from '@/shared/api/portal-session-marker'
-import { captureQuerySession } from '@/shared/api/query-session'
+import { captureQuerySession, queryOwner } from '@/shared/api/query-session'
 import { sessionReadLimited } from '@/shared/api/session-read'
 import { SessionReadScope } from '@/shared/api/session-read-scope'
 import { endSessionWait } from '@/shared/lib/session-wait'
@@ -18,8 +17,8 @@ export function SessionBanner() {
   const me = useCurrentUser()
   const endSession = useContext(SessionReadScope)
   useEffect(() => {
-    if (me.isSuccess) endSessionWait(client, true)
-  }, [client, me.isSuccess])
+    if (queryOwner(me.data)) endSessionWait(client, true)
+  }, [client, me.data])
   if (!me.error || !sessionReadLimited(client)) return null
   return (
     <div className="mb-4 empty:hidden">

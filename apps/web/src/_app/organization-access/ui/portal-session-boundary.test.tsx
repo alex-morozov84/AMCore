@@ -7,6 +7,7 @@ import { authApi } from '@/shared/api'
 import { ApiRequestError } from '@/shared/api/http-client'
 import { markPortalSessionChanged } from '@/shared/api/portal-session-marker'
 import { currentUserKey, type UserEnvelope } from '@/shared/api/query-session'
+import { SessionBanner } from '@/widgets/account-menu'
 
 import en from '../../../../messages/en.json'
 
@@ -16,6 +17,7 @@ const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }))
 vi.mock('@/shared/lib/route-progress/use-route-progress-router', () => ({
   useRouteProgressRouter: () => router,
 }))
+vi.mock('@/i18n/navigation', () => ({}))
 vi.mock('@/shared/api', async () => ({
   ApiRequestError: (await import('@/shared/api/http-client')).ApiRequestError,
   authApi: { getMe: vi.fn() },
@@ -35,11 +37,13 @@ function Account() {
   return <p>{client.getQueryData<UserEnvelope>(currentUserKey)?.user?.id}</p>
 }
 
-function showPortal(client: QueryClient) {
+function showPortal(client: QueryClient, withBanner = false) {
   return render(
     <NextIntlClientProvider locale="en" messages={en}>
       <QueryClientProvider client={client}>
         <PortalSessionBoundary>
+          {withBanner && <SessionBanner />}
+          <p>Protected screen</p>
           <Account />
         </PortalSessionBoundary>
       </QueryClientProvider>
@@ -120,13 +124,37 @@ it('retains the confirmation cooldown across remount and visibility checks', asy
   vi.mocked(authApi.getMe).mockRejectedValue(new ApiRequestError(429, undefined, 60))
 
   try {
-    const first = showPortal(client)
+    const first = showPortal(client, true)
     expect(await screen.findByRole('button', { name: en.common.retry })).toBeDisabled()
     first.unmount()
-    showPortal(client)
+    const second = showPortal(client, true)
+    expect(await screen.findByRole('button', { name: en.common.retry })).toBeDisabled()
+    second.unmount()
+    showPortal(client, true)
     act(() => document.dispatchEvent(new Event('visibilitychange')))
     expect(await screen.findByRole('button', { name: en.common.retry })).toBeDisabled()
     expect(screen.queryByText('Account A')).toBeNull()
+    await act(async () => {})
+    expect(authApi.getMe).toHaveBeenCalledOnce()
+  } finally {
+    storage.mockRestore()
+  }
+})
+
+it('blocks repeat reads after an initial Query 429 when storage is unavailable', async () => {
+  const client = new QueryClient()
+  const storage = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('Storage unavailable')
+  })
+  vi.mocked(authApi.getMe).mockRejectedValue(new ApiRequestError(429, undefined, 60))
+
+  try {
+    showPortal(client, true)
+    expect(await screen.findByRole('button', { name: en.common.retry })).toBeDisabled()
+    expect(screen.getByText('Protected screen')).toBeVisible()
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    act(() => window.dispatchEvent(new Event('pageshow')))
+    expect(screen.queryByText('Protected screen')).toBeNull()
     await act(async () => {})
     expect(authApi.getMe).toHaveBeenCalledOnce()
   } finally {

@@ -55,9 +55,12 @@ export function getSessionConfirmation(client: QueryClient) {
 
 export function rememberSessionConfirmation(
   client: QueryClient,
-  response: Error,
-  seconds?: number
+  seconds?: number,
+  queryRefusal?: Error
 ) {
-  const { episode } = startSessionWait(client, response, seconds ?? 1)
+  const response = new Error('Session admission rate limited')
+  const { episode } = startSessionWait(client, queryRefusal ?? response, seconds ?? 1)
+  episode.browser = new WeakRef(response)
   episode.confirmation = { response, seconds }
+  return episode.confirmation
 }
