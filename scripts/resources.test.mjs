@@ -16,11 +16,11 @@ async function fixture(t) {
   await mkdir(join(home, 'fork'))
   t.after(() => rm(home, { recursive: true, force: true }))
   function start(args, extra = {}) {
-    const { env: overrides, ...options } = extra
+    const { env: overrides, script = entry.pathname, ...options } = extra
     const env = { ...process.env, HOME: home, GITHUB_ACTIONS: 'false', ...overrides }
     delete env.AMCORE_RESOURCE_MODE
     delete env.AMCORE_RESOURCE_OPERATION
-    const child = spawn(cli, [entry.pathname, ...args], { cwd: home, env, ...options })
+    const child = spawn(cli, [script, ...args], { cwd: home, env, ...options })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (data) => {
@@ -101,8 +101,26 @@ test(
   'owner SIGKILL leaves its slot occupied until the registered group exits',
   { skip },
   async (t) => {
-    const { block, status, waitFor, eventually, unblock } = await fixture(t)
-    const first = block('orphan')
+    const { home, start, block, status, waitFor, eventually, unblock } = await fixture(t)
+    const script = join(home, 'runner.mjs')
+    const command = new URL('./resources/command.mjs', import.meta.url)
+    await writeFile(
+      script,
+      `
+      import { runEntry } from ${JSON.stringify(command.href)}
+      import { existsSync, writeFileSync } from 'node:fs'
+      await runEntry('orphan', () => {
+        writeFileSync('orphan', 'started')
+        return new Promise((resolve) => {
+          const timer = setInterval(() => {
+            if (existsSync('orphan.stop')) { clearInterval(timer); resolve() }
+          },25)
+          setTimeout(() => process.exit(101), 12000).unref()
+        })
+      })
+    `
+    )
+    const first = start([], { script })
     await waitFor('orphan')
     first.child.kill('SIGKILL')
     assert.deepEqual(await first.exited, [null, 'SIGKILL'])

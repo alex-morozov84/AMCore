@@ -1,4 +1,5 @@
-import { withDockerAttempt, withResources } from './resources/scope.mjs'
+import { runEntry } from './resources/command.mjs'
+import { withDockerAttempt } from './resources/scope.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs'
 import { join, resolve, relative, isAbsolute, sep } from 'node:path'
@@ -36,7 +37,7 @@ if (argument === '--cleanup') {
     argument && !second,
     'Usage: node scripts/verify-migrator-preparation.mjs /absolute/new/output; or --cleanup /absolute/output'
   )
-  await withResources('migrator-preparation', () =>
+  await runEntry('migrator-preparation', () =>
     withDockerAttempt(async () => {
       if (!(await run(output))) throw new Error('Migrator Docker cleanup is unconfirmed')
     })

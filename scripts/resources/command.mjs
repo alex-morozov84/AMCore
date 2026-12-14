@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { constants } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { contextKey } from './store.mjs'
-import { bypass } from './scope.mjs'
+import { bypass, withResources } from './scope.mjs'
 
 const worker = fileURLToPath(new URL('./worker.mjs', import.meta.url))
 const signals = ['SIGINT', 'SIGTERM', 'SIGHUP']
@@ -10,6 +10,14 @@ const signals = ['SIGINT', 'SIGTERM', 'SIGHUP']
 export function groupedCommand(command, args) {
   if (bypass() || !process.env[contextKey]) return [command, args]
   return [process.execPath, [worker, command, ...args]]
+}
+
+export function runEntry(label, execute) {
+  const inherited = process.env[contextKey]
+  return withResources(label, async () => {
+    if (inherited || !process.env[contextKey]) return execute()
+    process.exitCode = await runCommand(process.execPath, process.argv.slice(1))
+  })
 }
 
 export function runCommand(command, args) {

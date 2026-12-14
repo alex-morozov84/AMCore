@@ -1,4 +1,4 @@
-import { withResources } from '../resources/scope.mjs'
+import { runEntry } from '../resources/command.mjs'
 import { readdir } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
@@ -11,7 +11,7 @@ const files = (await readdir(import.meta.dirname))
   .map((name) => join(import.meta.dirname, name))
 const args = process.argv.slice(2)
 const linux = args.includes('--linux-startup-proof')
-await withResources('stand-tests', () => {
+await runEntry('stand-tests', () => {
   const result = spawnSync(
     process.execPath,
     // Docker network changes in another file can interrupt Chromium's relay checks.

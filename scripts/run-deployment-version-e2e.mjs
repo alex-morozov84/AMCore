@@ -1,4 +1,4 @@
-import { withResources } from './resources/scope.mjs'
+import { runEntry } from './resources/command.mjs'
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -17,7 +17,7 @@ import { verifyRecovery } from './deployment-version/verify.mjs'
 const root = process.cwd()
 const { chromium } = createRequire(join(root, 'apps/web/package.json'))('@playwright/test')
 
-await withResources('deployment-version-e2e', async () => {
+await runEntry('deployment-version-e2e', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'amcore-version-e2e-'))
   const port = Number(process.env.VERSION_E2E_PORT ?? 3420)
   const placement = readProductAdminPlacement(root)

@@ -46,7 +46,15 @@ async function execute() {
 }
 try {
   if (process.argv.slice(2).some((arg) => /^--plan=[1-3]$/.test(arg))) await execute()
-  else {
+  else if (
+    process.argv
+      .slice(2)
+      .filter((arg) => arg !== '--')
+      .join() === '--prepare'
+  ) {
+    const { runEntry } = await import('./resources/command.mjs')
+    await runEntry('api-e2e-prepare', execute)
+  } else {
     const { withResources } = await import('./resources/scope.mjs')
     await withResources('api-e2e', execute)
   }
