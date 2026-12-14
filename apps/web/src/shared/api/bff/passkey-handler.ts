@@ -120,7 +120,10 @@ export async function handlePasskey(
     return handlePasskeyMail(request, context, action, input)
   const source = await settingsSource(request, context)
   if (request.headers.get('x-amcore-context-session') !== source.contextSession)
-    throw new ContextRequestError(409, 'AUTH_CONTEXT_CHANGED')
+    throw new ContextRequestError(
+      409,
+      consoleStepUp ? 'AUTH_CONTEXT_CHANGED' : 'CONTEXT_SESSION_CHANGED'
+    )
   const exactSource = { ...source, token: source.entry.accessToken }
   if (action === 'stepUpProof') {
     const command = mfaStepUpCommandSchema.safeParse(input)

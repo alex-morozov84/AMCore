@@ -53,6 +53,7 @@
     "PASSWORD_UNCHANGED": "Choose a password different from your current password.",
     "INVALID_CREDENTIALS": "Incorrect email or password.",
     "PASSKEY_CONFIRMATION_PASSWORD_INVALID": "Incorrect account password. Try again.",
+    "PASSKEY_CONFIRMATION_EXPIRED": "Your confirmation expired. Confirm your identity again to continue.",
     "MFA_INVALID_PROOF": "This code was not accepted. Use the newest code from your app or a different unused backup code. If app codes keep failing, check your phone’s automatic time setting.",
     "TOKEN_INVALID": "This link is invalid or has expired.",
     "RATE_LIMIT_EXCEEDED": "Too many requests.",

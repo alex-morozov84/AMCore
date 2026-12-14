@@ -11,7 +11,7 @@ import {
 } from '@amcore/shared'
 import { z } from 'zod'
 
-import { getErrorCode } from '@/shared/api/errors'
+import { getErrorCode, getErrorStatus } from '@/shared/api/errors'
 import { useLocalizedForm } from '@/shared/hooks'
 import { setServerErrors } from '@/shared/lib/form-utils'
 import { useFieldErrorTranslator } from '@/shared/lib/use-field-error-translator'
@@ -41,6 +41,7 @@ export function PasskeySettingsDialog({
   flow,
   confirmed,
   proofPending,
+  proofErrorAt,
   onProof,
   canUseKey,
   hasPassword,
@@ -57,6 +58,7 @@ export function PasskeySettingsDialog({
   flow: MfaStepUpPending | null
   confirmed: boolean
   proofPending: boolean
+  proofErrorAt: number
   onProof: (proof: MfaProof | null) => void
   canUseKey: boolean
   hasPassword: boolean
@@ -87,8 +89,9 @@ export function PasskeySettingsDialog({
     { defaultValues: { name: 'name' in value ? value.name : '', password: '', endSessions: false } }
   )
   const { resetField, setError } = form
-  const wrongPassword =
-    withPassword && getErrorCode(error) === AuthErrorCode.PASSKEY_CONFIRMATION_PASSWORD_INVALID
+  const code = getErrorCode(error)
+  const status = getErrorStatus(error)
+  const wrongPassword = withPassword && code === AuthErrorCode.PASSKEY_CONFIRMATION_PASSWORD_INVALID
   useEffect(() => {
     if (pending) return
     if (wrongPassword) {
@@ -111,7 +114,21 @@ export function PasskeySettingsDialog({
     if (readyToCreate && !pending) primary.current?.focus()
   }, [readyToCreate, pending])
   const browserError = getBrowserError(error)
-  const checkList = readyToCreate && !!error && !browserError
+  const expired =
+    code === AuthErrorCode.PASSKEY_CONFIRMATION_EXPIRED ||
+    (flow &&
+      code === AuthErrorCode.AUTH_CONTEXT_CHANGED &&
+      Date.parse(flow.expiresAt) <= proofErrorAt)
+  const restartCreation =
+    readyToCreate && (browserError || expired || code === AuthErrorCode.STEP_UP_REQUIRED)
+  const unknown = !!error && (status === undefined || status >= 500)
+  const checkList = (readyToCreate || value.kind === 'revoke') && unknown && !browserError
+  const stopped = checkList || (readyToCreate && !!error)
+  const shownError = expired
+    ? errors('PASSKEY_CONFIRMATION_EXPIRED')
+    : restartCreation && !browserError
+      ? t('confirmBeforeAdd')
+      : undefined
   return (
     <Dialog
       open
@@ -140,13 +157,22 @@ export function PasskeySettingsDialog({
         </DialogHeader>
         {flow ? (
           <>
-            <ApiErrorAlert error={error} />
-            <ConsoleStepUpProof
-              pending={proofPending}
-              unknown={flow.requiredProofs.length === 0}
-              onSubmit={onProof}
-              onClose={onClose}
-            />
+            {shownError ? <p role="alert">{shownError}</p> : <ApiErrorAlert error={error} />}
+            {expired || status === 401 || status === 403 || status === 409 ? (
+              <DialogFooter>
+                <Button variant="outline" onClick={onClose}>
+                  {t('cancel')}
+                </Button>
+                {expired && <Button onClick={onRestart}>{t('restartConfirmation')}</Button>}
+              </DialogFooter>
+            ) : (
+              <ConsoleStepUpProof
+                pending={proofPending}
+                unknown={unknown || flow.requiredProofs.length === 0}
+                onSubmit={onProof}
+                onClose={onClose}
+              />
+            )}
           </>
         ) : (
           <Form {...form}>
@@ -155,7 +181,7 @@ export function PasskeySettingsDialog({
               noValidate
               className="space-y-4"
               onSubmit={form.handleSubmit((data) => {
-                if (pending || !canSubmit || checkList) return
+                if (pending || !canSubmit || stopped) return
                 if (readyToCreate || value.kind === 'password') onSave(value)
                 else if (value.kind === 'rename') onSave({ ...value, name: data.name })
                 else if (value.kind === 'add')
@@ -168,9 +194,9 @@ export function PasskeySettingsDialog({
                   })
               })}
             >
-              {browserError ? (
+              {browserError || shownError ? (
                 <p role="alert" className="text-destructive">
-                  {t(browserError)}
+                  {shownError ?? (browserError && t(browserError))}
                 </p>
               ) : (
                 <ApiErrorAlert error={wrongPassword ? undefined : error} />
@@ -279,13 +305,12 @@ export function PasskeySettingsDialog({
                 <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
                   {t('cancel')}
                 </Button>
-                {readyToCreate &&
-                  (browserError || getErrorCode(error) === AuthErrorCode.STEP_UP_REQUIRED) && (
-                    <Button type="button" variant="ghost" onClick={onRestart} disabled={pending}>
-                      {t('restartConfirmation')}
-                    </Button>
-                  )}
-                {!checkList && (
+                {restartCreation && (
+                  <Button type="button" variant="ghost" onClick={onRestart} disabled={pending}>
+                    {t('restartConfirmation')}
+                  </Button>
+                )}
+                {!stopped && (
                   <Button
                     ref={primary}
                     type="submit"

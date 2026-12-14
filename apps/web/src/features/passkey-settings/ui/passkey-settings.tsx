@@ -54,6 +54,7 @@ export function PasskeySettings({
   const [edit, setDialog] = useState<PasskeyEdit | null | undefined>()
   const [registration, setRegistration] = useState<PasskeyRegistration | null>(null)
   const [flow, setFlow] = useState<MfaStepUpPending | null>(null)
+  const [proofErrorAt, setProofErrorAt] = useState(0)
   const [confirmed, setConfirmed] = useState(false)
   const [notice, setNotice] = useState<PasskeyEdit['kind'] | null>(null)
   const inventory = passkeyInventory(owner, base)
@@ -69,6 +70,7 @@ export function PasskeySettings({
         operationId: crypto.randomUUID(),
         ...(proof && { proof }),
       }),
+    onError: () => setProofErrorAt(Date.now()),
     onSuccess: (next) => {
       if (next && !next.requiredProofs.includes('password')) setFlow(next)
       else {
@@ -257,6 +259,7 @@ export function PasskeySettings({
             flow={flow}
             confirmed={confirmed}
             proofPending={verify.isPending}
+            proofErrorAt={proofErrorAt}
             onProof={(proof) => verify.mutate(proof)}
             canUseKey={canUseKey(dialog.kind === 'revoke' ? dialog.id : undefined)}
             hasPassword={!!data?.hasPassword}
@@ -267,7 +270,10 @@ export function PasskeySettings({
             }}
             onRestart={() => {
               mutate.reset()
+              verify.reset()
               setRegistration(null)
+              setFlow(null)
+              setConfirmed(false)
             }}
             onClose={() => {
               mutate.reset()

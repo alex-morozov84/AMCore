@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto'
 
+import { AuthErrorCode } from '@amcore/shared'
+
+import { AppException } from '../../../common/exceptions/index.js'
 import type { PasskeyAttempt, Prisma } from '../../../generated/prisma/client.js'
 import type { BrowserRequestBinding } from '../mfa/browser-binding.js'
 import { matchesBrowserRevision } from '../mfa/browser-context.repository.js'
@@ -152,12 +155,13 @@ export async function consumePasskeyAttempt(
   await lockPasskeyPolicy(tx)
   const site = await activePasskeySite(tx, request.browser.audience, request.origin)
   const now = await mfaDatabaseClock(tx)
-  if (
-    site?.generation !== attempt.generation ||
-    site.rpId !== attempt.rpId ||
-    attempt.expiresAt <= now
-  )
-    throw changedPasskey()
+  if (site?.generation !== attempt.generation || site.rpId !== attempt.rpId) throw changedPasskey()
+  if (attempt.purpose === 'add' && attempt.expiresAt <= now)
+    throw new AppException(
+      'Passkey confirmation expired',
+      409,
+      AuthErrorCode.PASSKEY_CONFIRMATION_EXPIRED
+    )
   const deleted = await tx.passkeyAttempt.deleteMany({
     where: { id: attempt.id, expiresAt: { gt: now } },
   })

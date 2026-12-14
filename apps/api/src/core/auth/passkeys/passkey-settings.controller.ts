@@ -165,6 +165,10 @@ export class PasskeySettingsController {
   @RequestContextPolicy({ kind: 'personal' })
   @HttpCode(200)
   @ApiOperation({ summary: 'Verify and save a Passkey for the current browser session' })
+  @ApiResponse({
+    status: 409,
+    description: 'Passkey confirmation expired or browser context changed',
+  })
   @SchemaResponse({ type: SavedPasskeyResponse, status: 200, description: 'Saved Passkey summary' })
   async verify(
     @Req() req: Request,

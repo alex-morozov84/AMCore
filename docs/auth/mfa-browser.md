@@ -101,10 +101,17 @@ to sign in again. It does not claim that the earlier sign-out succeeded.
 
 ## Confirm a sensitive action
 
-Enter the requested password and app or unused backup code. Password confirmation
-alone does not complete MFA. The interface retries the original action only after
-all required confirmations succeed. Canceling the dialog prevents a late response
-from retrying it. If a response is lost, select **Check result** first.
+Confirm with the method the action requests. Use a password or a passkey when the
+action offers it. Enter an app code or unused backup code when asked.
+A Console action retries after all required confirmations succeed. Canceling the
+dialog prevents a late response from retrying it. If the code response is lost,
+select **Check result** before entering another code. If the action itself has
+an unknown result, check the target and its audit event before repeating it.
+
+When adding or revoking a passkey in **Account security**, continue the operation
+yourself after MFA. If the code response is lost, select **Check result** before
+entering another code. If confirmation expires, select **Confirm again**.
+See [Add, use, and revoke keys](passkeys.md#add-use-and-revoke-keys).
 
 ## Recover without your app or backup codes
 

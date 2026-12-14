@@ -268,6 +268,16 @@ describe('Passkey mail intent through public auth transport', () => {
     await context.prisma.passkeyPolicy.create({
       data: { id: 'platform', enabled: true, generation: 1, registrationMode: 'passkey', sites },
     })
+    const registeredEmail = 'passkey-existing@example.test'
+    await context.prisma.user.create({
+      data: { email: registeredEmail, emailCanonical: registeredEmail },
+    })
+    for (const address of [email, registeredEmail]) {
+      const { body } = await post('register')
+        .send({ email: address, password: 'FixtureOnlyPassword123!', name: 'Policy test' })
+        .expect(403)
+      expect(body.errorCode).toBe('PUBLIC_SIGNUP_DISABLED')
+    }
     await post('passkeys/mail/signup')
       .set(headers)
       .send({ email, name: 'Signup fixture', locale: DEFAULT_LOCALE })
@@ -500,6 +510,20 @@ describe('Passkey mail intent through public auth transport', () => {
       .set(settingsProof)
       .send({ purpose: 'reauthenticate', operationId: randomUUID() })
       .expect(200)
+    const { body: expired } = await addPassword().expect(200)
+    await context.prisma.passkeyAttempt.update({
+      where: { id: expired.attemptId },
+      data: { expiresAt: new Date(0) },
+    })
+    const { body: refusal } = await post('passkeys/settings/add/verify')
+      .set(session)
+      .send({
+        attemptId: expired.attemptId,
+        response: virtualPasskey(origin).registration(expired.options.challenge),
+      })
+      .expect(409)
+    expect(refusal.errorCode).toBe('PASSKEY_CONFIRMATION_EXPIRED')
+    expect(await context.prisma.passkeyCredential.count({ where: { userId: enrolled.id } })).toBe(1)
     const { body: creation } = await addPassword().expect(200)
     const attestation = {
       attemptId: creation.attemptId,
