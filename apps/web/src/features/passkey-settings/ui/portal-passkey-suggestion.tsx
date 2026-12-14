@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslations } from 'next-intl'
 import { useQuery } from '@tanstack/react-query'
 
@@ -41,9 +41,15 @@ export function PortalPasskeySuggestion({
     never
   )
   const [dismissed, setDismissed] = useState(false)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    // Let the portal session boundary complete its layout check before this optional read.
+    const frame = globalThis.requestAnimationFrame(() => setReady(true))
+    return () => globalThis.cancelAnimationFrame(frame)
+  }, [])
   const inventory = useQuery({
     ...passkeyInventory(owner, '/auth'),
-    enabled: canShow && !dismissed,
+    enabled: ready && canShow && !dismissed,
   })
   const data = inventory.data
   if (

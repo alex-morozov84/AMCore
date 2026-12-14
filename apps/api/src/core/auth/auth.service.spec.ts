@@ -1032,6 +1032,7 @@ describe('AuthService', () => {
         mockTokenManager.consumeLocked.mockRejectedValue(
           new AppException('Invalid token', 401, AuthErrorCode.TOKEN_INVALID)
         )
+      mockCtx.prisma.user.findUniqueOrThrow.mockResolvedValue(mockUser)
       mockCtx.prisma.user.update.mockResolvedValue(mockUser)
       mockCtx.prisma.$queryRaw.mockResolvedValue([{ now: new Date() }])
       mockCtx.prisma.mfaAccount.upsert.mockResolvedValue({
