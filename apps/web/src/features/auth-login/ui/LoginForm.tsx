@@ -11,7 +11,7 @@ import {
 
 import { PendingBrowserFlowError } from '@/shared/api/auth-api'
 import { getErrorCode } from '@/shared/api/errors'
-import { type PasskeyAuthBase, passkeySignIn } from '@/shared/api/passkey-sign-in'
+import type { PasskeyAuthBase, passkeySignIn } from '@/shared/api/passkey-sign-in'
 import { useLocalizedForm } from '@/shared/hooks'
 import type { CredentialFormAdapter } from '@/shared/lib/credential-form-adapter'
 import {
@@ -73,7 +73,8 @@ export function LoginForm({
     attempt.current = operation
     try {
       if (submitPasskey) return await submitPasskey(operation.signal)
-      return await passkeySignIn(passkeyBase!, conditional, operation.signal)
+      const { passkeySignIn: signIn } = await import('@/shared/api/passkey-sign-in')
+      return await signIn(passkeyBase!, conditional, operation.signal)
     } finally {
       if (attempt.current === operation) attempt.current = null
     }
