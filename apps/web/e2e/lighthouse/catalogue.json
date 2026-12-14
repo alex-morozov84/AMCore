@@ -45,6 +45,21 @@
       "reason": "Credential or one-use flow content is excluded from Lighthouse report capture."
     },
     {
+      "route": "app:/passkey-password",
+      "kind": "excluded",
+      "reason": "First-password setup requires a one-use email link and its original authenticated session."
+    },
+    {
+      "route": "app:/passkey-recovery",
+      "kind": "excluded",
+      "reason": "Passkey recovery requires a one-use email link that must not appear in Lighthouse reports."
+    },
+    {
+      "route": "app:/passkey-registration",
+      "kind": "excluded",
+      "reason": "Passkey registration requires a one-use email link that must not appear in Lighthouse reports."
+    },
+    {
       "route": "app:/register",
       "kind": "excluded",
       "reason": "Account-specific state requires a separate fixture; this initial audit does not measure this page."
@@ -113,6 +128,16 @@
       "route": "product-admin:/mfa",
       "kind": "excluded",
       "reason": "Credential or one-use flow content is excluded from Lighthouse report capture."
+    },
+    {
+      "route": "product-admin:/passkey-password",
+      "kind": "excluded",
+      "reason": "First-password setup requires a one-use email link and its original authenticated session."
+    },
+    {
+      "route": "product-admin:/passkey-recovery",
+      "kind": "excluded",
+      "reason": "Passkey recovery requires a one-use email link that must not appear in Lighthouse reports."
     },
     {
       "route": "product-admin:/resend-verification",
