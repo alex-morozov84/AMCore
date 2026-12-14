@@ -97,20 +97,29 @@ If an ordinary account with no password loses all its keys, choose **Can’t sig
 on the sign-in or repeat sign-in page. When the policy is off, choose
 **Recover access to your account**. An open session can also reach this page from
 **Account security**.
-Use the link sent to the confirmed email address. Choose a new key or set a password. Successful
-recovery revokes all old keys and ends active sessions. A protected account uses the separately
-trusted [MFA recovery](mfa-browser.md#recover-without-your-app-or-backup-codes) path.
+Use the link sent to the confirmed email address. Choose a new key or set a password.
+When the policy is off, set a password. Successful recovery revokes all old keys and ends
+active sessions. Previously issued access tokens for never-protected independent clients may
+still work until their ordinary expiry.
+
+A protected account uses the separately trusted
+[MFA recovery](mfa-browser.md#recover-without-your-app-or-backup-codes) path. That procedure
+keeps registered passkeys and requires a local password and recovery ticket before the
+operator sets up a new authenticator. Revoke a lost passkey separately after access is restored.
 
 ## Confirm a sensitive action in a fork
 
 Keep the command behind its existing authorization guard and freshness window.
-For a Console command, use `@RequireFreshAuth()` on the API handler. In the web
-feature use `useStepUpMutation()` and `ConsoleStepUpDialog` to repeat the same
-command after confirmation. The server still checks the exact family, permissions
-and required proofs before the command runs.
+For a Console command, use `@RequireFreshAuth()` on the API handler. Pass a shorter
+window in seconds when the command requires one, for example `@RequireFreshAuth(120)`.
+Use `useStepUpMutation()` and `ConsoleStepUpDialog` in the web feature to repeat the
+same command after confirmation. The server checks the exact family, permissions and
+required proofs before the command runs. Verify the command response and its audit event.
+Also verify that a missing required proof leaves the target unchanged.
 
-See the existing [session revocation hook](../../apps/web/src/features/console-user-sessions/model/use-revoke-session.ts)
-and the [Console API controller](../../apps/api/src/core/admin/admin.controller.ts).
+See the existing [session revocation hook](../../apps/web/src/features/console-user-sessions/model/use-revoke-session.ts),
+[dialog](../../apps/web/src/features/console-user-sessions/ui/SessionRowMenu.tsx),
+and [Console API controller](../../apps/api/src/core/admin/admin.controller.ts).
 Keep a password-only operation on its explicit password path. The default
 freshness guard and MFA contract are documented in [Sessions](sessions.md#step-up-re-authentication).
 
