@@ -53,7 +53,7 @@ export async function AccountSecurityMount({
     }
   }
   return (
-    <ClientMessages namespaces={passkeyOwner ? ['accountMfa', 'passkeys'] : ['accountMfa']}>
+    <ClientMessages namespaces={['accountMfa']}>
       <AccountSecurityPage>
         <AccountSecurityClient
           key={`${context.audience}:${frontend}`}
@@ -62,19 +62,21 @@ export async function AccountSecurityMount({
               ? {
                   contextSession: passkeyOwner.contextSession,
                   content: (
-                    <PasskeySettings
-                      key={passkeyOwner.contextSession}
-                      base={frontend === 'site' ? '/auth' : '/product-admin/auth'}
-                      owner={passkeyOwner}
-                      loginHref={context.loginPath}
-                      openSetup={openPasskeySetup}
-                      verifyHref={
-                        frontend === 'site'
-                          ? '/resend-verification'
-                          : productAdminPath('/resend-verification')
-                      }
-                      recoveryHref={`${frontend === 'site' ? '/forgot-password' : productAdminPath('/forgot-password')}?recovery=access`}
-                    />
+                    <ClientMessages namespaces={['passkeys']}>
+                      <PasskeySettings
+                        key={passkeyOwner.contextSession}
+                        base={frontend === 'site' ? '/auth' : '/product-admin/auth'}
+                        owner={passkeyOwner}
+                        loginHref={context.loginPath}
+                        openSetup={openPasskeySetup}
+                        verifyHref={
+                          frontend === 'site'
+                            ? '/resend-verification'
+                            : productAdminPath('/resend-verification')
+                        }
+                        recoveryHref={`${frontend === 'site' ? '/forgot-password' : productAdminPath('/forgot-password')}?recovery=access`}
+                      />
+                    </ClientMessages>
                   ),
                 }
               : undefined
