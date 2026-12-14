@@ -2,7 +2,13 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { useTranslations } from 'next-intl'
-import { AuthErrorCode, passkeyAccountPasswordSchema, passkeyNameSchema } from '@amcore/shared'
+import {
+  AuthErrorCode,
+  type MfaProof,
+  type MfaStepUpPending,
+  passkeyAccountPasswordSchema,
+  passkeyNameSchema,
+} from '@amcore/shared'
 import { z } from 'zod'
 
 import { getErrorCode } from '@/shared/api/errors'
@@ -12,6 +18,7 @@ import { useFieldErrorTranslator } from '@/shared/lib/use-field-error-translator
 import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
+import { ConsoleStepUpProof } from '@/shared/ui/console-step-up-proof'
 import {
   Dialog,
   DialogContent,
@@ -31,6 +38,10 @@ export function PasskeySettingsDialog({
   readyToCreate,
   pending,
   error,
+  flow,
+  confirmed,
+  proofPending,
+  onProof,
   canUseKey,
   hasPassword,
   finalFocus,
@@ -43,6 +54,10 @@ export function PasskeySettingsDialog({
   readyToCreate: boolean
   pending: boolean
   error: unknown
+  flow: MfaStepUpPending | null
+  confirmed: boolean
+  proofPending: boolean
+  onProof: (proof: MfaProof | null) => void
   canUseKey: boolean
   hasPassword: boolean
   finalFocus: () => HTMLElement | null
@@ -53,6 +68,7 @@ export function PasskeySettingsDialog({
 }) {
   const t = useTranslations('passkeys')
   const common = useTranslations('common')
+  const mfa = useTranslations('accountMfa')
   const errors = useTranslations('errors')
   const translateError = useFieldErrorTranslator()
   const methodGroup = useId()
@@ -89,8 +105,8 @@ export function PasskeySettingsDialog({
     }
   }, [error, errors, pending, setError, translateError, wrongPassword])
   useEffect(() => {
-    if (readyToCreate) resetField('password')
-  }, [readyToCreate, resetField])
+    if (readyToCreate || flow) resetField('password')
+  }, [readyToCreate, flow, resetField])
   useEffect(() => {
     if (readyToCreate && !pending) primary.current?.focus()
   }, [readyToCreate, pending])
@@ -100,7 +116,7 @@ export function PasskeySettingsDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !pending) onClose()
+        if (!open && !pending && !proofPending) onClose()
       }}
     >
       <DialogContent
@@ -109,166 +125,186 @@ export function PasskeySettingsDialog({
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden sm:max-w-md"
       >
         <DialogHeader>
-          <DialogTitle className="pr-6">{t(readyToCreate ? 'createKey' : action)}</DialogTitle>
-          {value.kind === 'add' && (
-            <DialogDescription>
-              {t(readyToCreate ? 'storageHelp' : 'confirmBeforeAdd')}
-            </DialogDescription>
+          <DialogTitle className="pr-6">
+            {flow ? mfa('title') : t(readyToCreate ? 'createKey' : action)}
+          </DialogTitle>
+          {flow ? (
+            <DialogDescription>{mfa('verifyDescription')}</DialogDescription>
+          ) : (
+            value.kind === 'add' && (
+              <DialogDescription>
+                {t(readyToCreate ? 'storageHelp' : 'confirmBeforeAdd')}
+              </DialogDescription>
+            )
           )}
         </DialogHeader>
-        <Form {...form}>
-          <form
-            method="post"
-            noValidate
-            className="space-y-4"
-            onSubmit={form.handleSubmit((data) => {
-              if (pending || !canSubmit || checkList) return
-              if (readyToCreate || value.kind === 'password') onSave(value)
-              else if (value.kind === 'rename') onSave({ ...value, name: data.name })
-              else if (value.kind === 'add')
-                onSave({ ...value, name: data.name, password: withPassword ? data.password : '' })
-              else
-                onSave({
-                  ...value,
-                  endSessions: data.endSessions,
-                  password: withPassword ? data.password : '',
-                })
-            })}
-          >
-            {browserError ? (
-              <p role="alert" className="text-destructive">
-                {t(browserError)}
-              </p>
-            ) : (
-              <ApiErrorAlert error={wrongPassword ? undefined : error} />
-            )}
-            {checkList && <p role="status">{t('checkListAfterError')}</p>}
-            {readyToCreate && value.kind === 'add' ? (
-              <p className="wrap-anywhere font-medium">{value.name}</p>
-            ) : value.kind === 'password' ? (
-              <p>{t('firstPasswordWarning')}</p>
-            ) : value.kind === 'revoke' ? (
-              <p className="wrap-anywhere">{t('revokeWarning', { name: value.name })}</p>
-            ) : (
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t(value.kind === 'add' ? 'keyName' : 'name')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        maxLength={64}
-                        disabled={pending}
-                        placeholder={value.kind === 'add' ? t('nameExample') : undefined}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-            {!readyToCreate && needsProof && (
-              <div className="space-y-3">
-                {canUseKey && hasPassword && (
-                  <fieldset className="space-y-2">
-                    <legend className="mb-1 font-medium">{t('confirmMethod')}</legend>
-                    {(['password', 'key'] as const).map((method) => (
-                      <label key={method} className="flex min-h-9 items-center gap-2">
-                        <input
-                          type="radio"
-                          name={methodGroup}
-                          value={method}
-                          checked={value.method === method}
-                          onChange={() => {
-                            resetField('password')
-                            onChange({ ...value, method, password: '' })
-                          }}
+        {flow ? (
+          <>
+            <ApiErrorAlert error={error} />
+            <ConsoleStepUpProof
+              pending={proofPending}
+              unknown={flow.requiredProofs.length === 0}
+              onSubmit={onProof}
+              onClose={onClose}
+            />
+          </>
+        ) : (
+          <Form {...form}>
+            <form
+              method="post"
+              noValidate
+              className="space-y-4"
+              onSubmit={form.handleSubmit((data) => {
+                if (pending || !canSubmit || checkList) return
+                if (readyToCreate || value.kind === 'password') onSave(value)
+                else if (value.kind === 'rename') onSave({ ...value, name: data.name })
+                else if (value.kind === 'add')
+                  onSave({ ...value, name: data.name, password: withPassword ? data.password : '' })
+                else
+                  onSave({
+                    ...value,
+                    endSessions: data.endSessions,
+                    password: withPassword ? data.password : '',
+                  })
+              })}
+            >
+              {browserError ? (
+                <p role="alert" className="text-destructive">
+                  {t(browserError)}
+                </p>
+              ) : (
+                <ApiErrorAlert error={wrongPassword ? undefined : error} />
+              )}
+              {confirmed && <p role="status">{t('continueAfterConfirmation')}</p>}
+              {checkList && <p role="status">{t('checkListAfterError')}</p>}
+              {readyToCreate && value.kind === 'add' ? (
+                <p className="wrap-anywhere font-medium">{value.name}</p>
+              ) : value.kind === 'password' ? (
+                <p>{t('firstPasswordWarning')}</p>
+              ) : value.kind === 'revoke' ? (
+                <p className="wrap-anywhere">{t('revokeWarning', { name: value.name })}</p>
+              ) : (
+                <FormField
+                  control={form.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t(value.kind === 'add' ? 'keyName' : 'name')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          maxLength={64}
                           disabled={pending}
+                          placeholder={value.kind === 'add' ? t('nameExample') : undefined}
                         />
-                        {t(method === 'password' ? 'accountPassword' : 'existingKey')}
-                      </label>
-                    ))}
-                  </fieldset>
-                )}
-                {value.method === 'key' && canUseKey && (
-                  <p className="text-muted-foreground">
-                    {t(value.kind === 'add' ? 'twoPrompts' : 'confirmWithOtherKey')}
-                  </p>
-                )}
-                {withPassword && (
-                  <FormField
-                    control={form.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t('password')}</FormLabel>
-                        <FormControl>
-                          <PasswordInput
-                            {...field}
-                            disabled={pending}
-                            autoComplete="current-password"
-                            showLabel={common('showPassword')}
-                            hideLabel={common('hidePassword')}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
-              </div>
-            )}
-            {value.kind === 'revoke' && (
-              <FormField
-                control={form.control}
-                name="endSessions"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-2 space-y-0">
-                    <FormControl>
-                      <Checkbox
-                        name={field.name}
-                        ref={field.ref}
-                        checked={field.value}
-                        disabled={pending}
-                        onCheckedChange={field.onChange}
-                        onBlur={field.onBlur}
-                      />
-                    </FormControl>
-                    <FormLabel>{t('endSessions')}</FormLabel>
-                  </FormItem>
-                )}
-              />
-            )}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
-                {t('cancel')}
-              </Button>
-              {readyToCreate && browserError && (
-                <Button type="button" variant="ghost" onClick={onRestart} disabled={pending}>
-                  {t('restartConfirmation')}
-                </Button>
-              )}
-              {!checkList && (
-                <Button
-                  ref={primary}
-                  type="submit"
-                  variant={value.kind === 'revoke' ? 'destructive' : 'default'}
-                  disabled={pending || !canSubmit}
-                >
-                  {t(
-                    value.kind === 'add'
-                      ? readyToCreate
-                        ? 'createKey'
-                        : 'confirmIdentity'
-                      : action
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
                   )}
-                </Button>
+                />
               )}
-            </DialogFooter>
-          </form>
-        </Form>
+              {!readyToCreate && needsProof && (
+                <div className="space-y-3">
+                  {canUseKey && hasPassword && (
+                    <fieldset className="space-y-2">
+                      <legend className="mb-1 font-medium">{t('confirmMethod')}</legend>
+                      {(['password', 'key'] as const).map((method) => (
+                        <label key={method} className="flex min-h-9 items-center gap-2">
+                          <input
+                            type="radio"
+                            name={methodGroup}
+                            value={method}
+                            checked={value.method === method}
+                            onChange={() => {
+                              resetField('password')
+                              onChange({ ...value, method, password: '' })
+                            }}
+                            disabled={pending}
+                          />
+                          {t(method === 'password' ? 'accountPassword' : 'existingKey')}
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
+                  {value.method === 'key' && canUseKey && (
+                    <p className="text-muted-foreground">
+                      {t(value.kind === 'add' ? 'twoPrompts' : 'confirmWithOtherKey')}
+                    </p>
+                  )}
+                  {withPassword && (
+                    <FormField
+                      control={form.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t('password')}</FormLabel>
+                          <FormControl>
+                            <PasswordInput
+                              {...field}
+                              disabled={pending}
+                              autoComplete="current-password"
+                              showLabel={common('showPassword')}
+                              hideLabel={common('hidePassword')}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                </div>
+              )}
+              {value.kind === 'revoke' && (
+                <FormField
+                  control={form.control}
+                  name="endSessions"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center gap-2 space-y-0">
+                      <FormControl>
+                        <Checkbox
+                          name={field.name}
+                          ref={field.ref}
+                          checked={field.value}
+                          disabled={pending}
+                          onCheckedChange={field.onChange}
+                          onBlur={field.onBlur}
+                        />
+                      </FormControl>
+                      <FormLabel>{t('endSessions')}</FormLabel>
+                    </FormItem>
+                  )}
+                />
+              )}
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+                  {t('cancel')}
+                </Button>
+                {readyToCreate &&
+                  (browserError || getErrorCode(error) === AuthErrorCode.STEP_UP_REQUIRED) && (
+                    <Button type="button" variant="ghost" onClick={onRestart} disabled={pending}>
+                      {t('restartConfirmation')}
+                    </Button>
+                  )}
+                {!checkList && (
+                  <Button
+                    ref={primary}
+                    type="submit"
+                    variant={value.kind === 'revoke' ? 'destructive' : 'default'}
+                    disabled={pending || !canSubmit}
+                  >
+                    {t(
+                      value.kind === 'add'
+                        ? readyToCreate
+                          ? 'createKey'
+                          : 'confirmIdentity'
+                        : action
+                    )}
+                  </Button>
+                )}
+              </DialogFooter>
+            </form>
+          </Form>
+        )}
       </DialogContent>
     </Dialog>
   )

@@ -40,7 +40,7 @@ export async function ConsoleProfileMount() {
       <div className="space-y-8">
         <h1 className="text-2xl font-semibold">{t('profileSettings')}</h1>
         {session && entry?.userSnapshot && (
-          <ClientMessages namespaces={['passkeys']}>
+          <ClientMessages namespaces={['accountMfa', 'passkeys']}>
             <PasskeySettings
               key={session}
               base={host ? '/auth' : '/console/auth'}

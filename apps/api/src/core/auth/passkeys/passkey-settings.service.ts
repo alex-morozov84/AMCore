@@ -102,20 +102,17 @@ export class PasskeySettingsService {
     const verified = await verifyPasskeyLogin(this.prisma, request, input, 'settings-proof')
     const intent = passkeyIntent.parse(verified.attempt.data)
     const outcome = await this.prisma.$transaction(async (tx) => {
-      const current = await lockPasskeySettings(
-        tx,
-        principal,
-        request,
-        intent.action === 'add' || intent.action === 'revoke'
-      )
+      const current = await lockPasskeySettings(tx, principal, request, false)
       if (
         verified.userId !== principal.sub ||
         verified.attempt.familyId !== current.family.id ||
         verified.attempt.securityVersion !== current.version
       )
         throw changedPasskey()
+      if (intent.action === 'revoke' && intent.id === verified.proof.credentialId)
+        throw rejectedPasskey()
       await verified.commit(tx)
-      if (intent.action === 'add') {
+      if (intent.action === 'add' && !current.secondFactorMissing) {
         if (!current.user.emailVerified) throw rejectedPasskey()
         const challenge = await this.registrationOptions(
           tx,
@@ -127,8 +124,7 @@ export class PasskeySettingsService {
         )
         return { kind: 'add' as const, ...challenge }
       }
-      if (intent.action === 'revoke') {
-        if (intent.id === verified.proof.credentialId) throw rejectedPasskey()
+      if (intent.action === 'revoke' && !current.secondFactorMissing) {
         await this.revokeLocked(tx, request, current, intent)
         return { kind: 'revoke' as const }
       }
@@ -156,6 +152,8 @@ export class PasskeySettingsService {
         },
       })
       await this.events.verified(tx, principal.sub, verified.attempt.id)
+      if (intent.action !== 'reauthenticate')
+        return { kind: 'settings_confirmation' as const, secondFactorMissing: true as const }
       return { kind: 'reauthenticate' as const, secondFactorMissing: current.secondFactorMissing }
     })
     if (outcome.kind === 'password') {

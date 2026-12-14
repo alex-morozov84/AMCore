@@ -1,3 +1,4 @@
+import type { MfaStepUpPending } from '@amcore/shared'
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
@@ -46,7 +47,7 @@ export async function changePasskey(
   post: Post,
   edit: PasskeyEdit,
   registration: PasskeyRegistration | null
-): Promise<PasskeyRegistration | null> {
+): Promise<PasskeyRegistration | MfaStepUpPending | null> {
   if (registration) {
     const { startRegistration } = await import('@simplewebauthn/browser')
     const response = await startRegistration({ optionsJSON: registration.options })
@@ -59,16 +60,24 @@ export async function changePasskey(
   }
   if (edit.kind === 'password' || edit.method === 'key') return confirmWithKey(post, edit)
   if (edit.kind === 'add') {
-    return post<PasskeyRegistration>('addOptions', { name: edit.name, password: edit.password })
+    return post<PasskeyRegistration | MfaStepUpPending>('addOptions', {
+      name: edit.name,
+      password: edit.password,
+    })
   }
-  await post('revoke', { id: edit.id, password: edit.password, endSessions: edit.endSessions })
-  return null
+  return (
+    (await post<MfaStepUpPending | undefined>('revoke', {
+      id: edit.id,
+      password: edit.password,
+      endSessions: edit.endSessions,
+    })) ?? null
+  )
 }
 
 async function confirmWithKey(
   post: Post,
   edit: Exclude<PasskeyEdit, { kind: 'rename' }>
-): Promise<PasskeyRegistration | null> {
+): Promise<PasskeyRegistration | MfaStepUpPending | null> {
   const { startAuthentication } = await import('@simplewebauthn/browser')
   const intent =
     edit.kind === 'add'
@@ -82,7 +91,7 @@ async function confirmWithKey(
   }>('proofOptions', intent)
   const response = await startAuthentication({ optionsJSON: challenge.options })
   const proof = await post<
-    ({ kind: 'add' } & PasskeyRegistration) | { kind: 'revoke' | 'password' }
+    ({ kind: 'add' } & PasskeyRegistration) | { kind: 'revoke' | 'password' } | MfaStepUpPending
   >('proofVerify', { attemptId: challenge.attemptId, response })
-  return proof.kind === 'add' ? proof : null
+  return proof.kind === 'add' || proof.kind === 'proof_required' ? proof : null
 }

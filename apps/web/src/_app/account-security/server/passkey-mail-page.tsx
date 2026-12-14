@@ -27,7 +27,7 @@ export async function PasskeyMailPage({
   )
   const capability = await readPasskeyCapabilities(request, context)
   const entry =
-    purpose === 'firstPassword'
+    purpose !== 'signup'
       ? await getOptionalSessionEntry(frontend === 'site' ? 'product-data' : 'admin-auth')
       : null
   const passwordRequirements =

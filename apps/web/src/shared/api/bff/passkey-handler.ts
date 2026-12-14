@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { AuthErrorCode } from '@amcore/shared'
+import { AuthErrorCode, mfaStepUpCommandSchema } from '@amcore/shared'
 import { z } from 'zod'
 
 import { fetchBackendResponse, getBackendBaseUrl } from '../backend-transport'
@@ -11,7 +11,7 @@ import { handleBrowserPasskey } from './browser-login-handler'
 import { readContextJson } from './context-body-budget'
 import { ContextRequestError } from './context-errors'
 import { settingsSource } from './mfa-settings-handler'
-import { startSourceReauthentication } from './mfa-source-operation'
+import { completeSourceReauthentication, startSourceReauthentication } from './mfa-source-operation'
 import { handlePasskeyMail } from './passkey-mail-handler'
 import { isProductMutationTrusted, type ProductWebContext } from './product-web-context.server'
 import { sessionMetadataHeaders } from './session-metadata-headers'
@@ -47,8 +47,10 @@ const bodySchema = z
       'proofOptions',
       'proofVerify',
       'firstPassword',
+      'stepUpProof',
     ]),
     input: z.unknown().optional(),
+    proofWindowSeconds: z.number().int().min(1).max(600).optional(),
   })
   .strict()
 
@@ -105,7 +107,7 @@ export async function handlePasskey(
     throw new ContextRequestError(400, 'BAD_REQUEST')
   const parsed = bodySchema.safeParse(await readContextJson(request.body, 16384))
   if (!parsed.success) throw new ContextRequestError(400, 'BAD_REQUEST')
-  const { action, input } = parsed.data
+  const { action, input, proofWindowSeconds } = parsed.data
   if (action === 'loginOptions' || action === 'loginVerify')
     return handleBrowserPasskey(request, context, input, action === 'loginVerify')
   if (
@@ -119,10 +121,17 @@ export async function handlePasskey(
   const source = await settingsSource(request, context)
   if (request.headers.get('x-amcore-context-session') !== source.contextSession)
     throw new ContextRequestError(409, 'AUTH_CONTEXT_CHANGED')
-  const response = await fetchBackendResponse(
-    `${getBackendBaseUrl()}/api/v1/auth/passkeys/${settingsActions[action]}`,
-    request.headers,
-    {
+  const exactSource = { ...source, token: source.entry.accessToken }
+  if (action === 'stepUpProof') {
+    const command = mfaStepUpCommandSchema.safeParse(input)
+    if (!command.success) throw new ContextRequestError(400, 'BAD_REQUEST')
+    const result = await completeSourceReauthentication(request, exactSource, command.data)
+    return result
+      ? NextResponse.json(result, { status: 202 })
+      : new NextResponse(null, { status: 204 })
+  }
+  const post = (path: string, value: unknown) =>
+    fetchBackendResponse(`${getBackendBaseUrl()}/api/v1${path}`, request.headers, {
       method: 'POST',
       cache: 'no-store',
       signal: AbortSignal.timeout(9000),
@@ -134,22 +143,26 @@ export async function handlePasskey(
         authorization: `Bearer ${source.entry.accessToken}`,
         'content-type': 'application/json',
       },
-      body: JSON.stringify(input ?? {}),
-    }
-  )
+      body: JSON.stringify(value ?? {}),
+    })
+  const response = await post(`/auth/passkeys/${settingsActions[action]}`, input)
   if (response.status === 204) return new NextResponse(null, { status: 204 })
   const body = await readContextJson(response.body, 16384)
   if (response.ok) {
     if (
-      consoleStepUp &&
       action === 'proofVerify' &&
       body &&
       typeof body === 'object' &&
       'kind' in body &&
-      body.kind === 'reauthenticate' &&
+      (body.kind === 'settings_confirmation' ||
+        (consoleStepUp && body.kind === 'reauthenticate')) &&
       'secondFactorMissing' in body &&
       body.secondFactorMissing === true
     ) {
+      if (body.kind === 'settings_confirmation')
+        return NextResponse.json(await startSourceReauthentication(request, exactSource), {
+          status: 202,
+        })
       const current = await resolveConsoleAccessToken(request)
       if ('failure' in current) return current.failure
       if (
@@ -158,9 +171,31 @@ export async function handlePasskey(
         )
       )
         throw new ContextRequestError(409, 'AUTH_CONTEXT_CHANGED')
-      return NextResponse.json(await startSourceReauthentication(request, current), { status: 202 })
+      return NextResponse.json(
+        await startSourceReauthentication(request, current, proofWindowSeconds),
+        { status: 202 }
+      )
     }
     return NextResponse.json(body)
+  }
+  if (
+    (action === 'addOptions' || action === 'revoke') &&
+    response.status === 403 &&
+    z.object({ errorCode: z.literal(AuthErrorCode.STEP_UP_REQUIRED) }).safeParse(body).success
+  ) {
+    const credential = z.object({ password: z.string() }).safeParse(input)
+    if (credential.success) {
+      // The API already verified the operation's password before refusing the missing factor.
+      const primary = await post('/auth/step-up', credential.data)
+      if (primary.ok)
+        return NextResponse.json(await startSourceReauthentication(request, exactSource), {
+          status: 202,
+        })
+      const headers = new Headers({ 'content-type': 'application/json' })
+      const retryAfter = primary.headers.get('retry-after')
+      if (retryAfter) headers.set('retry-after', retryAfter)
+      return new NextResponse(primary.body, { status: primary.status, headers })
+    }
   }
   const codes: readonly string[] = Object.values(AuthErrorCode)
   if (
@@ -170,7 +205,12 @@ export async function handlePasskey(
     typeof body.errorCode === 'string' &&
     codes.includes(body.errorCode)
   )
-    return NextResponse.json(body, { status: response.status })
+    return NextResponse.json(body, {
+      status: response.status,
+      headers: response.headers.has('retry-after')
+        ? { 'retry-after': response.headers.get('retry-after')! }
+        : undefined,
+    })
   throw new ContextRequestError(
     response.status,
     'SERVICE_UNAVAILABLE',

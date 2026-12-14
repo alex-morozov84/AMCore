@@ -95,7 +95,7 @@ export class PasskeyMailController {
     const { purpose, token } = parse(options, input)
     if (purpose === 'signup' && browserFrontendContext(req)?.frontend !== 'site')
       throw changedPasskey()
-    await this.budget(req)
+    await this.budget(req, request.browser.contextId)
     return this.completion.options(request, token, purpose)
   }
 
@@ -122,7 +122,7 @@ export class PasskeyMailController {
       browserFrontendContext(req)?.frontend !== 'site'
     )
       throw changedPasskey()
-    await this.budget(req)
+    await this.budget(req, request.browser.contextId)
     const { user, issued } = await this.completion.signup(
       request,
       parse(verifyPasskeyRegistrationSchema, input),
@@ -151,7 +151,7 @@ export class PasskeyMailController {
   @ApiResponse({ status: 204, description: 'New Passkey saved; old Passkeys and sessions revoked' })
   async recoverKey(@Req() req: Request, @Body() input: unknown): Promise<void> {
     const request = passkeyBrowser(req, this.env)
-    await this.budget(req)
+    await this.budget(req, request.browser.contextId)
     return this.completion.recoveryKey(request, parse(verifyPasskeyRegistrationSchema, input))
   }
 
@@ -163,15 +163,16 @@ export class PasskeyMailController {
   @ApiResponse({ status: 204, description: 'Password saved; old Passkeys and sessions revoked' })
   async recoverPassword(@Req() req: Request, @Body() input: unknown): Promise<void> {
     const request = passkeyBrowser(req, this.env)
-    await this.budget(req)
+    await this.budget(req, request.browser.contextId)
     const { token, password } = parse(resetPasswordSchema, input)
     return this.completion.recoveryPassword(request, token, password)
   }
 
-  private budget(req: Request): Promise<void> {
+  private async budget(req: Request, context?: string): Promise<void> {
     const source =
       resolveVerifiedVisitorIp(req, this.env) ?? req.ip ?? req.socket?.remoteAddress ?? ''
-    return this.limiter.consume('verify', `passkey-mail:${source}`)
+    await this.limiter.consume('verify', `passkey-mail:${source}`)
+    if (context) await this.limiter.consume('verify', `passkey-mail-browser:${context}`)
   }
 }
 

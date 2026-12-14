@@ -8,6 +8,7 @@ import { useMutation } from '@tanstack/react-query'
 import { getErrorCode, useApiError } from '@/shared/api'
 import { consolePasskeyStepUp } from '@/shared/api/console/passkey-proof'
 import { consoleApi } from '@/shared/api/console-api'
+import { isApiError } from '@/shared/api/errors'
 import { passkeyWasDismissed } from '@/shared/lib/passkey-browser'
 import { toast } from '@/shared/ui/toast'
 
@@ -30,10 +31,9 @@ interface UseStepUpMutationOptions<TResult> {
 }
 
 /**
- * Console-scoped "confirm → mutate → on `STEP_UP_REQUIRED` open password
- * dialog → exactly one retry → terminal error on repeat" orchestration
- * (ADR-037). Originally written for `console-user-role`; extracted here
- * because `sessions-revoke-admin` needs the identical shape a second time.
+ * Console actions retry after the session supplies the missing proofs.
+ * A fresh refusal can request another proof. An unqualified repeat refusal
+ * ends the attempt without silently retrying the original command.
  * The caller owns its own mutation function and success handling; the
  * step-up re-authentication call itself (always the same
  * `POST /auth/step-up`) and its generic failure messaging are not
@@ -46,6 +46,7 @@ export function useStepUpMutation<TResult>({
 }: UseStepUpMutationOptions<TResult>) {
   const describeError = useApiError()
   const t = useTranslations('console')
+  const proofWindow = useRef<number | undefined>(undefined)
   const proofFlow = useRef<MfaStepUpPending | null>(null)
   const continuation = useRef(0)
   useEffect(
@@ -59,8 +60,11 @@ export function useStepUpMutation<TResult>({
   const primaryMutation = useMutation({ mutationFn, retry: false })
   const stepUpMutation = useMutation({
     mutationFn: (input: ConsoleStepUpInput) => {
-      if (input === consolePasskeyChoice) return consolePasskeyStepUp()
-      if (typeof input === 'string') return consoleApi.stepUp(input)
+      if (input === consolePasskeyChoice) return consolePasskeyStepUp(proofWindow.current)
+      if (typeof input === 'string')
+        return proofWindow.current === undefined
+          ? consoleApi.stepUp(input)
+          : consoleApi.stepUp(input, proofWindow.current)
       const flow = proofFlow.current
       if (!flow) throw new Error('Source proof flow required')
       return consoleApi.stepUpProof({
@@ -74,6 +78,7 @@ export function useStepUpMutation<TResult>({
 
   async function confirm() {
     proofFlow.current = null
+    proofWindow.current = undefined
     const epoch = ++continuation.current
     try {
       const result = await primaryMutation.mutateAsync()
@@ -81,11 +86,39 @@ export function useStepUpMutation<TResult>({
     } catch (error) {
       if (epoch !== continuation.current) return
       if (getErrorCode(error) === AuthErrorCode.STEP_UP_REQUIRED) {
-        setStepUp({ kind: 'open' })
+        await openForMissingProof(error, epoch)
         return
       }
       if (!onError?.(error)) toast.add({ type: 'error', title: describeError(error).message })
     }
+  }
+
+  async function openForMissingProof(error: unknown, epoch: number) {
+    const details = isApiError(error) ? error.body.details : undefined
+    const window = details?.proofWindowSeconds
+    if (typeof window === 'number' && Number.isInteger(window) && window >= 1 && window <= 600)
+      proofWindow.current = window
+    if (
+      proofWindow.current !== undefined &&
+      Array.isArray(details?.requiredProofs) &&
+      details.requiredProofs.length === 1 &&
+      details.requiredProofs[0] === 'second_factor'
+    ) {
+      try {
+        const flow = await consoleApi.startStepUpProof(proofWindow.current)
+        if (epoch !== continuation.current) return
+        if (!flow.requiredProofs.includes('password')) {
+          proofFlow.current = flow
+          setStepUp({ kind: 'proof', flow, unknown: flow.requiredProofs.length === 0 })
+          return
+        }
+      } catch (failure) {
+        if (epoch === continuation.current)
+          setStepUp({ kind: 'error', message: describeError(failure).message, terminal: true })
+        return
+      }
+    }
+    if (epoch === continuation.current) setStepUp({ kind: 'open' })
   }
 
   async function submitStepUp(input: ConsoleStepUpInput) {
@@ -98,7 +131,7 @@ export function useStepUpMutation<TResult>({
         if (next.requiredProofs.includes('password')) {
           proofFlow.current = null
           setStepUp({ kind: 'open' })
-        } else setStepUp({ kind: 'proof', flow: next })
+        } else setStepUp({ kind: 'proof', flow: next, unknown: next.requiredProofs.length === 0 })
         return
       }
     } catch (error) {
@@ -137,11 +170,11 @@ export function useStepUpMutation<TResult>({
       onSuccess(result)
     } catch (error) {
       if (epoch !== continuation.current) return
-      // A second STEP_UP_REQUIRED means the underlying session died between
-      // the successful step-up and this retry (e.g. revoked elsewhere) —
-      // not something resubmitting the same password again would fix.
+      // A live family can still lack a proof under this command's shorter window.
       if (getErrorCode(error) === AuthErrorCode.STEP_UP_REQUIRED) {
-        setStepUp({ kind: 'error', message: describeError(error).message, terminal: true })
+        if (isApiError(error) && Array.isArray(error.body.details?.requiredProofs))
+          await openForMissingProof(error, epoch)
+        else setStepUp({ kind: 'error', message: describeError(error).message, terminal: true })
         return
       }
       setStepUp({ kind: 'closed' })

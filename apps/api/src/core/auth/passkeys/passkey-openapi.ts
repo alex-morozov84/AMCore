@@ -55,6 +55,7 @@ export const PasskeyInventoryResponse = createSchemaDto(
 export const PasskeyProofResponse = createSchemaDto(
   z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('reauthenticate'), secondFactorMissing: z.boolean() }),
+    z.object({ kind: z.literal('settings_confirmation'), secondFactorMissing: z.literal(true) }),
     z.object({ kind: z.literal('password') }),
     z.object({ kind: z.literal('revoke') }),
     z.object({

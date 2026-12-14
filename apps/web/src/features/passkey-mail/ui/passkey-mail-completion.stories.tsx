@@ -56,6 +56,26 @@ const checkPassword: NonNullable<Story['play']> = async ({ canvasElement }) => {
 }
 
 export const Recovery: Story = { play: checkPassword }
+
+const checkSignedInRecovery: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  const canvas = within(canvasElement)
+  await expect(canvas.getByText(messages.passkeys.recoverySignOut)).toBeVisible()
+  await expect(canvas.getByRole('button', { name: messages.auth.logout })).toBeVisible()
+  await expect(canvas.queryByRole('button', { name: messages.passkeys.createKey })).toBeNull()
+  await expect(canvas.queryByRole('button', { name: messages.passkeys.choosePassword })).toBeNull()
+  await expect(canvas.queryByLabelText(messages.passkeys.newPassword, { exact: true })).toBeNull()
+}
+
+export const SignedInRecovery: Story = {
+  args: { contextSession: 'demo-session' },
+  play: checkSignedInRecovery,
+}
+
+export const SignedInRecoveryWhileDisabled: Story = {
+  args: { ...SignedInRecovery.args, enabled: false },
+  play: checkSignedInRecovery,
+}
+
 export const FirstPassword: Story = {
   args: { purpose: 'firstPassword', contextSession: 'demo-session' },
   play: checkPassword,

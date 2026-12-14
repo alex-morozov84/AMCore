@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
+import { type MfaProof, type MfaStepUpPending } from '@amcore/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { apiClient } from '@/shared/api/http-client'
@@ -52,18 +53,42 @@ export function PasskeySettings({
   const trigger = useRef<HTMLButtonElement | null>(null)
   const [edit, setDialog] = useState<PasskeyEdit | null | undefined>()
   const [registration, setRegistration] = useState<PasskeyRegistration | null>(null)
+  const [flow, setFlow] = useState<MfaStepUpPending | null>(null)
+  const [confirmed, setConfirmed] = useState(false)
   const [notice, setNotice] = useState<PasskeyEdit['kind'] | null>(null)
   const inventory = passkeyInventory(owner, base)
   const key = inventory.queryKey
   const headers = { 'x-amcore-context-session': owner.contextSession }
   const post = <Result,>(action: string, input?: unknown) =>
     apiClient.post<Result>(`${base}/passkeys`, { action, input }, { headers })
+  const verify = useMutation({
+    retry: false,
+    mutationFn: (proof: MfaProof | null) =>
+      post<MfaStepUpPending | undefined>('stepUpProof', {
+        flowBinding: flow?.flowBinding,
+        operationId: crypto.randomUUID(),
+        ...(proof && { proof }),
+      }),
+    onSuccess: (next) => {
+      if (next && !next.requiredProofs.includes('password')) setFlow(next)
+      else {
+        setFlow(null)
+        setConfirmed(!next)
+        mutate.reset()
+      }
+    },
+  })
   const list = useQuery(inventory)
   const mutate = useMutation({
     retry: false,
     gcTime: 0,
     mutationFn: (command: PasskeyEdit) => changePasskey(post, command, registration),
     onSuccess: (prepared, command) => {
+      if (prepared && 'flowBinding' in prepared) {
+        setDialog({ ...command, ...('password' in command && { password: '' }) })
+        setFlow(prepared)
+        return
+      }
       if (prepared && command.kind === 'add') {
         setRegistration(prepared)
         setDialog({ ...command, password: '' })
@@ -95,6 +120,9 @@ export function PasskeySettings({
     mutate.reset()
     setRegistration(null)
     setDialog(edit)
+    setFlow(null)
+    setConfirmed(false)
+    verify.reset()
   }
   const atLimit = !!data && data.credentials.length >= data.limit
   const canAdd =
@@ -225,7 +253,11 @@ export function PasskeySettings({
             value={dialog}
             readyToCreate={registration !== null}
             pending={mutate.isPending}
-            error={mutate.error}
+            error={flow ? verify.error : mutate.error}
+            flow={flow}
+            confirmed={confirmed}
+            proofPending={verify.isPending}
+            onProof={(proof) => verify.mutate(proof)}
             canUseKey={canUseKey(dialog.kind === 'revoke' ? dialog.id : undefined)}
             hasPassword={!!data?.hasPassword}
             finalFocus={() => trigger.current ?? addButton.current ?? heading.current}
@@ -241,6 +273,9 @@ export function PasskeySettings({
               mutate.reset()
               setRegistration(null)
               setDialog(null)
+              setFlow(null)
+              setConfirmed(false)
+              verify.reset()
             }}
             onSave={(command) => mutate.mutate(command)}
           />

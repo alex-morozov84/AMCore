@@ -58,7 +58,10 @@ export class PasskeyEvents {
         actorId: userId,
         targetType: 'USER',
         targetId: userId,
-        metadata: { credentialRecordId: operationId, endSessions },
+        metadata: {
+          ...(change === 'recovered' ? { operationId } : { credentialRecordId: operationId }),
+          endSessions,
+        },
       },
       { tx }
     )

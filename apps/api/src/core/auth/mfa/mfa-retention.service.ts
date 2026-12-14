@@ -91,7 +91,7 @@ export class MfaRetentionService {
     } catch (error) {
       codes.push(errorCode(error))
     }
-    let passkeys: { attempts: number; mail: number } | undefined
+    let passkeys: Awaited<ReturnType<typeof prunePasskeyIntents>> | undefined
     if (this.env?.get('PASSKEYS_CONFIGURED')) {
       try {
         passkeys = await prunePasskeyIntents(this.prisma)
@@ -104,6 +104,8 @@ export class MfaRetentionService {
       return MFA_RETENTION_BUCKETS.some((bucket) => counts[bucket] > 0)
         ? partial('retention_incomplete', summary)
         : failed('retention_failed', summary)
-    return counts.truncated ? partial('batch_limit', summary) : succeeded(summary)
+    return counts.truncated || passkeys?.hasMore
+      ? partial('batch_limit', summary)
+      : succeeded(summary)
   }
 }

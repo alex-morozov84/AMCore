@@ -66,6 +66,12 @@ const PasskeyResetBody = createSchemaDto(resetPasswordSchema, 'PasskeyResetBody'
 @ApiTags('auth')
 @ApiBearerAuth()
 @ApiResponse({ status: 401, description: 'Invalid proof or session' })
+@ApiResponse({ status: 403, description: 'Additional account confirmation required' })
+@ApiResponse({
+  status: 429,
+  description: 'Request budget exhausted',
+  headers: { 'Retry-After': { schema: { type: 'integer' } } },
+})
 @ApiResponse({ status: 409, description: 'Passkey or browser context changed' })
 @OrganizationContextBoundary({ apiRoots: [] })
 @Controller('auth/passkeys')
@@ -107,12 +113,9 @@ export class PasskeySettingsController {
     @Body() input: unknown
   ): Promise<PasskeyOptions> {
     if (!this.env.get('PASSKEYS_CONFIGURED')) throw changedPasskey()
-    await this.limiter.consume('start', `settings-passkey:${this.source(req)}`)
-    return this.settings.proofOptions(
-      user,
-      passkeyBrowser(req, this.env),
-      parse(passkeyIntent, input)
-    )
+    const browser = passkeyBrowser(req, this.env)
+    await this.budget('start', req, user.sub, browser.browser.contextId)
+    return this.settings.proofOptions(user, browser, parse(passkeyIntent, input))
   }
 
   @Post('settings/proof/verify')
@@ -131,12 +134,9 @@ export class PasskeySettingsController {
     @Body() input: unknown
   ): Promise<PasskeyProofOutcome> {
     if (!this.env.get('PASSKEYS_CONFIGURED')) throw changedPasskey()
-    await this.limiter.consume('verify', `settings-passkey:${this.source(req)}`)
-    return this.settings.proofVerify(
-      user,
-      passkeyBrowser(req, this.env),
-      parse(verifyPasskeyLoginSchema, input)
-    )
+    const browser = passkeyBrowser(req, this.env)
+    await this.budget('verify', req, user.sub, browser.browser.contextId)
+    return this.settings.proofVerify(user, browser, parse(verifyPasskeyLoginSchema, input))
   }
 
   @Post('settings/add/options')
@@ -149,18 +149,15 @@ export class PasskeySettingsController {
     status: 200,
     description: 'WebAuthn creation options and one-time attempt ID',
   })
-  options(
+  async options(
     @Req() req: Request,
     @CurrentUser() user: RequestPrincipal,
     @Body() input: unknown
   ): Promise<PasskeyOptions> {
     if (!this.env.get('PASSKEYS_CONFIGURED')) throw changedPasskey()
-    return this.settings.beginAdd(
-      user,
-      passkeyBrowser(req, this.env),
-      parse(add, input),
-      this.source(req)
-    )
+    const browser = passkeyBrowser(req, this.env)
+    await this.budget('start', req, user.sub, browser.browser.contextId)
+    return this.settings.beginAdd(user, browser, parse(add, input), this.source(req))
   }
 
   @Post('settings/add/verify')
@@ -169,17 +166,15 @@ export class PasskeySettingsController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Verify and save a Passkey for the current browser session' })
   @SchemaResponse({ type: SavedPasskeyResponse, status: 200, description: 'Saved Passkey summary' })
-  verify(
+  async verify(
     @Req() req: Request,
     @CurrentUser() user: RequestPrincipal,
     @Body() input: unknown
   ): Promise<SavedPasskey> {
     if (!this.env.get('PASSKEYS_CONFIGURED')) throw changedPasskey()
-    return this.settings.finishAdd(
-      user,
-      passkeyBrowser(req, this.env),
-      parse(verifyPasskeyRegistrationSchema, input)
-    )
+    const browser = passkeyBrowser(req, this.env)
+    await this.budget('verify', req, user.sub, browser.browser.contextId)
+    return this.settings.finishAdd(user, browser, parse(verifyPasskeyRegistrationSchema, input))
   }
 
   @Post('settings/rename')
@@ -203,17 +198,14 @@ export class PasskeySettingsController {
   @HttpCode(204)
   @ApiOperation({ summary: 'Revoke a Passkey and optionally end all active sessions' })
   @ApiResponse({ status: 204, description: 'Passkey revoked' })
-  revoke(
+  async revoke(
     @Req() req: Request,
     @CurrentUser() user: RequestPrincipal,
     @Body() input: unknown
   ): Promise<void> {
-    return this.settings.revoke(
-      user,
-      passkeyBrowser(req, this.env),
-      parse(revoke, input),
-      this.source(req)
-    )
+    const browser = passkeyBrowser(req, this.env)
+    await this.budget('verify', req, user.sub, browser.browser.contextId)
+    return this.settings.revoke(user, browser, parse(revoke, input), this.source(req))
   }
 
   @Post('settings/first-password')
@@ -232,14 +224,21 @@ export class PasskeySettingsController {
     @CurrentUser() user: RequestPrincipal,
     @Body() input: unknown
   ): Promise<void> {
-    await this.limiter.consume('verify', `settings-passkey:${this.source(req)}`)
+    const browser = passkeyBrowser(req, this.env)
+    await this.budget('verify', req, user.sub, browser.browser.contextId)
     const body = parse(resetPasswordSchema, input)
-    return this.completion.firstPassword(
-      user,
-      passkeyBrowser(req, this.env),
-      body.token,
-      body.password
-    )
+    return this.completion.firstPassword(user, browser, body.token, body.password)
+  }
+
+  private async budget(
+    kind: 'start' | 'verify',
+    req: Request,
+    account: string,
+    context: string
+  ): Promise<void> {
+    await this.limiter.consume(kind, `settings-passkey:source:${this.source(req)}`)
+    await this.limiter.consume(kind, `settings-passkey:account:${account}`)
+    await this.limiter.consume(kind, `settings-passkey:browser:${context}`)
   }
 
   private source(req: Request): string {

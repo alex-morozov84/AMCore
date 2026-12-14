@@ -7,7 +7,7 @@ import { apiClient } from '../http-client'
 
 import 'client-only'
 
-export async function consolePasskeyStepUp() {
+export async function consolePasskeyStepUp(proofWindowSeconds?: number) {
   const { startAuthentication } = await import('@simplewebauthn/browser')
   const { contextSession } = await apiClient.get<{ contextSession: string }>(
     getConsolePublicApiPath('/auth/mfa')
@@ -22,7 +22,11 @@ export async function consolePasskeyStepUp() {
   return apiClient
     .post<MfaStepUpPending | { kind: 'reauthenticate' }>(
       route,
-      { action: 'proofVerify', input: { attemptId: options.attemptId, response } },
+      {
+        action: 'proofVerify',
+        input: { attemptId: options.attemptId, response },
+        proofWindowSeconds,
+      },
       { headers }
     )
     .then((result) => ('flowBinding' in result ? result : undefined))

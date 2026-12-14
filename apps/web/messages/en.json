@@ -2096,6 +2096,8 @@
     "signupEmailNext": "We’ll send an email link. Open it on a device where you want to create your passkey.",
     "signupDevice": "Create a passkey to sign in with the way you unlock your device. Your device will ask you to confirm and choose where to save it.",
     "openOnOtherDevice": "Open this email link in a browser or on a device that supports passkeys.",
+    "continueAfterConfirmation": "Second factor confirmed. Continue with the same operation.",
+    "recoverySignOut": "Sign out of the account open in this browser before continuing with this recovery link.",
     "firstPasswordSource": "Open the link in the same browser and session where you requested it. If that session ended, sign in and request a new link from Account security.",
     "requestNewLink": "Request a new link",
     "returnToSecurity": "Open account security",

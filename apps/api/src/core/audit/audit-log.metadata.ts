@@ -325,7 +325,7 @@ const specs: Record<AuditAction, MetadataSpec> = {
     endSessions: true,
   },
   'auth.passkey_recovered': {
-    credentialRecordId: boundedString(36, /^[a-f0-9-]+$/),
+    operationId: boundedString(36, /^[a-f0-9-]+$/),
     endSessions: true,
   },
   'auth.passkey_revoked': {

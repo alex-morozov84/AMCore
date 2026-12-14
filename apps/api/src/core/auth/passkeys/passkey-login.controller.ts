@@ -87,6 +87,7 @@ export class PasskeyLoginController {
     if (!this.env.get('PASSKEYS_CONFIGURED')) throw changedPasskey()
     const request = passkeyBrowser(req, this.env)
     await this.limiter.consume('start', `passkey:${this.source(req)}`)
+    await this.limiter.consume('start', `passkey-browser:${request.browser.contextId}`)
     return this.prisma.$transaction((tx) => beginPasskeyAttempt(tx, request, 'login'))
   }
 
@@ -109,6 +110,7 @@ export class PasskeyLoginController {
     const returnProof = parseBrowserReturnProof(req.headers['x-amcore-return-proof'])
     const source = this.source(req)
     await this.limiter.consume('verify', `passkey:${source}`)
+    await this.limiter.consume('verify', `passkey-browser:${request.browser.contextId}`)
     const body = verifyPasskeyLoginSchema.safeParse(input)
     if (!body.success) throw changedPasskey()
     const result = await this.logins.beginPasskey(

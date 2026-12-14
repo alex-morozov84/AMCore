@@ -48,7 +48,9 @@ export async function beginPasskeyAttempt(
     !matchesBrowserRevision(context, browser, now) ||
     context.bindingHash !== browser.bindingHash ||
     context.audience !== browser.audience ||
-    (purpose === 'login' && context.state !== 'empty' && context.state !== 'logged_out')
+    ((purpose === 'login' || purpose === 'recover') &&
+      context.state !== 'empty' &&
+      context.state !== 'logged_out')
   )
     throw changedPasskey()
   await lockPasskeyPolicy(tx)

@@ -56,6 +56,7 @@ export function PasskeyMailCompletion({
   const t = useTranslations('passkeys')
   const router = useRouteProgressRouter()
   const common = useTranslations('common')
+  const auth = useTranslations('auth')
   const [usePassword, setUsePassword] = useState(false)
   const choosePasswordButton = useRef<HTMLButtonElement>(null)
   const returnToChoice = useRef(false)
@@ -107,7 +108,16 @@ export function PasskeyMailCompletion({
     !!token &&
     purpose === 'firstPassword' &&
     (!contextSession || code === AuthErrorCode.AUTH_CONTEXT_CHANGED)
-  const closed = expired || needsSource || (purpose !== 'loss' && !enabled)
+  const signedIn = purpose === 'loss' && !!contextSession
+  const signOut = useFormMutation({
+    retry: false,
+    mutationFn: () =>
+      apiClient.post(`${base}/logout`, undefined, {
+        headers: { 'x-amcore-context-session': contextSession ?? '' },
+      }),
+    onSuccess: () => router.refresh(),
+  })
+  const closed = expired || needsSource || signedIn || (purpose !== 'loss' && !enabled)
   const keyAvailable = enabled && supported && purpose !== 'firstPassword'
   const passwordVisible =
     purpose === 'firstPassword' || (purpose === 'loss' && (!keyAvailable || usePassword))
@@ -143,6 +153,15 @@ export function PasskeyMailCompletion({
         )}
         {!token && <p role="alert">{t('invalidLink')}</p>}
         {needsSource && <p role="status">{t('firstPasswordSource')}</p>}
+        {signedIn && !expired && (
+          <>
+            <p>{t('recoverySignOut')}</p>
+            <ApiErrorAlert error={signOut.error} />
+            <Button onClick={() => signOut.mutate()} disabled={signOut.isPending} type="button">
+              {auth('logout')}
+            </Button>
+          </>
+        )}
         {token && !expired && !needsSource && !enabled && purpose !== 'loss' && (
           <p>{t('disabled')}</p>
         )}

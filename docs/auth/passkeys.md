@@ -38,8 +38,8 @@ binds the key to one account and one relying party ID (RP ID), which is the doma
    with a confirmed test account on each enabled surface.
 
 Use `registrationMode: "passkey"` to require a key after email confirmation for public signup.
-The public signup setting still governs availability. Invitation and provisioning policies
-still apply. In path mode the portal and product administration use the portal origin and RP ID.
+This changes public signup by email. The public signup setting still governs availability.
+OAuth, invitations and administrator provisioning retain their own rules. In path mode the portal and product administration use the portal origin and RP ID.
 For separate hosts, choose exact domains or explicitly set the same allowed parent domain as
 both RP IDs for trusted portal and staff subdomains. Keep the two exact origins as separate entries.
 Sessions and authorization remain separate across the two hosts. A separate Console host uses
@@ -74,30 +74,37 @@ passkey inventory request.
 ## Add, use, and revoke keys
 
 1. Sign in, confirm your email and open **Account security**. Select **Add a passkey**, name
-   the key and confirm it is you. Then select **Create a passkey** and choose where to save
+   the key and confirm it is you with your password or an existing passkey. Then select **Create a passkey** and choose where to save
    it in the device or browser prompt. An existing passkey can prompt twice, once to
-   confirm your identity and once to create the new key. You may need a different device
-   or passkey manager to add a second key.
+   confirm your identity and once to create the new key. For a protected account, enter
+   a current app code or unused backup code when asked. Key management checks whether
+   the second factor is current within ten minutes. Then continue the same operation.
+   If confirmation expires during key creation, restart confirmation before trying again.
+   You may need a different device or passkey manager to add a second key.
 2. Select **Sign in with a passkey** on the sign-in page. Some browsers also offer the key when
    you select the email field. After **Sign out** in **Account security**, select
    **Sign in with a passkey** on **Sign in again**. A protected account still requires its
    authenticator code or an unused backup code. In the Operations Console, a sensitive action can request the same proofs
    in the active session.
 3. Open the key's actions menu. Use **Rename** to update the label shown in AMCore. Use
-   **Revoke** to disable the key and all
-   its synchronized copies. The device or manager may still show the saved entry. Select
+   **Revoke** and confirm with your password or another key. Protected accounts must also
+   provide a current second factor. Revocation disables the key and its synchronized copies.
+   The device or manager may still show the saved entry. Select
    **End all active sessions** when a lost device may still hold a session. The current session
    also ends. Earlier bearer tokens of ordinary independent clients can remain valid until expiry.
 4. Keep a second key or a password. When you set your first password from **Account security**,
    use an existing key and confirm the email link in that same browser session. This keeps
    the keys and ends the current sessions. A password is required before a Passkey-only account
-   becomes a system administrator.
+   becomes a system administrator. Before moving a passwordless account to a separate RP ID,
+   set its first password from a site where its key works. Then open the new site and add a key.
 
 If an ordinary account with no password loses all its keys, choose **Can’t sign in with a passkey?**
 on the sign-in or repeat sign-in page. When the policy is off, choose
 **Recover access to your account**. An open session can also reach this page from
 **Account security**.
-Use the link sent to the confirmed email address. Choose a new key or set a password.
+Use the link sent to the confirmed email address. If an account is open in this browser,
+follow the sign-out prompt before choosing a new key or password. The sign-out applies
+to the open browser session. Keep the original session open for a first-password email.
 When the policy is off, set a password. Successful recovery revokes all old keys and ends
 active sessions. Previously issued access tokens for never-protected independent clients may
 still work until their ordinary expiry.
@@ -113,7 +120,9 @@ Keep the command behind its existing authorization guard and freshness window.
 For a Console command, use `@RequireFreshAuth()` on the API handler. Pass a shorter
 window in seconds when the command requires one, for example `@RequireFreshAuth(120)`.
 Use `useStepUpMutation()` and `ConsoleStepUpDialog` in the web feature to repeat the
-same command after confirmation. The server checks the exact family, permissions and
+same command after confirmation. A short-window refusal returns the missing proof types
+and the window. The interface asks for the missing proof and retries the same command.
+The server checks the exact family, permissions and
 required proofs before the command runs. Verify the command response and its audit event.
 Also verify that a missing required proof leaves the target unchanged.
 
