@@ -1,8 +1,6 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { withResources } from './resources/scope.mjs'
-
 async function execute() {
   const { root } = await import('./api-e2e/paths.mjs')
   const { prepare, preflight } = await import('./api-e2e/prepare.mjs')
@@ -48,7 +46,10 @@ async function execute() {
 }
 try {
   if (process.argv.slice(2).some((arg) => /^--plan=[1-3]$/.test(arg))) await execute()
-  else await withResources('api-e2e', execute)
+  else {
+    const { withResources } = await import('./resources/scope.mjs')
+    await withResources('api-e2e', execute)
+  }
 } catch (error) {
   console.error(error.message)
   process.exitCode = error.exitCode ?? 1
