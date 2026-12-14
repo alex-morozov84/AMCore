@@ -42,12 +42,20 @@ function result() {
   }))
     audits[id] = { id, score: 1, scoreDisplayMode: 'numeric', numericValue: 0, numericUnit: unit }
   return {
-    lighthouseVersion: '13.7.0',
+    lighthouseVersion: '13.8.0',
     categories,
     audits,
     finalDisplayedUrl: 'https://example.test/login',
   }
 }
+
+test('policy fixture matches the pinned Lighthouse dependency', async () => {
+  const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  assert.equal(result().lighthouseVersion, manifest.devDependencies.lighthouse)
+  const mismatched = result()
+  mismatched.lighthouseVersion = '0.0.0'
+  assert.throws(() => validateResult(mismatched), /invalid-engine-result/)
+})
 
 test('green94 cannot hide a missing label; timing and SEO category score do not enforce policy', () => {
   const lhr = result()
