@@ -7,7 +7,6 @@ import { type CatalogueLocale, productAdminPath } from '@amcore/shared'
 import { LoginForm } from '@/features/auth-login'
 import { type AuthActionBase, authActions, PendingBrowserFlowError } from '@/shared/api/auth-api'
 import { getErrorCode, getErrorStatus } from '@/shared/api/errors'
-import { passkeySignIn } from '@/shared/api/passkey-sign-in'
 import { usePasskeyFeature } from '@/shared/lib/passkey-feature'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
 import { Button } from '@/shared/ui/button'
@@ -95,7 +94,11 @@ export function SignInAgainClient({
         // A deliberate entry must wait for an explicit method before it claims the return.
         submitPasskey={
           passkeyEnabled
-            ? (signal) => submit(() => passkeySignIn(placement.apiBase, false, signal, entry))
+            ? (signal) =>
+                submit(async () => {
+                  const { passkeySignIn } = await import('@/shared/api/passkey-sign-in')
+                  return passkeySignIn(placement.apiBase, false, signal, entry)
+                })
             : undefined
         }
         adapter={{

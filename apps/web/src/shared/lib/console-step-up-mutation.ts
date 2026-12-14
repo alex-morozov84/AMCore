@@ -6,7 +6,6 @@ import { AuthErrorCode, type MfaProof, type MfaStepUpPending } from '@amcore/sha
 import { useMutation } from '@tanstack/react-query'
 
 import { getErrorCode, useApiError } from '@/shared/api'
-import { consolePasskeyStepUp } from '@/shared/api/console/passkey-proof'
 import { consoleApi } from '@/shared/api/console-api'
 import { isApiError } from '@/shared/api/errors'
 import { passkeyWasDismissed } from '@/shared/lib/passkey-browser'
@@ -59,8 +58,11 @@ export function useStepUpMutation<TResult>({
 
   const primaryMutation = useMutation({ mutationFn, retry: false })
   const stepUpMutation = useMutation({
-    mutationFn: (input: ConsoleStepUpInput) => {
-      if (input === consolePasskeyChoice) return consolePasskeyStepUp(proofWindow.current)
+    mutationFn: async (input: ConsoleStepUpInput) => {
+      if (input === consolePasskeyChoice) {
+        const { consolePasskeyStepUp } = await import('@/shared/api/console/passkey-proof')
+        return consolePasskeyStepUp(proofWindow.current)
+      }
       if (typeof input === 'string')
         return proofWindow.current === undefined
           ? consoleApi.stepUp(input)
@@ -154,8 +156,8 @@ export function useStepUpMutation<TResult>({
           kind: 'error',
           message: describeError(error).message,
           terminal: isTerminalStepUpFailure(error),
-          invalidPassword:
-            typeof input === 'string' && getErrorCode(error) === AuthErrorCode.INVALID_CREDENTIALS,
+          ...(typeof input === 'string' &&
+            getErrorCode(error) === AuthErrorCode.INVALID_CREDENTIALS && { invalidPassword: true }),
         })
       return
     }

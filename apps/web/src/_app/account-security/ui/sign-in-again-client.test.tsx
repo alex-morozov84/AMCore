@@ -148,6 +148,9 @@ it.each([
       )
     }
     fireEvent.click(screen.getByRole('button', { name: 'Submit key' }))
+    await vi.waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith(`${placement.mfaHref}?flow=fixture-flow`)
+    )
     expect(mocks.passkey).toHaveBeenCalledExactlyOnceWith(
       placement.apiBase,
       false,
@@ -158,9 +161,6 @@ it.each([
         entryKind: 'entryKind' in placement ? placement.entryKind : undefined,
         returnEntryId: 'returnEntryId' in placement ? placement.returnEntryId : undefined,
       }
-    )
-    await vi.waitFor(() =>
-      expect(mocks.replace).toHaveBeenCalledWith(`${placement.mfaHref}?flow=fixture-flow`)
     )
   }
 )

@@ -123,7 +123,7 @@ test('operator recovery and verification use real localized website mail with sa
     .fill('IncorrectPassword123!')
   await dialog.locator('button[type="submit"]').click()
   await expect(
-    dialog.getByText(operatorCopy.errors.INVALID_CREDENTIALS, { exact: true })
+    dialog.getByText(operatorCopy.errors.PASSKEY_CONFIRMATION_PASSWORD_INVALID, { exact: true })
   ).toBeVisible()
   expect(
     guardedSql('SELECT count(*) FROM core.email_verification_tokens WHERE "userId"=:\'id\';', {

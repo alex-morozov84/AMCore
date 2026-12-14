@@ -15,6 +15,7 @@ import { EnvService } from '../../../env/env.service.js'
 import type { PasskeyMailIntent, Prisma } from '../../../generated/prisma/client.js'
 import { EmailService } from '../../../infrastructure/email/index.js'
 import { acquireXactLock, PrismaService } from '../../../prisma/index.js'
+import { resolveFrontendPlacement } from '../../frontend-context/frontend-placement.js'
 import { AuthMailLimiter } from '../auth-mail-limiter.service.js'
 import { lockAuthMailTokens } from '../auth-mail-token-lock.js'
 import { EmailIdentityService } from '../email-identity.service.js'
@@ -117,7 +118,9 @@ export class PasskeyMailService {
           locale,
           name: user.name,
           audience:
-            frontend === 'admin' && origin !== this.env.get('FRONTEND_URL') ? 'staff' : 'product',
+            frontend === 'admin' && origin !== resolveFrontendPlacement(this.env).site
+              ? 'staff'
+              : 'product',
           origin,
           userId: user.id,
           securityVersion: user.mfaAccount?.securityVersion ?? 0,
