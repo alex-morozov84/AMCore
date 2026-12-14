@@ -13,13 +13,19 @@ const actions = authActions('/product-admin/auth')
 export function ProductAdminLoginForm({
   destination,
   targetLocale,
+  passkeys,
+  passkeyRecovery,
 }: {
   destination: string
   targetLocale?: CatalogueLocale
+  passkeys?: boolean
+  passkeyRecovery?: boolean
 }) {
   const router = useRouteProgressRouter()
   return (
     <LoginForm
+      passkeyBase={passkeys ? '/product-admin/auth' : undefined}
+      passkeyRecovery={passkeyRecovery}
       forgotPasswordHref={productAdminPath('/forgot-password')}
       adapter={{
         submit: actions.login,

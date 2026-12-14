@@ -1,7 +1,9 @@
 # Use sign-in protection
 
 After the deployment owner [activates MFA](mfa-deployment.md), operators use a local
-password plus an authenticator code or an unused backup code. Initial enrollment
+password plus an authenticator code or an unused backup code. When the fork enables
+[Passkeys](passkeys.md), a key can provide the first proof for sign-in and
+sensitive actions. Initial enrollment
 is unavailable to never-protected ordinary users. Already protected accounts stay
 protected after a role change. Prepared deployments refuse operator access.
 
@@ -85,7 +87,9 @@ After the final login proof, the browser completes sign-in automatically. If the
 result stays unknown, use **Check result** or **Sign in again**. The deliberate
 `/sign-in-again` route works even when an older session remains. Opening the
 page preserves the existing login. Submitting the form preserves a live browser
-binding. A live unfinished login must be opened and completed or
+binding. If Passkeys are enabled, select **Sign in with a passkey** on this
+page. The browser starts key selection only after you select the button. The
+existing MFA requirements still apply. A live unfinished login must be opened and completed or
 canceled before another attempt. If the ordinary sign-in form loses its browser
 binding, follow [session recovery](sessions.md#how-sessions-work).
 

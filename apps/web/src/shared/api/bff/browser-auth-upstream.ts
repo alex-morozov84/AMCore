@@ -40,6 +40,12 @@ type CredentialPath =
   | '/auth/mfa/verify'
   | '/auth/mfa/password'
   | '/auth/login'
+  | '/auth/passkeys/login/options'
+  | '/auth/passkeys/login/verify'
+  | '/auth/passkeys/mail/options'
+  | '/auth/passkeys/mail/complete-signup'
+  | '/auth/passkeys/mail/recover-key'
+  | '/auth/passkeys/mail/recover-password'
   | '/auth/mfa/complete'
   | '/auth/mfa/publication/acknowledge'
   | '/auth/mfa/publication/status'
@@ -59,7 +65,9 @@ export async function postBrowserAuth(
 ) {
   if (
     registration &&
-    (!['/auth/register', '/auth/invites/register'].includes(path) ||
+    (!['/auth/register', '/auth/invites/register', '/auth/passkeys/mail/complete-signup'].includes(
+      path
+    ) ||
       (path === '/auth/register' && invitation) ||
       callbackBinding ||
       registration.operationId !== record.id ||
@@ -81,6 +89,7 @@ export async function postBrowserAuth(
       signal: AbortSignal.timeout(10000),
       headers: {
         ...context.apiHeaders,
+        ...(path.startsWith('/auth/passkeys/') ? { origin: context.origin } : {}),
         ...sessionMetadataHeaders(request.headers),
         // Preserve registration negotiation, including the absence of a browser hint.
         ...(path === '/auth/register'
@@ -104,7 +113,8 @@ export async function postBrowserAuth(
             }
           : {}),
         ...(continuation ? { 'x-mfa-continuation': continuation } : {}),
-        ...(path === '/auth/login' && record.consoleEntry?.proof
+        ...((path === '/auth/login' || path === '/auth/passkeys/login/verify') &&
+        record.consoleEntry?.proof
           ? { 'x-amcore-return-proof': JSON.stringify(record.consoleEntry.proof) }
           : {}),
         ...(registration

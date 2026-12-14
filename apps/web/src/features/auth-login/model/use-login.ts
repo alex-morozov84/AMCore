@@ -5,6 +5,7 @@ import type { LoginInput, MfaBrowserSignInPending } from '@amcore/shared'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { authApi } from '@/shared/api'
+import type { BrowserLoginResponse } from '@/shared/api/auth-api'
 import { markPortalSessionChanged } from '@/shared/api/portal-session-marker'
 import { publishCurrentUser } from '@/shared/api/query-session'
 import { useFormMutation } from '@/shared/hooks'
@@ -13,7 +14,8 @@ import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-pr
 
 export function useLogin(
   setError?: UseFormSetError<LoginInput>,
-  adapter?: CredentialFormAdapter<LoginInput, MfaBrowserSignInPending>
+  adapter?: CredentialFormAdapter<LoginInput, MfaBrowserSignInPending>,
+  passkey?: (conditional: boolean) => Promise<BrowserLoginResponse>
 ) {
   const router = useRouteProgressRouter()
   const queryClient = useQueryClient()
@@ -24,7 +26,11 @@ export function useLogin(
     : undefined
 
   return useFormMutation({
-    mutationFn: (data: LoginInput) => (adapter ? adapter.submit(data) : authApi.login(data)),
+    mutationFn: (input: LoginInput | { conditional: boolean }) => {
+      if ('conditional' in input && passkey) return passkey(input.conditional)
+      if ('conditional' in input) throw new Error('Passkey sign-in is unavailable')
+      return adapter ? adapter.submit(input) : authApi.login(input)
+    },
     retry: false,
     setError: guardedSetError,
     onSuccess: async (response) => {

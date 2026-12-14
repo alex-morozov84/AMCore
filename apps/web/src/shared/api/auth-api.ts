@@ -42,35 +42,37 @@ export class PendingBrowserFlowError extends Error {
   }
 }
 
+export interface BrowserSignInEntry {
+  entryId: string
+  returnEntryId?: string
+  entryKind?: 'console'
+  locale?: CatalogueLocale
+}
+
+export async function startBrowserSignIn(
+  base: AuthActionBase | '/console/auth',
+  entry?: BrowserSignInEntry & { passwordStart?: true },
+  signal?: AbortSignal
+): Promise<string> {
+  const bootstrap = await apiClient.post<
+    { attemptId: string } | { kind: 'resume_required'; flowBinding: string }
+  >(`${base}/browser-context`, entry ?? {}, { signal })
+  if ('kind' in bootstrap) throw new PendingBrowserFlowError(bootstrap.flowBinding)
+  return bootstrap.attemptId
+}
+
 async function passwordSignIn(
   base: AuthActionBase,
   data: LoginInput,
-  entry?: {
-    entryId: string
-    returnEntryId?: string
-    entryKind?: 'console'
-    locale?: CatalogueLocale
-    passwordStart?: true
-  }
+  entry?: BrowserSignInEntry & { passwordStart?: true }
 ): Promise<BrowserLoginResponse> {
-  const bootstrap = await apiClient.post<
-    { attemptId: string } | { kind: 'resume_required'; flowBinding: string }
-  >(`${base}/browser-context`, entry ?? {})
-  if ('kind' in bootstrap) throw new PendingBrowserFlowError(bootstrap.flowBinding)
+  const attemptId = await startBrowserSignIn(base, entry)
   return apiClient.post<BrowserLoginResponse>(`${base}/login`, data, {
-    headers: { 'x-amcore-login-attempt': bootstrap.attemptId },
+    headers: { 'x-amcore-login-attempt': attemptId },
   })
 }
 
-export function authActions(
-  base: AuthActionBase,
-  entry?: {
-    entryId: string
-    returnEntryId?: string
-    entryKind?: 'console'
-    locale: CatalogueLocale
-  }
-) {
+export function authActions(base: AuthActionBase, entry?: BrowserSignInEntry) {
   return {
     login: (data: LoginInput) => passwordSignIn(base, data, entry),
     logout: (contextSession?: string) =>

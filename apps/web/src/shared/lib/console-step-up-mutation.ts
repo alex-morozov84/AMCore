@@ -1,18 +1,24 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { AuthErrorCode, type MfaProof, type MfaStepUpPending } from '@amcore/shared'
 import { useMutation } from '@tanstack/react-query'
 
 import { getErrorCode, useApiError } from '@/shared/api'
+import { consolePasskeyStepUp } from '@/shared/api/console/passkey-proof'
 import { consoleApi } from '@/shared/api/console-api'
+import { passkeyWasDismissed } from '@/shared/lib/passkey-browser'
 import { toast } from '@/shared/ui/toast'
+
+export const consolePasskeyChoice = Symbol('consolePasskeyChoice')
+export type ConsoleStepUpInput = string | MfaProof | null | typeof consolePasskeyChoice
 
 export type StepUpPhase =
   | { kind: 'closed' }
   | { kind: 'open' }
   | { kind: 'proof'; flow: MfaStepUpPending; message?: string; unknown?: boolean }
-  | { kind: 'error'; message: string; terminal: boolean }
+  | { kind: 'error'; message: string; terminal: boolean; invalidPassword?: boolean }
 
 interface UseStepUpMutationOptions<TResult> {
   /** The caller's own action — e.g. a role change or a session revoke. */
@@ -39,6 +45,7 @@ export function useStepUpMutation<TResult>({
   onError,
 }: UseStepUpMutationOptions<TResult>) {
   const describeError = useApiError()
+  const t = useTranslations('console')
   const proofFlow = useRef<MfaStepUpPending | null>(null)
   const continuation = useRef(0)
   useEffect(
@@ -51,7 +58,8 @@ export function useStepUpMutation<TResult>({
 
   const primaryMutation = useMutation({ mutationFn, retry: false })
   const stepUpMutation = useMutation({
-    mutationFn: (input: string | MfaProof | null) => {
+    mutationFn: (input: ConsoleStepUpInput) => {
+      if (input === consolePasskeyChoice) return consolePasskeyStepUp()
       if (typeof input === 'string') return consoleApi.stepUp(input)
       const flow = proofFlow.current
       if (!flow) throw new Error('Source proof flow required')
@@ -80,7 +88,7 @@ export function useStepUpMutation<TResult>({
     }
   }
 
-  async function submitStepUp(input: string | MfaProof | null) {
+  async function submitStepUp(input: ConsoleStepUpInput) {
     const epoch = continuation.current
     try {
       const next = await stepUpMutation.mutateAsync(input)
@@ -95,6 +103,10 @@ export function useStepUpMutation<TResult>({
       }
     } catch (error) {
       if (epoch !== continuation.current) return
+      if (input === consolePasskeyChoice && passkeyWasDismissed(error)) {
+        setStepUp({ kind: 'error', message: t('passkeyTryAgain'), terminal: false })
+        return
+      }
       if (proofFlow.current && !isTerminalStepUpFailure(error)) {
         const code = getErrorCode(error)
         setStepUp({
@@ -109,6 +121,8 @@ export function useStepUpMutation<TResult>({
           kind: 'error',
           message: describeError(error).message,
           terminal: isTerminalStepUpFailure(error),
+          invalidPassword:
+            typeof input === 'string' && getErrorCode(error) === AuthErrorCode.INVALID_CREDENTIALS,
         })
       return
     }

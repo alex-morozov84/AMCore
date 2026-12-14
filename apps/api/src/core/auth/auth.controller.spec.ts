@@ -54,6 +54,7 @@ describe('AuthController', () => {
     email: 'test@example.com',
     emailCanonical: 'test@example.com',
     emailVerified: true,
+    passkeyRegistration: false,
     passwordHash: 'hashed-password',
     name: 'Test User',
     avatarKey: null,

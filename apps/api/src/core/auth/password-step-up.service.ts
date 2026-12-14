@@ -129,6 +129,8 @@ export class PasswordStepUpService {
         where: { id: family.id },
         data: {
           primaryMethod: 'password',
+          primaryPasskeyId: null,
+          primaryPasskeyGeneration: null,
           primaryAt,
           primaryProofId: eventId,
         },

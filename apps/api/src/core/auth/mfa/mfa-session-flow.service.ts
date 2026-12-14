@@ -8,6 +8,7 @@ import type { MfaSettingsStartInput, MfaSettingsStartStatus } from '@amcore/shar
 
 import { EnvService } from '../../../env/env.service.js'
 import { PrismaService } from '../../../prisma/index.js'
+import { currentFamilyPasskey } from '../passkeys/passkey-policy.js'
 
 import type { BrowserRequestBinding } from './browser-binding.js'
 import { chargeFlowStart } from './mfa-account-budgets.js'
@@ -168,7 +169,10 @@ export class MfaSessionFlowService {
               audience: browser?.audience ?? 'direct',
               expiresAt,
               data: {
-                proofs: familyProofReferences(family!),
+                proofs: familyProofReferences(
+                  family!,
+                  purpose === 'reauthenticate' && (await currentFamilyPasskey(tx, family!))
+                ),
                 ...(purpose === 'reauthenticate' && { proofWindowSeconds }),
               },
             },

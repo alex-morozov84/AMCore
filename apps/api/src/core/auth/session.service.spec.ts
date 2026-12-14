@@ -27,6 +27,7 @@ describe('SessionService', () => {
     email: 'test@example.com',
     emailCanonical: 'test@example.com',
     emailVerified: false,
+    passkeyRegistration: false,
     passwordHash: 'hashed-password',
     name: 'Test User',
     avatarKey: null,

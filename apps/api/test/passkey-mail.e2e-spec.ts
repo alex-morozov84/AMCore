@@ -1,0 +1,395 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+
+import { jest } from '@jest/globals'
+import { hash } from 'argon2'
+import { generate } from 'otplib'
+import request from 'supertest'
+
+import {
+  BROWSER_AUTH_HEADERS,
+  DEFAULT_LOCALE,
+  frontendPlacementPayload,
+  PRODUCT_ADMIN_CONFIG,
+  WEB_FRONTEND_HEADERS,
+} from '@amcore/shared'
+
+import { MfaEncryptionService } from '../src/core/auth/mfa/mfa-encryption.service.js'
+import { backupCodeHash, generateBackupCodes } from '../src/core/auth/mfa/mfa-secrets.js'
+import { createTotpSecret } from '../src/core/auth/mfa/mfa-totp.js'
+import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
+import type { SendEmailParams } from '../src/infrastructure/email/email.types.js'
+
+import { virtualPasskey } from './fixtures/passkey-authenticator.js'
+import { type E2ETestContext, setupE2ETest, teardownE2ETest } from './helpers.js'
+
+const origin = 'https://app.example.test'
+const staff = PRODUCT_ADMIN_CONFIG.mode === 'host' ? 'https://staff.example.test' : origin
+const key = randomBytes(32).toString('hex')
+const fingerprint = createHash('sha256')
+  .update(frontendPlacementPayload(origin, staff))
+  .digest('hex')
+const headers = {
+  origin,
+  [WEB_FRONTEND_HEADERS.frontend]: 'site',
+  [WEB_FRONTEND_HEADERS.placement]: fingerprint,
+  [WEB_FRONTEND_HEADERS.key]: key,
+  [BROWSER_AUTH_HEADERS.audience]: 'product',
+  [BROWSER_AUTH_HEADERS.key]: key,
+}
+const environment = {
+  FRONTEND_URL: origin,
+  PRODUCT_ADMIN_ORIGIN: staff,
+  WEB_FRONTEND_CONTEXT_KEY: key,
+  PASSKEYS_CONFIGURED: 'true',
+  MFA_ACTIVE_KEY_ID: 'passkey-fixture',
+  MFA_ENCRYPTION_KEYS: JSON.stringify({
+    'passkey-fixture': Buffer.alloc(32, 7).toString('base64'),
+  }),
+  AUTH_PUBLIC_SIGNUP_ENABLED: 'true',
+}
+
+const rpId = new URL(origin).hostname
+const privateValue = () => randomBytes(32).toString('base64url')
+
+function tokenFromMessage(messages: Map<string, string>, email: string, page: string): string {
+  const match = messages.get(email)?.match(/href="([^"]+)"/g)
+  const href = match
+    ?.map((link) => link.slice(6, -1))
+    .find((link) => link.includes('/' + page + '?'))
+  const url = href ? new URL(href.replaceAll('&amp;', '&')) : null
+  const token = url?.searchParams.get('token')
+  if (!token || url?.origin !== origin) throw new Error('Expected the rendered account email link')
+  return token
+}
+
+describe('Passkey mail intent through public auth transport', () => {
+  let context: E2ETestContext
+  const messages = new Map<string, string>()
+  let saved: NodeJS.ProcessEnv
+
+  beforeAll(async () => {
+    saved = process.env
+    process.env = { ...saved, ...environment }
+    context = await setupE2ETest((builder) =>
+      builder.overrideProvider('EmailProvider').useValue({
+        send: jest.fn(async ({ to, html }: SendEmailParams) => {
+          messages.set(to, html)
+          return { id: 'isolated-passkey-mail', success: true }
+        }),
+      })
+    )
+  }, 120000)
+
+  afterAll(async () => {
+    try {
+      if (context) await teardownE2ETest(context)
+    } finally {
+      process.env = saved
+    }
+  }, 120000)
+
+  const post = (route: string) => request(context.app.getHttpServer()).post('/auth/' + route)
+
+  async function browserEntry() {
+    const { body } = await post('browser-publications/bootstrap').set(headers).send({}).expect(200)
+    return {
+      ...headers,
+      [BROWSER_AUTH_HEADERS.binding]: String(body.binding),
+      [BROWSER_AUTH_HEADERS.contextId]: String(body.view.contextId),
+      [BROWSER_AUTH_HEADERS.generation]: String(body.view.generation),
+    }
+  }
+
+  async function enrollFixture(userId: string, email: string) {
+    const db = context.prisma
+    // Isolated active account verifies the MFA flow, not deployment activation.
+    await db.mfaProtocol.upsert({
+      where: { id: 'platform' },
+      create: { id: 'platform', state: 'active', version: 1 },
+      update: { state: 'active', version: 1 },
+    })
+    await db.user.update({
+      where: { id: userId },
+      data: {
+        systemRole: 'SUPER_ADMIN',
+        passwordHash: await hash('<fake-protected-fixture-Password123>'),
+      },
+    })
+    await db.mfaAccount.update({
+      where: { userId },
+      data: { required: true, setupComplete: true, securityVersion: 1, codeGeneration: 1 },
+    })
+    const factorId = randomUUID()
+    const { secret } = createTotpSecret(email)
+    const encrypted = context.app.get(MfaEncryptionService).encrypt(userId, factorId, secret)
+    await db.mfaFactor.create({ data: { id: factorId, userId, ...encrypted } })
+    const code = generateBackupCodes()[0]!
+    await db.mfaRecoveryCode.create({
+      data: { userId, generation: 1, hash: backupCodeHash(userId, 1, code) },
+    })
+    return { secret, code }
+  }
+
+  async function finishProtectedPasskey(
+    userId: string,
+    authenticator: ReturnType<typeof virtualPasskey>,
+    handle: string,
+    counter: number,
+    secondProof: () => Promise<{ method: 'totp' | 'recovery_code'; code: string }>
+  ) {
+    const entry = await browserEntry()
+    const { body: options } = await post('passkeys/login/options').set(entry).send({}).expect(200)
+    const { body: started } = await post('passkeys/login/verify')
+      .set(entry)
+      .send({
+        attemptId: options.attemptId,
+        response: authenticator.assertion(options.options.challenge, handle, 5, counter),
+      })
+      .expect(202)
+    expect(started).toMatchObject({ nextAction: 'verify' })
+    expect(started).not.toHaveProperty('accessToken')
+    entry[BROWSER_AUTH_HEADERS.generation] = String(started.browser.generation)
+    const continuation = { ...entry, 'x-mfa-continuation': String(started.continuation) }
+    const proof = await secondProof()
+    await post('mfa/verify')
+      .set(continuation)
+      .send({
+        purpose: 'login',
+        operationId: randomUUID(),
+        proof,
+      })
+      .expect(200)
+    const operationId = randomUUID()
+    const vaultBinding = privateValue()
+    const { body: issued } = await post('mfa/complete')
+      .set(continuation)
+      .send({
+        purpose: 'login',
+        operationId,
+        vaultBinding,
+      })
+      .expect(200)
+    await post('mfa/publication/acknowledge')
+      .set(continuation)
+      .send({
+        purpose: 'login',
+        operationId,
+        vaultBinding,
+        receipt: issued.publication.receipt,
+        accessToken: issued.accessToken,
+      })
+      .expect(200)
+    const binding = await context.prisma.browserAuthContext.findUniqueOrThrow({
+      where: { id: entry[BROWSER_AUTH_HEADERS.contextId] },
+    })
+    expect(binding.state).toBe('published')
+    const family = await context.prisma.authSessionFamily.findFirstOrThrow({
+      where: { id: binding.currentFamilyId!, userId },
+    })
+    expect(family).toMatchObject({
+      userId,
+      publicationState: 'published',
+      primaryMethod: 'passkey',
+      mfaMethod: proof.method,
+    })
+  }
+
+  it('creates a scoped signup challenge only on the latest rendered signup link', async () => {
+    const email = 'passkey-signup@example.test'
+    const sites = { site: { origin, rpId: new URL(origin).hostname } }
+    await context.prisma.passkeyPolicy.create({
+      data: { id: 'platform', enabled: true, generation: 1, registrationMode: 'passkey', sites },
+    })
+    await post('passkeys/mail/signup')
+      .set(headers)
+      .send({ email, name: 'Signup fixture', locale: DEFAULT_LOCALE })
+      .expect(204)
+    const token = tokenFromMessage(messages, email, 'passkey-registration')
+    const entry = await browserEntry()
+    const { body } = await post('passkeys/mail/options')
+      .set(entry)
+      .send({ token, purpose: 'signup' })
+      .expect(200)
+    expect(body.options.authenticatorSelection).toMatchObject({
+      residentKey: 'required',
+      userVerification: 'required',
+    })
+    expect(await context.prisma.user.findUnique({ where: { emailCanonical: email } })).toBe(null)
+    await context.prisma.passkeyPolicy.update({
+      where: { id: 'platform' },
+      data: { generation: 2 },
+    })
+    await post('passkeys/mail/options').set(entry).send({ token, purpose: 'signup' }).expect(409)
+    await post('passkeys/mail/signup')
+      .set(headers)
+      .send({ email, name: 'Signup fixture', locale: DEFAULT_LOCALE })
+      .expect(204)
+    const latest = tokenFromMessage(messages, email, 'passkey-registration')
+    const { body: fresh } = await post('passkeys/mail/options')
+      .set(entry)
+      .send({ token: latest, purpose: 'signup' })
+      .expect(200)
+    const authenticator = virtualPasskey(origin)
+    const { body: signup } = await post('passkeys/mail/complete-signup')
+      .set(entry)
+      .set('x-mfa-continuation', privateValue())
+      .set('x-mfa-vault-binding', privateValue())
+      .set('x-amcore-login-attempt', randomUUID())
+      .send({
+        attemptId: fresh.attemptId,
+        response: authenticator.registration(fresh.options.challenge),
+      })
+      .expect(201)
+    const enrolled = await context.prisma.user.findUniqueOrThrow({ where: { id: signup.user.id } })
+    expect(enrolled).toMatchObject({
+      emailVerified: true,
+      passkeyRegistration: true,
+      passwordHash: null,
+    })
+    expect(await context.prisma.passkeyCredential.count({ where: { userId: enrolled.id } })).toBe(1)
+
+    const login = await browserEntry()
+    const { body: assertion } = await post('passkeys/login/options').set(login).send({}).expect(200)
+    const payload = (flags: number) => ({
+      attemptId: assertion.attemptId,
+      response: authenticator.assertion(assertion.options.challenge, fresh.options.user.id, flags),
+    })
+    await post('passkeys/login/verify').set(login).send(payload(1)).expect(401)
+    const { body: started } = await post('passkeys/login/verify')
+      .set(login)
+      .send(payload(5))
+      .expect(202)
+    expect(started).toMatchObject({ nextAction: 'complete' })
+    await post('passkeys/login/verify').set(login).send(payload(5)).expect(409)
+
+    const enrolledFactor = await enrollFixture(enrolled.id, email)
+    const handle = fresh.options.user.id
+    await finishProtectedPasskey(enrolled.id, authenticator, handle, 2, async () => ({
+      method: 'recovery_code',
+      code: enrolledFactor.code,
+    }))
+    await finishProtectedPasskey(enrolled.id, authenticator, handle, 3, async () => {
+      const now = await mfaDatabaseClock(context.prisma)
+      return {
+        method: 'totp',
+        code: await generate({
+          secret: enrolledFactor.secret,
+          epoch: Math.floor(now.getTime() / 1000),
+        }),
+      }
+    })
+    expect(
+      await context.prisma.mfaRecoveryCode.count({
+        where: { userId: enrolled.id, consumedAt: { not: null } },
+      })
+    ).toBe(1)
+  })
+
+  it('uses the rendered recovery link once and revokes older keys after disabling', async () => {
+    const email = 'passkey-loss@example.test'
+    const password = '<fake-passkey-recovery-password-Long123!>'
+    await context.prisma.passkeyPolicy.update({
+      where: { id: 'platform' },
+      data: { enabled: false, generation: 3 },
+    })
+    const user = await context.prisma.user.create({
+      data: { email, emailCanonical: email, emailVerified: true, passkeyRegistration: true },
+    })
+    const old = await context.prisma.passkeyCredential.create({
+      data: {
+        userId: user.id,
+        rpId,
+        credentialId: 'old-fixture-credential',
+        publicKey: Buffer.alloc(8),
+        name: 'Old fixture key',
+        backupEligible: false,
+        backedUp: false,
+        transports: [],
+      },
+    })
+    await post('forgot-password').set(headers).send({ email }).expect(200)
+    const token = tokenFromMessage(messages, email, 'passkey-recovery')
+    await post('reset-password').set(headers).send({ token, password }).expect(401)
+    const entry = await browserEntry()
+    await post('passkeys/mail/recover-password').set(entry).send({ token, password }).expect(204)
+    await post('passkeys/mail/recover-password').set(entry).send({ token, password }).expect(401)
+    const revoked = await context.prisma.passkeyCredential.findUniqueOrThrow({
+      where: { id: old.id },
+    })
+    expect(revoked.revokedAt).toBeInstanceOf(Date)
+    const recovered = { action: 'auth.passkey_recovered', actorId: user.id, targetId: user.id }
+    expect(await context.prisma.auditLog.count({ where: recovered })).toBe(1)
+    expect(
+      await context.prisma.notification.count({
+        where: { recipientUserId: user.id, type: 'account.passkey_changed' },
+      })
+    ).toBe(1)
+    await post('login').send({ email, password }).expect(200)
+  })
+
+  it('creates a replacement key from the delivered recovery link and rejects the old credential', async () => {
+    const email = 'passkey-recovery-key@example.test'
+    await context.prisma.passkeyPolicy.update({
+      where: { id: 'platform' },
+      data: { enabled: true, generation: 4 },
+    })
+    const user = await context.prisma.user.create({
+      data: { email, emailCanonical: email, emailVerified: true, passkeyRegistration: true },
+    })
+    const first = virtualPasskey(origin)
+    const old = await context.prisma.passkeyCredential.create({
+      data: {
+        userId: user.id,
+        rpId,
+        credentialId: first.id,
+        publicKey: first.publicKey,
+        name: 'Old fixture key',
+        backupEligible: false,
+        backedUp: false,
+        transports: [],
+      },
+    })
+    const oldHandle = privateValue()
+    await context.prisma.passkeySubject.create({
+      data: { userId: user.id, rpId, handle: oldHandle },
+    })
+    await post('forgot-password').set(headers).send({ email }).expect(200)
+    const token = tokenFromMessage(messages, email, 'passkey-recovery')
+    const entry = await browserEntry()
+    const { body: options } = await post('passkeys/mail/options')
+      .set(entry)
+      .send({ token, purpose: 'loss' })
+      .expect(200)
+    const replacement = virtualPasskey(origin)
+    await post('passkeys/mail/recover-key')
+      .set(entry)
+      .send({
+        attemptId: options.attemptId,
+        response: replacement.registration(options.options.challenge),
+      })
+      .expect(204)
+    const active = await context.prisma.passkeyCredential.findMany({
+      where: { userId: user.id, revokedAt: null },
+      select: { credentialId: true },
+    })
+    expect(active).toEqual([{ credentialId: replacement.id }])
+    const revoked = await context.prisma.passkeyCredential.findUniqueOrThrow({
+      where: { id: old.id },
+    })
+    expect(revoked.revokedAt).toBeInstanceOf(Date)
+    const login = await browserEntry()
+    const { body: assertion } = await post('passkeys/login/options').set(login).send({}).expect(200)
+    for (const [authenticator, handle, status] of [
+      [first, oldHandle, 401],
+      [replacement, options.options.user.id, 202],
+    ] as const) {
+      await post('passkeys/login/verify')
+        .set(login)
+        .send({
+          attemptId: assertion.attemptId,
+          response: authenticator.assertion(assertion.options.challenge, handle, 5),
+        })
+        .expect(status)
+    }
+  })
+})

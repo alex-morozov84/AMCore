@@ -3,14 +3,16 @@ import type { AuthSessionFamily } from '../../../generated/prisma/client.js'
 import { type FlowProofs, flowProofsSchema } from './mfa-flow-proofs.js'
 
 /** A reference retains the actual F event identity/time; it never invents a local verification. */
-export function familyProofReferences(family: AuthSessionFamily): FlowProofs {
+export function familyProofReferences(family: AuthSessionFamily, allowPasskey = false): FlowProofs {
   const origin = { kind: 'family' as const, familyId: family.id }
   const primary =
-    family.primaryMethod === 'password' && family.primaryAt && family.primaryProofId
+    (family.primaryMethod === 'password' || (allowPasskey && family.primaryMethod === 'passkey')) &&
+    family.primaryAt &&
+    family.primaryProofId
       ? {
           eventId: family.primaryProofId,
           verifiedAt: family.primaryAt.toISOString(),
-          method: 'password',
+          method: family.primaryMethod,
           origin,
         }
       : null

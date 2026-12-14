@@ -35,6 +35,7 @@ describe('AdminService', () => {
     email: 'user@example.com',
     emailCanonical: 'user@example.com',
     emailVerified: false,
+    passkeyRegistration: false,
     passwordHash: 'argon2-hash-should-never-leak',
     name: 'Test User',
     avatarKey: null,

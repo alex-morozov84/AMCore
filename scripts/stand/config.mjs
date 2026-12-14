@@ -79,6 +79,7 @@ export async function configuration(m) {
         ? 'false'
         : 'true',
     ...(isOrganizationMailFixture(m) ? { AMCORE_SETUP_MAIL_CAPTURE_KEY: m.mailCaptureKey } : {}),
+    ...(m.fixtureProfile === 'passkeys-user' && { PASSKEYS_CONFIGURED: 'true' }),
     FRONTEND_URL: m.origins.product,
     PRODUCT_ADMIN_ORIGIN: m.origins.staff ?? '',
     WEB_FRONTEND_CONTEXT_KEY: createHmac('sha256', m.jwtSecret)
@@ -105,6 +106,7 @@ export async function configuration(m) {
     api: { ...app, PROCESS_ROLE: 'web' },
     worker: { ...app, PROCESS_ROLE: 'worker' },
     web: {
+      ...(m.fixtureProfile === 'passkeys-user' && { PASSKEYS_CONFIGURED: 'true' }),
       FRONTEND_URL: m.origins.product,
       PRODUCT_ADMIN_ORIGIN: m.origins.staff ?? '',
       WEB_FRONTEND_CONTEXT_KEY: app.WEB_FRONTEND_CONTEXT_KEY,

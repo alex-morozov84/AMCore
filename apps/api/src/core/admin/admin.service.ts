@@ -258,6 +258,17 @@ export class AdminService {
           return { before: target.systemRole, after: target.systemRole, row: target }
         }
 
+        if (systemRole === SystemRole.SuperAdmin) {
+          const credentials = await tx.user.findUniqueOrThrow({
+            where: { id },
+            select: { passkeyRegistration: true, passwordHash: true },
+          })
+          if (credentials.passkeyRegistration && !credentials.passwordHash)
+            throw new BusinessRuleViolationException(
+              'Set a local password before granting the super administrator role'
+            )
+        }
+
         // Last-SUPER_ADMIN guard for the demotion case only.
         if (target.systemRole === SystemRole.SuperAdmin && systemRole !== SystemRole.SuperAdmin) {
           const otherSACount = await tx.user.count({

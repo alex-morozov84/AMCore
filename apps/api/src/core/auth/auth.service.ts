@@ -61,6 +61,7 @@ import {
   writeRegistrationPublication,
 } from './mfa/mfa-registration-publication.js'
 import { lockMfaAccounts } from './mfa/mfa-transaction.js'
+import { PasskeyMailService } from './passkeys/passkey-mail.service.js'
 import { PasswordStepUpService } from './password-step-up.service.js'
 import {
   capturePasswordStepUp,
@@ -130,7 +131,8 @@ export class AuthService {
     private readonly logger: PinoLogger,
     private readonly invitation: InvitationContinuationService,
     private readonly storage: StorageService,
-    private readonly passwordStepUp: PasswordStepUpService
+    private readonly passwordStepUp: PasswordStepUpService,
+    private readonly passkeyMail?: PasskeyMailService
   ) {
     this.logger.setContext(AuthService.name)
   }
@@ -150,6 +152,15 @@ export class AuthService {
     }
     if (requestInfo.frontend?.frontend === 'admin' || !this.env.get('AUTH_PUBLIC_SIGNUP_ENABLED'))
       throw new AppException('Public signup is disabled', 403, AuthErrorCode.PUBLIC_SIGNUP_DISABLED)
+    if (this.env.get('PASSKEYS_CONFIGURED')) {
+      const policy = await this.prisma.passkeyPolicy.findUnique({ where: { id: 'platform' } })
+      if (policy?.enabled && policy.registrationMode === 'passkey')
+        throw new AppException(
+          'Public signup requires a Passkey',
+          403,
+          AuthErrorCode.PUBLIC_SIGNUP_DISABLED
+        )
+    }
     const email = this.emailIdentity.normalizeForStorage(input.email)
     const emailCanonical = this.emailIdentity.canonicalize(input.email)
 
@@ -472,6 +483,12 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({ where: { emailCanonical } })
     if (!user) return // Silent fail — prevent email enumeration
+    if (user.passkeyRegistration && !user.passwordHash && this.passkeyMail) {
+      const destination = frontend?.frontend ?? 'site'
+      const origin = resolveFrontendPlacement(this.env)[destination]
+      await this.passkeyMail.loss(emailCanonical, origin, destination)
+      return
+    }
 
     const { token } = await this.tokenManager.generatePasswordResetToken(user.id, frontend)
 
@@ -530,6 +547,10 @@ export class AuthService {
         await lockMfaAccounts(tx, [userId])
         await lockAuthMailTokens(tx, userId)
         await this.tokenManager.consumeLocked(tx, token, 'password-reset', frontend)
+        const user = await tx.user.findUniqueOrThrow({ where: { id: userId } })
+        if (user.passkeyRegistration && !user.passwordHash)
+          throw new AppException('Use account recovery', 401, AuthErrorCode.TOKEN_INVALID)
+        if (user.passkeyRegistration) await tx.passkeyMailIntent.deleteMany({ where: { userId } })
         await tx.user.update({ where: { id: userId }, data: { passwordHash, emailVerified: true } })
         await advanceAccountSecurity(tx, userId)
       },

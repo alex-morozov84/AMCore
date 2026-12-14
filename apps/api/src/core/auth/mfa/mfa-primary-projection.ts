@@ -12,7 +12,8 @@ export type MfaProjectionSelector =
 /** One primary statement, one snapshot and actual DB clock; no cache, seed or proof history. */
 export async function readMfaPrimaryProjection(
   db: MfaProjectionDatabase,
-  selector: MfaProjectionSelector
+  selector: MfaProjectionSelector,
+  freshness = false
 ): Promise<MfaPrimaryProjection | null> {
   const source =
     'refreshHash' in selector
@@ -36,6 +37,15 @@ export async function readMfaPrimaryProjection(
         'id', f.id, 'userId', f."userId", 'securityVersion', f."securityVersion",
         'expiresAt', f."expiresAt", 'revokedAt', f."revokedAt", 'publicationState', f."publicationState",
         'primaryMethod', f."primaryMethod", 'primaryAt', f."primaryAt", 'primaryProofId', f."primaryProofId",
+        'passkeyCurrent', ${
+          freshness
+            ? Prisma.sql`CASE WHEN f."primaryMethod" = 'passkey' THEN
+          EXISTS (SELECT 1 FROM core.passkey_credentials pk
+            JOIN core.passkey_policy pp ON pp.id = 'platform' AND pp.enabled
+            WHERE pk.id = f."primaryPasskeyId" AND pk."userId" = u.id AND pk."revokedAt" IS NULL
+              AND pp.generation = f."primaryPasskeyGeneration") ELSE true END`
+            : Prisma.sql`NULL`
+        },
         'mfaMethod', f."mfaMethod", 'mfaAt', f."mfaAt", 'mfaProofId', f."mfaProofId",
         'factorVersion', f."factorVersion", 'browserContextId', f."browserContextId",
         'publicationGeneration', f."publicationGeneration",

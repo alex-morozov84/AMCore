@@ -319,9 +319,22 @@ const specs: Record<AuditAction, MetadataSpec> = {
     reason: boundedString(256, /^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u),
   },
   'auth.mfa_recovery_ticket_redeemed': { operationId: boundedString(36, /^[a-f0-9-]+$/) },
+  'auth.passkey_signed_in': { operationId: boundedString(36, /^[a-f0-9-]+$/) },
+  'auth.passkey_added': {
+    credentialRecordId: boundedString(36, /^[a-f0-9-]+$/),
+    endSessions: true,
+  },
+  'auth.passkey_recovered': {
+    credentialRecordId: boundedString(36, /^[a-f0-9-]+$/),
+    endSessions: true,
+  },
+  'auth.passkey_revoked': {
+    credentialRecordId: boundedString(36, /^[a-f0-9-]+$/),
+    endSessions: true,
+  },
   'auth.mfa_proof_verified': {
     operationId: boundedString(36, /^[a-f0-9-]+$/),
-    method: boundedString(13, /^(password|totp|recovery_code)$/),
+    method: boundedString(13, /^(password|passkey|totp|recovery_code)$/),
   },
   'auth.mfa_verification_failed': {
     operationId: boundedString(36, /^[a-f0-9-]+$/),

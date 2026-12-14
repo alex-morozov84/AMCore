@@ -76,6 +76,13 @@ import { OAuthStateService } from './oauth/oauth-state.service.js'
 import { OAuthProviderFactory } from './oauth/providers/oauth-provider.factory.js'
 import { OrgAclVersionService } from './org-acl-version.service.js'
 import { OrganizationContextResolver } from './organization-context/organization-context-resolver.service.js'
+import { PasskeyEmailCompletionService } from './passkeys/passkey-email-completion.service.js'
+import { PasskeyEvents } from './passkeys/passkey-events.service.js'
+import { PasskeyLoginController } from './passkeys/passkey-login.controller.js'
+import { PasskeyMailController } from './passkeys/passkey-mail.controller.js'
+import { PasskeyMailService } from './passkeys/passkey-mail.service.js'
+import { PasskeySettingsController } from './passkeys/passkey-settings.controller.js'
+import { PasskeySettingsService } from './passkeys/passkey-settings.service.js'
 import { PasswordLoginService } from './password-login.service.js'
 import { PasswordStepUpService } from './password-step-up.service.js'
 import { PermissionsCacheService } from './permissions-cache.service.js'
@@ -112,6 +119,9 @@ import { TokenService } from './token.service.js'
     }),
   ],
   controllers: [
+    PasskeyLoginController,
+    PasskeyMailController,
+    PasskeySettingsController,
     AuthController,
     OAuthController,
     InvitationHandoffsController,
@@ -126,6 +136,10 @@ import { TokenService } from './token.service.js'
     InvitationPublicationController,
   ],
   providers: [
+    PasskeySettingsService,
+    PasskeyEvents,
+    PasskeyMailService,
+    PasskeyEmailCompletionService,
     AuthService,
     PasswordLoginService,
     PasswordStepUpService,

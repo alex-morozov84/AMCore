@@ -1,10 +1,17 @@
 'use client'
 
+import { useEffect, useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { type MfaProof, type StepUpInput, stepUpSchema } from '@amcore/shared'
+import { type StepUpInput, stepUpSchema } from '@amcore/shared'
 
 import { useLocalizedForm } from '@/shared/hooks'
-import type { StepUpPhase } from '@/shared/lib/console-step-up-mutation'
+import {
+  consolePasskeyChoice,
+  type ConsoleStepUpInput,
+  type StepUpPhase,
+} from '@/shared/lib/console-step-up-mutation'
+import { supportsPasskeys } from '@/shared/lib/passkey-browser'
+import { usePasskeyFeature } from '@/shared/lib/passkey-feature'
 
 import { Button } from './button'
 import { ConsoleStepUpProof } from './console-step-up-proof'
@@ -22,7 +29,7 @@ import { PasswordInput } from './password-input'
 interface ConsoleStepUpDialogProps {
   phase: StepUpPhase
   isSubmitting: boolean
-  onSubmit: (input: string | MfaProof | null) => void
+  onSubmit: (input: ConsoleStepUpInput) => void
   onClose: () => void
 }
 
@@ -43,11 +50,29 @@ export function ConsoleStepUpDialog({
   onClose,
 }: ConsoleStepUpDialogProps) {
   const t = useTranslations('console')
+  const passkeys = usePasskeyFeature() && supportsPasskeys()
+  const [method, setMethod] = useState<'password' | 'key'>('password')
+  const methodGroup = useId()
   const tCommon = useTranslations('common')
   const tMfa = useTranslations('accountMfa')
   const form = useLocalizedForm<StepUpInput>(stepUpSchema, { defaultValues: { password: '' } })
   const open = phase.kind !== 'closed'
   const terminal = phase.kind === 'error' && phase.terminal
+  const keySelected = passkeys && method === 'key'
+  const invalidPassword = phase.kind === 'error' && phase.invalidPassword && !keySelected
+  const { setError } = form
+  const errors = useTranslations('errors')
+  useEffect(() => {
+    if (invalidPassword && !isSubmitting)
+      setError(
+        'password',
+        {
+          type: 'server',
+          message: errors('PASSKEY_CONFIRMATION_PASSWORD_INVALID'),
+        },
+        { shouldFocus: true }
+      )
+  }, [errors, invalidPassword, isSubmitting, setError])
 
   return (
     <Dialog
@@ -55,18 +80,26 @@ export function ConsoleStepUpDialog({
       onOpenChange={(next) => {
         if (!next) {
           form.reset()
+          setMethod('password')
           onClose()
         }
       }}
     >
       <DialogContent closeLabel={tCommon('close')}>
         <DialogHeader>
-          <DialogTitle>{phase.kind === 'proof' ? tMfa('title') : t('stepUpTitle')}</DialogTitle>
+          <DialogTitle>
+            {phase.kind === 'proof'
+              ? tMfa('title')
+              : t(passkeys ? 'stepUpIdentityTitle' : 'stepUpTitle')}
+          </DialogTitle>
           <DialogDescription>
-            {phase.kind === 'proof' ? tMfa('verifyDescription') : t('stepUpDescription')}
+            {phase.kind === 'proof'
+              ? tMfa('verifyDescription')
+              : t(passkeys ? 'stepUpIdentityDescription' : 'stepUpDescription')}
           </DialogDescription>
         </DialogHeader>
-        {(phase.kind === 'error' || (phase.kind === 'proof' && phase.message)) && (
+        {((phase.kind === 'error' && !invalidPassword) ||
+          (phase.kind === 'proof' && phase.message)) && (
           <p role="alert" className="text-sm text-destructive">
             {phase.message}
           </p>
@@ -86,38 +119,78 @@ export function ConsoleStepUpDialog({
           </DialogFooter>
         ) : (
           <Form {...form}>
+            {passkeys && (
+              <fieldset disabled={isSubmitting} className="space-y-2">
+                <legend className="mb-1 text-sm font-medium">{t('stepUpMethod')}</legend>
+                {(['password', 'key'] as const).map((choice) => (
+                  <label key={choice} className="flex min-h-9 items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name={methodGroup}
+                      checked={method === choice}
+                      onChange={() => {
+                        form.reset()
+                        setMethod(choice)
+                      }}
+                    />
+                    {t(choice === 'key' ? 'passkeyConfirm' : 'loginPassword')}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <form
-              onSubmit={form.handleSubmit((data) => {
-                form.reset()
-                onSubmit(data.password)
-              })}
+              method="post"
+              onSubmit={(event) => {
+                if (keySelected) {
+                  event.preventDefault()
+                  if (!isSubmitting) onSubmit(consolePasskeyChoice)
+                } else
+                  void form.handleSubmit((data) => {
+                    if (isSubmitting) return
+                    form.reset()
+                    onSubmit(data.password)
+                  })(event)
+              }}
               noValidate
               className="space-y-4"
             >
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('loginPassword')}</FormLabel>
-                    <FormControl>
-                      <PasswordInput
-                        showLabel={tCommon('showPassword')}
-                        hideLabel={tCommon('hidePassword')}
-                        autoComplete="current-password"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {!keySelected && (
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t(passkeys ? 'stepUpAccountPassword' : 'loginPassword')}
+                      </FormLabel>
+                      <FormControl>
+                        <PasswordInput
+                          showLabel={tCommon('showPassword')}
+                          hideLabel={tCommon('hidePassword')}
+                          autoComplete="current-password"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    form.reset()
+                    setMethod('password')
+                    onClose()
+                  }}
+                  disabled={isSubmitting}
+                >
                   {tCommon('cancel')}
                 </Button>
                 <Button type="submit" disabled={isSubmitting}>
-                  {t('stepUpSubmit')}
+                  {t(keySelected ? 'passkeyConfirm' : 'stepUpSubmit')}
                 </Button>
               </DialogFooter>
             </form>

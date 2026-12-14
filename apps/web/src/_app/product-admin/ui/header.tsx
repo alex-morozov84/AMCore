@@ -32,6 +32,7 @@ export function ProductAdminSiteLink({ siteOrigin }: { siteOrigin: string }) {
 export function ProductAdminHeader() {
   return (
     <AccountMenu
+      securityHref={productAdminPath('/account/security')}
       passwordOptions={{
         actionBase: '/product-admin/auth',
         loginHref: productAdminPath('/login'),

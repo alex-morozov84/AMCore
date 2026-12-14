@@ -73,6 +73,8 @@ model AuthSessionFamily {
   userId                String
   securityVersion       Int
   primaryMethod         String    @default("password")
+  primaryPasskeyId      String?
+  primaryPasskeyGeneration Int?
   primaryAt             DateTime?
   primaryProofId        String?
   mfaMethod             String?

@@ -7,6 +7,7 @@ import type { publicationAcknowledgeInputSchema } from '@amcore/shared'
 import { AppException, ServiceUnavailableException } from '../../../common/exceptions/index.js'
 import { PrismaService } from '../../../prisma/index.js'
 import type { InvitationHandoffProof } from '../../invitations/invitation-auth-handoff.js'
+import { PasskeyEvents } from '../passkeys/passkey-events.service.js'
 
 import type { FlowRequest } from './mfa-flow-lock.js'
 import { PublicationExpiredDuringCommit, settlePublication } from './mfa-publication-settlement.js'
@@ -17,7 +18,8 @@ import { PendingSessionProof } from './pending-session-proof.js'
 export class MfaPublicationAcknowledgementService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly jwt: JwtService
+    private readonly jwt: JwtService,
+    private readonly passkeys: PasskeyEvents
   ) {}
 
   async acknowledge(
@@ -39,17 +41,21 @@ export class MfaPublicationAcknowledgementService {
     try {
       const result = await this.prisma.$transaction(
         (tx) =>
-          settlePublication(tx, {
-            proof,
-            continuation: flow.credential,
-            operationId: body.operationId,
-            audience: flow.audience,
-            bindingHash: flow.bindingHash,
-            browser: flow.browser,
-            vaultBinding: body.vaultBinding,
-            receipt: body.receipt,
-            handoff,
-          }),
+          settlePublication(
+            tx,
+            {
+              proof,
+              continuation: flow.credential,
+              operationId: body.operationId,
+              audience: flow.audience,
+              bindingHash: flow.bindingHash,
+              browser: flow.browser,
+              vaultBinding: body.vaultBinding,
+              receipt: body.receipt,
+              handoff,
+            },
+            this.passkeys
+          ),
         { maxWait: 2000, timeout: 4000 }
       )
       if (result.outcome === 'unavailable') throw new ServiceUnavailableException('MFA unavailable')

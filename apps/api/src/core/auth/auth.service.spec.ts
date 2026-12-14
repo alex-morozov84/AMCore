@@ -66,6 +66,7 @@ describe('AuthService', () => {
     email: 'test@example.com',
     emailCanonical: 'test@example.com',
     emailVerified: false,
+    passkeyRegistration: false,
     passwordHash: 'hashed-password-123',
     name: 'Test User',
     avatarKey: null,

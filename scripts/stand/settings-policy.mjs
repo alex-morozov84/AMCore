@@ -77,7 +77,9 @@ function configuredFixture(fixture, lane) {
 export function assertPreserveRequest(policy, fixture, topology, choices) {
   if (!['preserve', 'variant'].includes(policy)) throw new Error('Invalid settings policy')
   const topologyFixture =
-    fixture && !['default', 'user'].includes(fixture) && !configuredFixture(fixture)
+    fixture &&
+    !['default', 'user', 'passkeys-user'].includes(fixture) &&
+    !configuredFixture(fixture)
   if (policy === 'preserve' && (topologyFixture || (topology && topology !== choices.topology)))
     throw new Error('Preserved settings cannot use a topology variant or fixture')
 }

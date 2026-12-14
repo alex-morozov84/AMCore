@@ -1,6 +1,7 @@
 import type { MfaPurpose } from '@amcore/shared'
 
 import type { BrowserAuthContext, MfaFlow, Prisma } from '../../../generated/prisma/client.js'
+import { currentPasskeyLogin } from '../passkeys/passkey-flow.js'
 
 import type { BrowserRequestBinding } from './browser-binding.js'
 import { admitsContinuation } from './mfa-continuation.js'
@@ -145,5 +146,6 @@ export async function lockMfaFlow(
       source.publicationGeneration !== flow.publicationGeneration)
   )
     return null
+  if (!(await currentPasskeyLogin(tx, flow))) return null
   return { flow, source, context, now }
 }

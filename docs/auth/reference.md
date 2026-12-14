@@ -234,6 +234,13 @@ not the top-level field). See [API Keys](./api-keys.md) for the scope grammar.
 | `STEP_UP_MAX_AGE_SECONDS`         | `600`                | Recent-auth window for step-up-guarded ops                                      |
 | `SUPPORT_EMAIL`                   | `support@amcore.com` | Support/contact address for transactional email                                 |
 
+### Passkeys
+
+`PASSKEYS_CONFIGURED` defaults to `false`. An installation using Passkeys sets
+it on API, worker, and web. The database policy and exact origin still govern
+which site offers sign-in. Keep the environment setting when turning off an
+installed policy so that recovery remains available. See [Passkeys](passkeys.md).
+
 ### MFA keyring
 
 `MFA_ACTIVE_KEY_ID` and `MFA_ENCRYPTION_KEYS` have no defaults and do not activate

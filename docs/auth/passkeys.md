@@ -1,0 +1,132 @@
+# Use passkeys in a fork
+
+A passkey lets a person sign in with a device or credential manager. The device may ask for a
+PIN, fingerprint, or face check. AMCore stores a public key. An account subject identifier
+binds the key to one account and one relying party ID (RP ID), which is the domain of the key.
+
+## Turn on passkeys
+
+1. Apply the migrations and deploy compatible API, worker, and web images together.
+2. Set `PASSKEYS_CONFIGURED=true` on API, worker, and web. Keep this setting after activation.
+   The main database holds the active policy. An installation with the default `false`
+   setting skips Passkey capability requests and browser library loading on ordinary sign-in.
+3. Save a configuration in the trusted operator environment. Use the exact HTTPS origins
+   accepted by the web and API. Include a nondefault port in the origin. Use domain names
+   without scheme, path, or port for RP IDs.
+
+   ```json
+   {
+     "registrationMode": "password",
+     "sites": {
+       "site": { "origin": "https://app.example.com", "rpId": "app.example.com" },
+       "admin": { "origin": "https://staff.example.com", "rpId": "staff.example.com" },
+       "console": { "origin": "https://ops.example.com", "rpId": "ops.example.com" }
+     }
+   }
+   ```
+
+4. In the deployed API package, run the compiled command with the actual database owner's
+   connection. Use a protected operator environment to supply `DATABASE_URL`.
+
+   ```sh
+   node dist/cli/passkeys.js on /path/to/passkeys.json
+   node dist/cli/passkeys.js status
+   ```
+
+   The result shows `enabled: true`, the policy generation, and the origins. Changes in this
+   policy expire unfinished proofs. Check an existing password sign-in and create a passkey
+   with a confirmed test account on each enabled surface.
+
+Use `registrationMode: "passkey"` to require a key after email confirmation for public signup.
+The public signup setting still governs availability. Invitation and provisioning policies
+still apply. In path mode the portal and product administration use the portal origin and RP ID.
+For separate hosts, choose exact domains or explicitly set the same allowed parent domain as
+both RP IDs for trusted portal and staff subdomains. Keep the two exact origins as separate entries.
+Sessions and authorization remain separate across the two hosts. A separate Console host uses
+its own RP ID and keeps its additional admission rules.
+
+## Keep the setup suggestion on your home page
+
+AMCore offers to set up a first passkey on the portal home page after a completed
+password sign-in. This includes any required MFA. The suggestion requires a
+confirmed email address, an active policy for this site, a supported browser and
+an account with a password and no passkeys. It opens the existing setup in
+**Account security**. **Not now** dismisses the card for 30 days for this account
+in the current browser. With storage blocked, dismissal lasts until the browser reloads the page. The browser
+stores an account ID and an expiry. Setup remains available from the account menu.
+
+If you replace the dashboard, mount `PortalPasskeySuggestionMount` from
+`@/_app/dashboard` on your portal home page after the usual session admission.
+Pass the admitted `session.user`. The mount provides the current locale messages,
+session binding and settings link. Use it on the portal only. You can omit the
+mount to keep setup available exclusively from account settings.
+For a custom home page, pass the ID of its heading as `dismissFocusId` and give
+that heading `tabIndex={-1}`. The focus moves there when the user dismisses the card.
+
+Check your fork with a confirmed test account. Sign in with a password and
+finish MFA if required. Dismiss the card, reload, and confirm that the account
+menu still opens **Account security**. In a separate browser session, add a
+passkey and confirm that the card stops appearing. Turn the policy off and
+check that the card disappears while access recovery and eligible revocation
+remain available. With `PASSKEYS_CONFIGURED=false`, the mount skips the
+passkey inventory request.
+
+## Add, use, and revoke keys
+
+1. Sign in, confirm your email and open **Account security**. Select **Add a passkey**, name
+   the key and confirm it is you. Then select **Create a passkey** and choose where to save
+   it in the device or browser prompt. An existing passkey can prompt twice, once to
+   confirm your identity and once to create the new key. You may need a different device
+   or passkey manager to add a second key.
+2. Select **Sign in with a passkey** on the sign-in page. Some browsers also offer the key when
+   you select the email field. After **Sign out** in **Account security**, select
+   **Sign in with a passkey** on **Sign in again**. A protected account still requires its
+   authenticator code or an unused backup code. In the Operations Console, a sensitive action can request the same proofs
+   in the active session.
+3. Open the key's actions menu. Use **Rename** to update the label shown in AMCore. Use
+   **Revoke** to disable the key and all
+   its synchronized copies. The device or manager may still show the saved entry. Select
+   **End all active sessions** when a lost device may still hold a session. The current session
+   also ends. Earlier bearer tokens of ordinary independent clients can remain valid until expiry.
+4. Keep a second key or a password. When you set your first password from **Account security**,
+   use an existing key and confirm the email link in that same browser session. This keeps
+   the keys and ends the current sessions. A password is required before a Passkey-only account
+   becomes a system administrator.
+
+If an ordinary account with no password loses all its keys, choose **Can’t sign in with a passkey?**
+on the sign-in or repeat sign-in page. When the policy is off, choose
+**Recover access to your account**. An open session can also reach this page from
+**Account security**.
+Use the link sent to the confirmed email address. Choose a new key or set a password. Successful
+recovery revokes all old keys and ends active sessions. A protected account uses the separately
+trusted [MFA recovery](mfa-browser.md#recover-without-your-app-or-backup-codes) path.
+
+## Confirm a sensitive action in a fork
+
+Keep the command behind its existing authorization guard and freshness window.
+For a Console command, use `@RequireFreshAuth()` on the API handler. In the web
+feature use `useStepUpMutation()` and `ConsoleStepUpDialog` to repeat the same
+command after confirmation. The server still checks the exact family, permissions
+and required proofs before the command runs.
+
+See the existing [session revocation hook](../../apps/web/src/features/console-user-sessions/model/use-revoke-session.ts)
+and the [Console API controller](../../apps/api/src/core/admin/admin.controller.ts).
+Keep a password-only operation on its explicit password path. The default
+freshness guard and MFA contract are documented in [Sessions](sessions.md#step-up-re-authentication).
+
+## Disable or change domains
+
+Run `node dist/cli/passkeys.js off` from the compatible API package. This leaves enrolled keys
+stored. The sign-in screen stops offering them. Accounts already using keys can view and revoke
+them with the applicable fallback proof. Ordinary accounts without passwords can recover by
+setting a password. Use the same command with `on` and your configuration to enable new attempts.
+The old short-lived proofs will not become valid again.
+
+Changing an RP ID requires a new key. Keep a working fallback before changing domains. Already
+published sessions keep their own rules. Test both rollback and recovery with a disposable copy
+before changing a serving deployment. After accounts depend on Passkeys, keep compatible API
+and web images for disabling and recovery.
+
+For real devices use a private [managed HTTPS preview](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
+The QR for the preview opens the website. A different QR may appear in the system's Passkey
+prompt to use a nearby phone. The second feature depends on the device, browser, and provider.

@@ -7,6 +7,7 @@ import {
 } from '@amcore/shared'
 
 import type { BrowserAuthContext, MfaFlow, Prisma, User } from '../../../generated/prisma/client.js'
+import type { PasskeyProofReference } from '../passkeys/passkey-policy.js'
 import type { TokenService } from '../token.service.js'
 
 import { issueFamilyAccessToken } from './mfa-access-issuance.js'
@@ -22,7 +23,8 @@ export interface FamilyWritePlan {
   context: BrowserAuthContext | null
   user: Pick<User, 'id' | 'email' | 'systemRole'>
   securityVersion: number
-  primaryMethod: 'password' | 'oauth'
+  primaryMethod: 'password' | 'oauth' | 'passkey'
+  passkeyProof?: PasskeyProofReference
   primaryAt: Date | null
   primaryProofId: string | null
   mfa: MfaEvidence | null
@@ -66,6 +68,8 @@ export async function writeFamily(
       userId: user.id,
       securityVersion: plan.securityVersion,
       primaryMethod: plan.primaryMethod,
+      primaryPasskeyId: plan.passkeyProof?.credentialId,
+      primaryPasskeyGeneration: plan.passkeyProof?.generation,
       primaryAt: plan.primaryAt,
       primaryProofId: plan.primaryProofId,
       mfaAt: mfa?.mfaAt ?? null,

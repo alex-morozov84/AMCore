@@ -27,6 +27,7 @@ const familySchema = z.object({
   revokedAt: date.nullable(),
   publicationState: z.string(),
   primaryMethod: z.string(),
+  passkeyCurrent: z.boolean().nullish(),
   primaryAt: date.nullable(),
   primaryProofId: z.string().nullable(),
   mfaMethod: z.string().nullable(),
