@@ -1,3 +1,4 @@
+import { withResources } from './resources/scope.mjs'
 import { createHash } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -143,7 +144,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+const rootAction = process.argv[2] ?? 'up'
+const operation = rootAction === 'up' ? withResources('local-up', main) : main()
+operation.catch((error) => {
   console.error(error.message)
-  process.exitCode = 1
+  process.exitCode = error.exitCode ?? 1
 })

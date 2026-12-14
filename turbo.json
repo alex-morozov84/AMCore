@@ -76,5 +76,6 @@
       "dependsOn": ["^build"],
       "cache": false
     }
-  }
+  },
+  "globalPassThroughEnv": ["AMCORE_RESOURCE_OPERATION", "AMCORE_RESOURCE_MODE", "GITHUB_ACTIONS"]
 }

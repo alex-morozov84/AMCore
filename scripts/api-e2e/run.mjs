@@ -1,3 +1,4 @@
+import { withDockerAttempt } from '../resources/scope.mjs'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -61,32 +62,35 @@ export async function runShard(
     report.attempts.push(attempt)
     const persist = () => writeFileSync(reportPath, JSON.stringify(report))
     persist()
-    try {
-      Object.assign(
-        attempt,
-        await services.supervise(process.execPath, args, {
-          cwd: api,
-          env,
-          progress,
-          onState: (state) => {
-            Object.assign(attempt, state)
-            persist()
-          },
-        })
-      )
-      attempt.rows = services.readRows(progress)
-      attempt.final = JSON.parse(readFileSync(final, 'utf8'))
-    } catch (error) {
-      recordDiagnostic(attempt, error, 'execution')
-    }
-    try {
-      attempt.clean = await services.cleanOwned(run, id)
-      if (!attempt.clean) attempt.lifecycleFailure = true
-      if (attempt.forced || attempt.lifecycleFailure || !attempt.closed)
-        await services.cleanOwned(run, id, true)
-    } catch (error) {
-      recordDiagnostic(attempt, error, 'cleanup')
-    }
+    await withDockerAttempt(async () => {
+      try {
+        Object.assign(
+          attempt,
+          await services.supervise(process.execPath, args, {
+            cwd: api,
+            env,
+            progress,
+            onState: (state) => {
+              Object.assign(attempt, state)
+              persist()
+            },
+          })
+        )
+        attempt.rows = services.readRows(progress)
+        attempt.final = JSON.parse(readFileSync(final, 'utf8'))
+      } catch (error) {
+        recordDiagnostic(attempt, error, 'execution')
+      }
+      try {
+        attempt.clean = await services.cleanOwned(run, id)
+        if (!attempt.clean) attempt.lifecycleFailure = true
+        if (attempt.forced || attempt.lifecycleFailure || !attempt.closed)
+          await services.cleanOwned(run, id, true)
+      } catch (error) {
+        recordDiagnostic(attempt, error, 'cleanup')
+      }
+      if (!attempt.clean) throw new Error('API E2E Docker cleanup is unconfirmed')
+    }).catch((error) => recordDiagnostic(attempt, error, 'cleanup'))
     try {
       actualSuitePath(attempt)
       if (!isOrdinaryFailure(attempt)) validateAttempt(attempt)

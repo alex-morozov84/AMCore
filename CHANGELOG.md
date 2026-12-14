@@ -12,6 +12,8 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+- Coordinate heavy local builds and tests across AMCore projects with a shared user queue and `pnpm resources`.
+
 ## [0.14.0] - 2026-12-13
 
 ### Updating an existing fork

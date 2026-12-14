@@ -1,3 +1,4 @@
+import { withDockerAttempt } from '../resources/scope.mjs'
 import { prepareDesktopPreviewTls } from './desktop-preview-tls.mjs'
 import { assertSettings } from './settings-policy.mjs'
 import { isOrganizationMailFixture } from './organization-setup-fixture.mjs'
@@ -7,7 +8,7 @@ import { join } from 'node:path'
 import { compose, docker, inspect } from './docker.mjs'
 import { configuration, builtServices } from './config.mjs'
 import { dataAdmission, cleanup } from './ownership.mjs'
-import { runBuild } from './build-intent.mjs'
+import { assertBuildsResolved, runBuild } from './build-intent.mjs'
 import { save } from './state.mjs'
 import { pullMigratorBase, pullWithRetry } from './registry-pull.mjs'
 
@@ -56,7 +57,8 @@ export async function start(m) {
   if (!m.images) {
     // Intent is persisted before the build; only a successful return of `compose build`
     // settles it, and an unresolved earlier attempt blocks starting another.
-    await runBuild(m, () => compose(m, ['build', ...builtServices]))
+    assertBuildsResolved(m)
+    await withDockerAttempt(() => runBuild(m, () => compose(m, ['build', ...builtServices])))
     m.images = {}
     for (const service of builtServices) {
       m.images[service] = JSON.parse(

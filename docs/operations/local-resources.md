@@ -1,0 +1,93 @@
+# Share local build and test capacity
+
+On macOS and Linux, AMCore and updated forks share a queue for heavy local
+commands. The queue allows one operation at a time by default. An operation
+such as a full build can run several child tasks under its slot.
+
+1. Start a build or test from the project root using its normal command.
+2. Run `pnpm resources` in another terminal. It shows the project, working
+   directory, operation ID and status. Waiting operations show their order.
+3. Press Ctrl-C in the waiting terminal to cancel that request. Other
+   operations keep running.
+
+## Commands that use the queue
+
+| Operation            | Entry points                                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| App builds           | `pnpm build`, direct API and web builds, and `pnpm --filter web build-storybook`                                                               |
+| Full checks          | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:scripts`, and `pnpm test:stands`                                                        |
+| Integration tests    | API E2E and contract runners, web integration and Storybook tests, browser E2E, Console session E2E, and deployment-version rehearsal          |
+| Local infrastructure | The startup phase of `pnpm local` and `pnpm stand up/preview`, managed Docker builds, Lighthouse audits, and migrator preparation verification |
+
+Focused lint, type checks and unit tests can run while the queue is full.
+Status, plans, cleanup and Git hooks also run independently. A managed stand
+releases its startup slot when it is ready. Watch continues running afterward.
+
+Use the wrapper when running a local Docker build directly. For a manually
+managed Compose stack, build first and start the services afterward.
+
+```sh
+pnpm resources run --docker -- docker compose build
+docker compose up -d --no-build
+```
+
+Use `pnpm resources run -- <command>` for another finite foreground command.
+Use `--docker` when the command delegates work to a Docker builder. Interactive
+programs and commands that detach their own background processes fall outside
+this wrapper's contract.
+
+## Set a local limit
+
+Create `~/.amcore/resources/config.json` with these settings. All connected
+projects for the same OS user read this file. Keep the directory on a local
+filesystem that all those projects can access.
+
+```json
+{
+  "enabled": true,
+  "limit": 2
+}
+```
+
+Use any positive whole number. A lower limit takes effect as current operations
+finish. Set `enabled` to `false` to run heavy commands without admission.
+Before re-enabling, let commands started while disabled finish. GitHub Actions
+and build steps inside Docker use their existing execution paths.
+
+WSL projects in the same Linux distribution can share its queue. Native
+Windows, separate WSL distributions and separate OS users have separate
+execution environments. A sandboxed terminal needs access to the shared
+directory. Use the approved launch path for that environment when access is
+denied.
+
+## Recover after an interruption
+
+Run `pnpm resources` again. The queue checks if the owner and registered
+children are still running. Once those processes exit, the queue can admit
+the next operation.
+
+Docker can continue after its CLI exits. A row marked `recovering` with
+`Docker outcome unconfirmed` still consumes a slot. Check the build in its
+Docker context and inspect its known build results. If a managed stand also
+requires recovery, follow [managed stand recovery](local-stands.md).
+
+After checking the build, you can explicitly accept its uncertain outcome
+and release the one listed operation. Replace the ID and reason.
+
+```sh
+pnpm resources resolve <operation-id> --accept-uncertain-docker "Checked the affected Docker build"
+```
+
+This command includes the reason in local history. It refuses to release a
+live operation. Stand records and Docker resources keep their own lifecycles.
+
+## Update a fork
+
+[Update from upstream](updating-a-fork.md) to bring in the queue commands and
+their callers together. Run `pnpm resources` in the updated fork and in another
+updated working copy. To check the shared queue, start a heavy command in each
+copy with the default limit. The second appears as waiting.
+
+A fork without the queue code continues to run its commands independently.
+When a tool reports a newer queue protocol, update that checkout before
+running heavy commands. Keep using the same user directory.

@@ -47,14 +47,14 @@ COPY docker/nginx/product-admin*.conf ./docker/nginx/
 COPY docker/caddy/Caddyfile.console-host ./docker/caddy/Caddyfile.console-host
 COPY docker/nginx/operations-console.conf ./docker/nginx/operations-console.conf
 
-RUN pnpm --filter @amcore/shared build
+RUN pnpm --filter @amcore/shared build:body
 
 ENV NEXT_TELEMETRY_DISABLED=1
 FROM source AS development
 RUN chown -R node:node /app/apps/web /app/packages/shared
 USER node
 RUN corepack install && pnpm --version
-CMD ["sh", "-c", "pnpm --filter @amcore/shared build && exec pnpm --filter web exec next dev --hostname 0.0.0.0 --port 3000"]
+CMD ["sh", "-c", "pnpm --filter @amcore/shared build:body && exec pnpm --filter web exec next dev --hostname 0.0.0.0 --port 3000"]
 
 FROM source AS build
 ARG BUILD_SOURCE_COMMIT
@@ -63,7 +63,7 @@ ENV NEXT_DEPLOYMENT_ID=${NEXT_DEPLOYMENT_ID}
 # Optional build-only Node options, e.g. --max-old-space-size=3072 on a small host with
 # swap: V8 sizes its default heap from physical RAM. Scoped to this RUN, never the runner.
 ARG BUILD_NODE_OPTIONS=""
-RUN BUILD_SOURCE_COMMIT="$BUILD_SOURCE_COMMIT" NODE_OPTIONS="$BUILD_NODE_OPTIONS" pnpm --filter web build
+RUN BUILD_SOURCE_COMMIT="$BUILD_SOURCE_COMMIT" NODE_OPTIONS="$BUILD_NODE_OPTIONS" pnpm --filter web build:body
 
 # ===========================================
 # Runner — minimal, self-contained, non-root

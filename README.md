@@ -17,7 +17,7 @@ AMCore is a backend-first application starter for SaaS products, internal tools 
 
 ## Quick Start
 
-For day-to-day development, [run the managed local stand](docs/operations/local-stands.md#develop-a-configured-product). From the project root, run `pnpm local` and open the printed URL. The managed stand uses Docker Compose 5.5.0 or newer and applies source edits automatically. Use `pnpm stand preview` to prepare a local acceptance scenario with the same automatic updates.
+For day-to-day development, [run the managed local stand](docs/operations/local-stands.md#develop-a-configured-product). From the project root, run `pnpm local` and open the printed URL. The managed stand uses Docker Compose 5.5.0 or newer and applies source edits automatically. Use `pnpm stand preview` to prepare a local acceptance scenario with the same automatic updates. Check heavy operations across working copies with [`pnpm resources`](docs/operations/local-resources.md).
 
 For a product based on AMCore, start with [product initialization](docs/frontend/brand-theme-and-tokens.md#configure-a-new-product). See the [team workflow](docs/contributing/team-workflow.md) for task setup and review.
 

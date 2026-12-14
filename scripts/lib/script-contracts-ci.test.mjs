@@ -17,7 +17,7 @@ test('the script contracts job runs the root test:scripts command', () => {
   const step = job.steps.find((item) => item.name === 'Run script contract tests')
   assert.equal(step.run, 'pnpm test:scripts')
   assert.equal(
-    pkg.scripts['test:scripts'],
+    pkg.scripts['test:scripts:body'],
     'node --test --test-concurrency=1 scripts/lib/*.test.mjs scripts/*.test.mjs'
   )
 })

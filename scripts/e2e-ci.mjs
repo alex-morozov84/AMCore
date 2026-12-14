@@ -1,3 +1,4 @@
+import { withResources } from './resources/scope.mjs'
 import { sourceSettings } from './stand/settings-policy.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import {
@@ -182,43 +183,47 @@ if (matrix)
   )
 else if (requested === '--audit-plan') console.log(JSON.stringify(plan))
 else if (requested === '--plan-ci') publishPlan(plan)
-else {
-  const plannedLanes = Object.keys(plan.assignments)
-  if (requested !== '--all' && !plannedLanes.includes(requested))
-    throw new Error('Unknown E2E CI lane')
-  const results = []
-  for (const lane of requested === '--all' ? plannedLanes : [requested]) {
-    const began = Date.now()
-    const epoch = laneEpoch(process.env.AMCORE_CI_EPOCH, began)
-    const status =
-      lane === 'safety'
-        ? spawnSync('pnpm', ['test:stands'], {
-            cwd: root,
-            env: { ...process.env, CI: 'true' },
-            stdio: 'inherit',
-          }).status
-        : await browserLane(lane, epoch)
-    if (lane === 'safety') {
-      await mkdir(auditDirectory(lane), { recursive: true, mode: 0o700 })
-      await writeFile(
-        join(auditDirectory(lane), 'lifecycle.json'),
-        JSON.stringify({
-          setup: status === 0 ? 'passed' : 'failed',
-          test: status === 0 ? 'passed' : 'failed',
-          termination: status === 0 ? 'passed' : 'failed',
-          cleanup: status === 0 ? 'passed' : 'failed',
-        }),
-        { mode: 0o600 }
-      )
+else
+  await withResources('web-e2e', async () => {
+    const plannedLanes = Object.keys(plan.assignments)
+    if (requested !== '--all' && !plannedLanes.includes(requested))
+      throw new Error('Unknown E2E CI lane')
+    const results = []
+    for (const lane of requested === '--all' ? plannedLanes : [requested]) {
+      const began = Date.now()
+      const epoch = laneEpoch(process.env.AMCORE_CI_EPOCH, began)
+      const status =
+        lane === 'safety'
+          ? spawnSync('pnpm', ['test:stands'], {
+              cwd: root,
+              env: { ...process.env, CI: 'true' },
+              stdio: 'inherit',
+            }).status
+          : await browserLane(lane, epoch)
+      if (lane === 'safety') {
+        await mkdir(auditDirectory(lane), { recursive: true, mode: 0o700 })
+        await writeFile(
+          join(auditDirectory(lane), 'lifecycle.json'),
+          JSON.stringify({
+            setup: status === 0 ? 'passed' : 'failed',
+            test: status === 0 ? 'passed' : 'failed',
+            termination: status === 0 ? 'passed' : 'failed',
+            cleanup: status === 0 ? 'passed' : 'failed',
+          }),
+          { mode: 0o600 }
+        )
+      }
+      results.push({ lane, seconds: (Date.now() - began) / 1000, status })
+      console.log(JSON.stringify(results.at(-1)))
+      if (status === 130 || status === 143) break
     }
-    results.push({ lane, seconds: (Date.now() - began) / 1000, status })
-    console.log(JSON.stringify(results.at(-1)))
-    if (status === 130 || status === 143) break
-  }
-  console.table(results)
-  if (requested === '--all' && !process.env.GITHUB_ACTIONS) {
-    const { writeLocalRunIndex } = await import('./lighthouse/local-run-view.mjs')
-    console.log(`Open Lighthouse reports: ${await writeLocalRunIndex(plan, root)}`)
-  }
-  if (results.some((result) => result.status !== 0)) process.exitCode ||= 1
-}
+    console.table(results)
+    if (requested === '--all' && !process.env.GITHUB_ACTIONS) {
+      const { writeLocalRunIndex } = await import('./lighthouse/local-run-view.mjs')
+      console.log(`Open Lighthouse reports: ${await writeLocalRunIndex(plan, root)}`)
+    }
+    if (results.some((result) => result.status !== 0)) process.exitCode ||= 1
+  }).catch((error) => {
+    console.error(error.message)
+    process.exitCode = error.exitCode ?? 1
+  })

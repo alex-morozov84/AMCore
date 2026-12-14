@@ -1,4 +1,6 @@
 import { writeFileSync, renameSync } from 'node:fs'
+import { groupedCommand } from '../resources/command.mjs'
+import { contextKey } from '../resources/store.mjs'
 import { spawn } from 'node:child_process'
 import { processTable, observeGroup, observeTree } from './process-groups.mjs'
 import { setRetirementJournal } from './retirement-audit.mjs'
@@ -8,7 +10,18 @@ export function setProcessDeadline(deadline) {
   processDeadline = deadline
 }
 
-const allowed = ['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM', 'CI']
+const allowed = [
+  'PATH',
+  'HOME',
+  'TMPDIR',
+  'LANG',
+  'LC_ALL',
+  'TERM',
+  'CI',
+  'GITHUB_ACTIONS',
+  'AMCORE_RESOURCE_MODE',
+  contextKey,
+]
 export function cleanEnvironment(extra = {}, source = process.env) {
   return {
     ...Object.fromEntries(allowed.filter((key) => source[key]).map((key) => [key, source[key]])),
@@ -80,9 +93,10 @@ export function run(
   }
   if (cancelled) return Promise.reject(new Error('Stand interrupted; new subprocess refused'))
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
+    const [file, argv] = groupedCommand(command, args)
+    const child = spawn(file, argv, {
       cwd,
-      env,
+      env: process.env[contextKey] ? { ...env, [contextKey]: process.env[contextKey] } : env,
       detached: true,
       stdio: [
         input === undefined ? 'inherit' : 'pipe',

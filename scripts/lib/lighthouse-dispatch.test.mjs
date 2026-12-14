@@ -19,7 +19,13 @@ function sourceOnly(t) {
 function dispatch(root, argument, extra = {}) {
   return spawnSync(process.execPath, ['scripts/e2e-ci.mjs', argument], {
     cwd: root,
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, ...extra },
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      GITHUB_ACTIONS: process.env.GITHUB_ACTIONS,
+      AMCORE_RESOURCE_OPERATION: process.env.AMCORE_RESOURCE_OPERATION,
+      ...extra,
+    },
     encoding: 'utf8',
     timeout: 5000,
   })

@@ -23,6 +23,8 @@ inline exceptions and paired presets. Run `pnpm lint:fix` for supported autofixe
 
 ## Development Commands
 
+Use `pnpm resources` to inspect the [shared local build and test queue](docs/operations/local-resources.md).
+
 | Command                                                           | Description                                                                                                                                                                                                                                          |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm local`                                                      | Start the managed product with automatic updates                                                                                                                                                                                                     |

@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Run heavy local commands through the [shared resource queue](docs/operations/local-resources.md). Use the managed entry points and inspect waits with `pnpm resources`.
+
 [Agent development, owner previews and Playwright](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews.
 For every owner preview, prepare both computer and phone links when the screen
 supports mobile access. Open the phone QR in the owner's computer

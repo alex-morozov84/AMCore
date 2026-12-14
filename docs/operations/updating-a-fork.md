@@ -1,5 +1,7 @@
 # Create and update a product from AMCore
 
+After an update that adds the queue, follow [Share local build and test capacity](local-resources.md) to confirm the fork shares it with other working copies.
+
 Use this guide to keep your product changes while adopting selected AMCore releases.
 An **upstream** is the original AMCore repository. Your **product** has its own repository and release policy.
 A **merge commit** records both histories, so Git can recognize changes already integrated.
