@@ -2,6 +2,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
+vi.mock('@/shared/api/bff/passkey-handler', () => ({ passkeysConfigured: () => false }))
 vi.mock('next/font/google', () => ({
   IBM_Plex_Sans: () => ({ variable: 'console-heading' }),
   JetBrains_Mono: () => ({ variable: 'console-mono' }),
