@@ -16,6 +16,8 @@ versions they name. For current source-update instructions, see
 
 - Optional [Passkeys](docs/auth/passkeys.md) for browser sign-in, registration,
   account recovery, and sensitive-action confirmation.
+- Public UI design guidance, independent scenario checks before owner previews,
+  and a template for a fork's design decisions.
 
 ## [0.14.0] - 2026-12-13
 
