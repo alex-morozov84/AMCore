@@ -108,9 +108,10 @@ dialog prevents a late response from retrying it. If the code response is lost,
 select **Check result** before entering another code. If the action itself has
 an unknown result, check the target and its audit event before repeating it.
 
-When adding or revoking a passkey in **Account security**, continue the operation
-yourself after MFA. If the code response is lost, select **Check result** before
-entering another code. If confirmation expires, select **Confirm again**.
+When adding or revoking a passkey in **Account security**, return to the same form
+after MFA. Re-enter your password or use an existing passkey again before continuing.
+If the code response is lost, select **Check result** before entering another code.
+If confirmation expires, select **Confirm again**.
 See [Add, use, and revoke keys](passkeys.md#add-use-and-revoke-keys).
 
 ## Recover without your app or backup codes

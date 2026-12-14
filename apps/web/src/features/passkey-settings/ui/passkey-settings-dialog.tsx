@@ -86,9 +86,15 @@ export function PasskeySettingsDialog({
       password: withPassword ? passkeyAccountPasswordSchema : z.string(),
       endSessions: z.boolean(),
     }),
-    { defaultValues: { name: 'name' in value ? value.name : '', password: '', endSessions: false } }
+    {
+      defaultValues: {
+        name: 'name' in value ? value.name : '',
+        password: '',
+        endSessions: value.kind === 'revoke' && value.endSessions,
+      },
+    }
   )
-  const { resetField, setError } = form
+  const { resetField, setError, setFocus } = form
   const code = getErrorCode(error)
   const status = getErrorStatus(error)
   const wrongPassword = withPassword && code === AuthErrorCode.PASSKEY_CONFIRMATION_PASSWORD_INVALID
@@ -111,8 +117,13 @@ export function PasskeySettingsDialog({
     if (readyToCreate || flow) resetField('password')
   }, [readyToCreate, flow, resetField])
   useEffect(() => {
-    if (readyToCreate && !pending) primary.current?.focus()
-  }, [readyToCreate, pending])
+    if (flow || pending || (!readyToCreate && !confirmed)) return
+    const frame = globalThis.requestAnimationFrame(() => {
+      if (confirmed && withPassword) setFocus('password')
+      else primary.current?.focus()
+    })
+    return () => globalThis.cancelAnimationFrame(frame)
+  }, [confirmed, flow, pending, readyToCreate, setFocus, withPassword])
   const browserError = getBrowserError(error)
   const expired =
     code === AuthErrorCode.PASSKEY_CONFIRMATION_EXPIRED ||
@@ -201,7 +212,11 @@ export function PasskeySettingsDialog({
               ) : (
                 <ApiErrorAlert error={wrongPassword ? undefined : error} />
               )}
-              {confirmed && <p role="status">{t('continueAfterConfirmation')}</p>}
+              {confirmed && !readyToCreate && (
+                <p role="status">
+                  {t(withPassword ? 'confirmPasswordAfterFactor' : 'confirmKeyAfterFactor')}
+                </p>
+              )}
               {checkList && <p role="status">{t('checkListAfterError')}</p>}
               {readyToCreate && value.kind === 'add' ? (
                 <p className="wrap-anywhere font-medium">{value.name}</p>

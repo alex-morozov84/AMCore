@@ -78,9 +78,12 @@ passkey inventory request.
    For a protected account, enter a current app code or unused backup code when asked.
    Key management requires a second factor from the past ten minutes. If the code
    response is lost, select **Check result** before entering another code.
-   After confirmation, continue yourself. Select **Create a passkey** and choose where
-   to save it in the device or browser prompt. An existing passkey can prompt twice,
-   once to confirm your identity and once to create the new key.
+   After the code is accepted, the same form asks you to confirm your identity again.
+   Re-enter your password or use **Already saved passkey** if the form offers a choice.
+   Select **Confirm identity**. If you use an existing key, confirm it in the device
+   or browser prompt.
+   When **Create a passkey** appears, select it. Choose where to save the key in the
+   device or browser prompt. Check that the key appears in the list.
    If confirmation expires, select **Confirm again** and start a fresh confirmation.
    If the key creation result is unknown, close the dialog and check the key list before retrying.
    If no key appears and the same passkey manager refuses to create another,
@@ -93,12 +96,16 @@ passkey inventory request.
    in the active session.
 3. Open the key's actions menu. Use **Rename** to update the label shown in AMCore. Use
    **Revoke** and confirm with your password or another key. Protected accounts must also
-   provide a current second factor. After entering the code, select **Revoke** again.
+   provide a current second factor. After the code is accepted, re-enter your password
+   or use **Already saved passkey** if offered, then select **Revoke** again. If you use
+   a passkey, your device or browser prompts you again. Use a key other than the one
+   you are revoking. The form keeps your choice about ending active sessions.
    Check that the key leaves the list. If the revoke response is lost, close the dialog
    and check the same list before retrying. Revocation disables the key and its synchronized copies.
    The device or manager may still show the saved entry. Select
    **End all active sessions** when a lost device may still hold a session. The current session
-   also ends. Earlier bearer tokens of ordinary independent clients can remain valid until expiry.
+   also ends. Sign in again with a remaining method and open **Account security** to
+   check the list. Earlier bearer tokens of ordinary independent clients can remain valid until expiry.
 4. Keep a second key or a password. When you set your first password from **Account security**,
    use an existing key and confirm the email link in that same browser session. This keeps
    the keys and ends the current sessions. A password is required before a Passkey-only account
