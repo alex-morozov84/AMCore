@@ -24,6 +24,7 @@ test('retries an unconfirmed logout for the same Console session', async ({ brow
     await signInPreparedAccount(await product.newPage(), email)
     setSystemRole(email, 'SUPER_ADMIN')
     const page = await console.newPage()
+    expect((await page.request.get('/api/access')).status()).toBe(401)
     await page.goto(productPath('/login'))
     await page.getByLabel(messages.console.loginEmail, { exact: true }).fill(email)
     await page.getByLabel(messages.console.loginPassword, { exact: true }).fill(TEST_PASSWORD)

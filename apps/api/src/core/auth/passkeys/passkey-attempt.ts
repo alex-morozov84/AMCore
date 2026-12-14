@@ -3,7 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { AuthErrorCode } from '@amcore/shared'
 
 import { AppException } from '../../../common/exceptions/index.js'
-import type { PasskeyAttempt, Prisma } from '../../../generated/prisma/client.js'
+import type {
+  BrowserAuthContext,
+  PasskeyAttempt,
+  Prisma,
+} from '../../../generated/prisma/client.js'
 import type { BrowserRequestBinding } from '../mfa/browser-binding.js'
 import { matchesBrowserRevision } from '../mfa/browser-context.repository.js'
 import { mfaDatabaseClock } from '../mfa/mfa-transaction.js'
@@ -51,9 +55,7 @@ export async function beginPasskeyAttempt(
     !matchesBrowserRevision(context, browser, now) ||
     context.bindingHash !== browser.bindingHash ||
     context.audience !== browser.audience ||
-    ((purpose === 'login' || purpose === 'recover') &&
-      context.state !== 'empty' &&
-      context.state !== 'logged_out')
+    !(await admitsPasskeyAttempt(tx, context, purpose))
   )
     throw changedPasskey()
   await lockPasskeyPolicy(tx)
@@ -108,6 +110,27 @@ export async function beginPasskeyAttempt(
     update: attempt,
   })
   return { attemptId: attempt.id, options: { ...options } }
+}
+
+async function admitsPasskeyAttempt(
+  tx: Prisma.TransactionClient,
+  context: BrowserAuthContext,
+  purpose: PasskeyPurpose
+): Promise<boolean> {
+  if (purpose !== 'login' && purpose !== 'recover') return true
+  if (context.state === 'empty' || context.state === 'logged_out') return true
+  if (purpose !== 'login' || context.state !== 'published' || !context.currentFamilyId) return false
+  // Account-wide revocation can leave the anchor published. Only a revoked exact
+  // family may start discovery. Assertion verification still owns session reservation.
+  return !!(await tx.authSessionFamily.findFirst({
+    where: {
+      id: context.currentFamilyId,
+      browserContextId: context.id,
+      publicationGeneration: context.generation,
+      revokedAt: { not: null },
+    },
+    select: { id: true },
+  }))
 }
 
 async function settingsProofCredentials(

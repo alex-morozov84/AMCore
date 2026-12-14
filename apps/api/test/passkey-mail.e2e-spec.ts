@@ -552,6 +552,47 @@ describe('Passkey mail intent through public auth transport', () => {
     expect(
       await context.prisma.authSessionFamily.findUnique({ where: { id: familyId } })
     ).toMatchObject({ revokedAt: null })
+
+    await post('passkeys/login/options').set(session).send({}).expect(409)
+    const remaining = virtualPasskey(origin)
+    const { body: next } = await addPassword().expect(200)
+    await post('passkeys/settings/add/verify')
+      .set(session)
+      .send({
+        attemptId: next.attemptId,
+        response: remaining.registration(next.options.challenge),
+      })
+      .expect(200)
+    const original = await context.prisma.passkeyCredential.findFirstOrThrow({
+      where: { userId: enrolled.id, credentialId: authenticator.id },
+    })
+    await post('passkeys/settings/revoke')
+      .set(session)
+      .send({
+        id: original.id,
+        endSessions: true,
+        password: '<fake-protected-fixture-Password123>',
+      })
+      .expect(204)
+    const anchor = session[BROWSER_AUTH_HEADERS.contextId]
+    expect(
+      await context.prisma.browserAuthContext.findUniqueOrThrow({ where: { id: anchor } })
+    ).toMatchObject({ state: 'published', currentFamilyId: familyId })
+    expect(
+      await context.prisma.authSessionFamily.findUniqueOrThrow({ where: { id: familyId } })
+    ).toMatchObject({ revokedAt: expect.any(Date) })
+
+    const { body: again } = await post('passkeys/login/options').set(session).send({}).expect(200)
+    const verifyAgain = (key: typeof remaining, counter: number) =>
+      post('passkeys/login/verify')
+        .set(session)
+        .send({
+          attemptId: again.attemptId,
+          response: key.assertion(again.options.challenge, next.options.user.id, 5, counter),
+        })
+    await verifyAgain(authenticator, 6).expect(401)
+    const { body: resumed } = await verifyAgain(remaining, 1).expect(202)
+    expect(resumed).toMatchObject({ nextAction: 'verify' })
   })
 
   it('uses the rendered recovery link once and revokes older keys after disabling', async () => {
