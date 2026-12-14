@@ -67,7 +67,7 @@ COPY packages ./packages
 COPY apps/api ./apps/api
 COPY scripts/typecheck-native.mjs ./scripts/typecheck-native.mjs
 COPY scripts/write-mfa-artifact.mjs ./scripts/write-mfa-artifact.mjs
-RUN pnpm --filter @amcore/shared build:body
+RUN pnpm --filter @amcore/shared build
 RUN pnpm --filter api db:generate
 FROM source AS development
 RUN groupadd --system --gid 1001 nodejs && \
@@ -77,7 +77,7 @@ RUN groupadd --system --gid 1001 nodejs && \
 USER nestjs
 WORKDIR /app/apps/api
 RUN corepack install && pnpm --version
-CMD ["sh", "-c", "pnpm --filter @amcore/shared build:body && exec pnpm --filter api exec nest start --watch --no-shell"]
+CMD ["sh", "-c", "pnpm --filter @amcore/shared build && exec pnpm --filter api exec nest start --watch --no-shell"]
 
 FROM source AS build
 ARG BUILD_SOURCE_COMMIT

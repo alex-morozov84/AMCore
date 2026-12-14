@@ -20,7 +20,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "node ../../scripts/resources.mjs nested shared-build -- pnpm run build:body",
+    "build": "tsdown",
     "dev": "tsdown --watch --no-clean",
     "lint": "node ../../scripts/resources.mjs nested shared-lint -- pnpm run lint:body",
     "typecheck": "node ../../scripts/resources.mjs nested shared-typecheck -- pnpm run typecheck:body",
@@ -29,8 +29,7 @@
     "test:body": "vitest run --passWithNoTests",
     "lint:body": "node ../../scripts/lint.mjs --scope shared",
     "lint:fix:body": "node ../../scripts/lint.mjs --scope shared --fix",
-    "typecheck:body": "node ../../scripts/typecheck-native.mjs --noEmit -p tsconfig.json",
-    "build:body": "tsdown"
+    "typecheck:body": "node ../../scripts/typecheck-native.mjs --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "zod": "^4.6.7"

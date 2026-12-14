@@ -4,6 +4,9 @@ On macOS and Linux, AMCore and updated forks share a queue for heavy local
 commands. The queue allows one operation at a time by default. An operation
 such as a full build can run several child tasks under its slot.
 
+Install workspace dependencies in each working copy before using the pnpm
+entry points. The queue starts when the package script starts.
+
 1. Start a build or test from the project root using its normal command.
 2. Run `pnpm resources` in another terminal. It shows the project, working
    directory, operation ID and status. Waiting operations show their order.

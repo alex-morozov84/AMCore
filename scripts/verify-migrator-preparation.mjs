@@ -36,12 +36,14 @@ if (argument === '--cleanup') {
     argument && !second,
     'Usage: node scripts/verify-migrator-preparation.mjs /absolute/new/output; or --cleanup /absolute/output'
   )
-  await withResources('migrator-preparation', () => withDockerAttempt(() => run(output))).catch(
-    (error) => {
-      console.error(error.message)
-      process.exitCode = error.exitCode ?? 1
-    }
-  )
+  await withResources('migrator-preparation', () =>
+    withDockerAttempt(async () => {
+      if (!(await run(output))) throw new Error('Migrator Docker cleanup is unconfirmed')
+    })
+  ).catch((error) => {
+    console.error(error.message)
+    process.exitCode = error.exitCode ?? 1
+  })
 }
 async function run(output) {
   let f
@@ -222,9 +224,11 @@ async function run(output) {
     failures.push(error)
     console.error(JSON.stringify({ verdict: 'FAIL', output, error: safeError(error) }))
   }
+  let cleaned = true
   try {
     if (f) await cleanup(f)
   } catch (error) {
+    cleaned = false
     failures.push(error)
     console.error(JSON.stringify({ verdict: 'CLEANUP_ERROR', output, error: safeError(error) }))
   }
@@ -237,4 +241,5 @@ async function run(output) {
     writeFileSync(join(output, 'result.json'), JSON.stringify(result, null, 2) + '\n')
     console.log(JSON.stringify(result))
   }
+  return cleaned
 }
