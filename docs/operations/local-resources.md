@@ -46,10 +46,11 @@ changing the shared configuration.
 - Continue independent work that does not need the slot. Leave other
   projects' processes, containers and settings alone.
 
-Record only anomalies supported by observations in the existing incident
-log, if the project's team process provides one. Include the operation and
-the observed cause or unknown, plus the outcome when available. Share the
-record only when the project authorizes publication. Omit private fork data.
+Record only unexpected behavior in the project's existing task notes or
+findings log. Include when it happened, the operation, relevant load readings,
+the observed symptom and the outcome when available. Mark uncertain causes as
+unknown. Share the record only when the project authorizes publication.
+Omit private fork data.
 
 ## Commands that use the queue
 
