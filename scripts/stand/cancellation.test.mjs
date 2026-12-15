@@ -10,6 +10,7 @@ test('wrapper retains its lease/journal when managed runner cleanup is incomplet
   await mkdir(`${fixture}/scripts/runner-disk`, { recursive: true })
   await cp(`${root}/scripts/runner-disk/policy.mjs`, `${fixture}/scripts/runner-disk/policy.mjs`)
   await symlink(`${root}/node_modules`, `${fixture}/node_modules`)
+  await cp(`${root}/scripts/resources`, `${fixture}/scripts/resources`, { recursive: true })
   await cp(`${root}/scripts/stand`, `${fixture}/scripts/stand`, {
     recursive: true,
     filter: (path) => !path.endsWith('.test.mjs'),

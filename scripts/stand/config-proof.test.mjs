@@ -7,7 +7,13 @@ import { join } from 'node:path'
 import { composeArguments, engine } from './docker.mjs'
 import { panelHostnameLabel } from './hostnames.mjs'
 import { create } from './create.mjs'
-import { configuration, validateModel, labels, builtServices } from './config.mjs'
+import {
+  configuration,
+  validateModel,
+  labels,
+  builtServices,
+  sharesWatchTypeCheck,
+} from './config.mjs'
 import { directory, root } from './state.mjs'
 import { sourceSettings } from './settings-policy.mjs'
 import { placementFixture } from './config-proof-fixture.mjs'
@@ -421,6 +427,66 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
   })
 }
 
+test('only the standard managed Watch pair shares the API type checker', () => {
+  const build = { context: '.', dockerfile: 'apps/api/Dockerfile' }
+  const api = { build, volumes: ['local_storage:/app/uploads', 'geoip_data:/data/geoip:ro'] }
+  const worker = { build, volumes: ['local_storage:/app/uploads', 'geoip_data:/data/geoip'] }
+  const services = { api, worker }
+  const compilerOptions = { builder: { type: 'swc' }, typeCheck: true }
+  const nest = { compilerOptions }
+  assert.equal(sharesWatchTypeCheck(true, services, nest), true)
+  assert.equal(sharesWatchTypeCheck(false, services, nest), false)
+  assert.equal(sharesWatchTypeCheck(true, services, { ...nest, monorepo: true }), false)
+  assert.equal(
+    sharesWatchTypeCheck(true, services, {
+      compilerOptions: { ...compilerOptions, plugins: ['@nestjs/swagger'] },
+    }),
+    false
+  )
+  assert.equal(
+    sharesWatchTypeCheck(
+      true,
+      {
+        api,
+        worker: {
+          ...worker,
+          command: ['node', 'custom-worker.js'],
+        },
+      },
+      nest
+    ),
+    false
+  )
+  assert.equal(
+    sharesWatchTypeCheck(
+      true,
+      {
+        api: {
+          ...api,
+          entrypoint: ['custom-entrypoint'],
+        },
+        worker,
+      },
+      nest
+    ),
+    false
+  )
+  assert.equal(
+    sharesWatchTypeCheck(
+      true,
+      {
+        api,
+        worker: {
+          ...worker,
+          volumes: [...worker.volumes, './alternate-source:/app/apps/api'],
+        },
+      },
+      nest
+    ),
+    false
+  )
+})
+
 test('preview Watch uses checkout inputs and preserves MFA replacements', async (t) => {
   try {
     await engine({ watch: true })
@@ -453,7 +519,7 @@ test('preview Watch uses checkout inputs and preserves MFA replacements', async 
     assert.ok(web.ignore.includes('_app/account-security/ui/preview-adapter.ts'))
     assert.equal(stand.model.services.migrate.develop, undefined)
     assert.equal(stand.model.services.seed.develop, undefined)
-    web.path = stand.snapshot
+    stand.model.services.web.develop.watch[0].path = stand.snapshot
     assert.throws(() => validateModel(stand), /Unexpected Watch configuration/)
   } finally {
     await rm(directory(id), { recursive: true, force: true })

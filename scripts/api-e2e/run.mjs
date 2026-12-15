@@ -1,3 +1,4 @@
+import { withDockerAttempt } from '../resources/scope.mjs'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -7,12 +8,19 @@ import { cleanOwned } from './resources.mjs'
 import { recordDiagnostic } from './diagnostic.mjs'
 import { validateAttempt, isOrdinaryFailure, actualSuitePath } from './validate.mjs'
 
+function trackDocker(execute) {
+  return withDockerAttempt(async () => {
+    if (!(await execute())) throw new Error('API E2E Docker cleanup is unconfirmed')
+  })
+}
+
 export async function runShard(
   plan,
   shard,
   output,
-  services = { supervise, readRows, cleanOwned }
+  services = { supervise, readRows, cleanOwned, trackDocker }
 ) {
+  const track = services.trackDocker ?? ((execute) => execute())
   mkdirSync(output, { recursive: true })
   const report = {
     schemaVersion: 1,
@@ -61,32 +69,36 @@ export async function runShard(
     report.attempts.push(attempt)
     const persist = () => writeFileSync(reportPath, JSON.stringify(report))
     persist()
-    try {
-      Object.assign(
-        attempt,
-        await services.supervise(process.execPath, args, {
-          cwd: api,
-          env,
-          progress,
-          onState: (state) => {
-            Object.assign(attempt, state)
-            persist()
-          },
-        })
-      )
-      attempt.rows = services.readRows(progress)
-      attempt.final = JSON.parse(readFileSync(final, 'utf8'))
-    } catch (error) {
-      recordDiagnostic(attempt, error, 'execution')
-    }
-    try {
-      attempt.clean = await services.cleanOwned(run, id)
-      if (!attempt.clean) attempt.lifecycleFailure = true
-      if (attempt.forced || attempt.lifecycleFailure || !attempt.closed)
-        await services.cleanOwned(run, id, true)
-    } catch (error) {
-      recordDiagnostic(attempt, error, 'cleanup')
-    }
+    await track(async () => {
+      try {
+        Object.assign(
+          attempt,
+          await services.supervise(process.execPath, args, {
+            cwd: api,
+            env,
+            progress,
+            onState: (state) => {
+              Object.assign(attempt, state)
+              persist()
+            },
+          })
+        )
+        attempt.rows = services.readRows(progress)
+        attempt.final = JSON.parse(readFileSync(final, 'utf8'))
+      } catch (error) {
+        recordDiagnostic(attempt, error, 'execution')
+      }
+      try {
+        attempt.clean = await services.cleanOwned(run, id)
+        if (!attempt.clean) attempt.lifecycleFailure = true
+        if (attempt.forced || attempt.lifecycleFailure || !attempt.closed)
+          return await services.cleanOwned(run, id, true)
+        return attempt.clean
+      } catch (error) {
+        recordDiagnostic(attempt, error, 'cleanup')
+        return false
+      }
+    }).catch((error) => recordDiagnostic(attempt, error, 'cleanup'))
     try {
       actualSuitePath(attempt)
       if (!isOrdinaryFailure(attempt)) validateAttempt(attempt)

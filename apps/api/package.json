@@ -11,12 +11,12 @@
   "scripts": {
     "postinstall": "prisma generate",
     "dev": "nest start --watch",
-    "build": "pnpm run typecheck:build && nest build -p tsconfig.build.json && node scripts/build-identity.mjs && node ../../scripts/write-mfa-artifact.mjs api-worker",
+    "build": "node ../../scripts/resources.mjs task api-build -- pnpm run build:body",
     "start": "node dist/main.js",
     "start:prod": "NODE_ENV=production node dist/main.js",
-    "lint": "node ../../scripts/lint.mjs --scope api",
-    "typecheck": "node ../../scripts/typecheck-native.mjs --noEmit -p tsconfig.json --tsBuildInfoFile .amcore/typescript7/typecheck.tsbuildinfo",
-    "test": "NODE_OPTIONS='--experimental-vm-modules' jest --passWithNoTests",
+    "lint": "node ../../scripts/resources.mjs nested api-lint -- pnpm run lint:body",
+    "typecheck": "node ../../scripts/resources.mjs nested api-typecheck -- pnpm run typecheck:body",
+    "test": "node ../../scripts/resources.mjs nested api-test -- pnpm run test:body",
     "test:watch": "NODE_OPTIONS='--experimental-vm-modules' jest --watch",
     "test:cov": "NODE_OPTIONS='--experimental-vm-modules' jest --coverage",
     "test:email": "vitest run",
@@ -34,8 +34,13 @@
     "auth:mfa": "tsx src/cli/mfa-maintenance.ts",
     "telegram:setup": "tsx src/cli/telegram-setup.ts",
     "storage:check": "tsx src/cli/storage-check.ts",
-    "lint:fix": "node ../../scripts/lint.mjs --scope api --fix",
-    "typecheck:build": "node ../../scripts/typecheck-native.mjs --noEmit -p tsconfig.build.json --tsBuildInfoFile .amcore/typescript7/build.tsbuildinfo"
+    "lint:fix": "node ../../scripts/resources.mjs nested api-lint-fix -- pnpm run lint:fix:body",
+    "typecheck:build": "node ../../scripts/typecheck-native.mjs --noEmit -p tsconfig.build.json --tsBuildInfoFile .amcore/typescript7/build.tsbuildinfo",
+    "test:body": "NODE_OPTIONS='--experimental-vm-modules' jest --passWithNoTests",
+    "lint:body": "node ../../scripts/lint.mjs --scope api",
+    "lint:fix:body": "node ../../scripts/lint.mjs --scope api --fix",
+    "typecheck:body": "node ../../scripts/typecheck-native.mjs --noEmit -p tsconfig.json --tsBuildInfoFile .amcore/typescript7/typecheck.tsbuildinfo",
+    "build:body": "pnpm run typecheck:build && nest build -p tsconfig.build.json && node scripts/build-identity.mjs && node ../../scripts/write-mfa-artifact.mjs api-worker"
   },
   "prisma": {
     "schema": "./prisma",

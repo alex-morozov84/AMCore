@@ -241,6 +241,7 @@ test('closeout output separates verified absence from accepted unresolved-build 
   await mkdir(`${fixture}/scripts/runner-disk`, { recursive: true })
   await cp(`${root}/scripts/runner-disk/policy.mjs`, `${fixture}/scripts/runner-disk/policy.mjs`)
   await symlink(`${root}/node_modules`, `${fixture}/node_modules`)
+  await cp(`${root}/scripts/resources`, `${fixture}/scripts/resources`, { recursive: true })
   await cp(`${root}/scripts/stand`, `${fixture}/scripts/stand`, {
     recursive: true,
     filter: (path) => !path.endsWith('.test.mjs'),
@@ -323,6 +324,7 @@ test('closeout refuses an image labelled for the worktree and passes once it is 
   await mkdir(`${fixture}/scripts/runner-disk`, { recursive: true })
   await cp(`${root}/scripts/runner-disk/policy.mjs`, `${fixture}/scripts/runner-disk/policy.mjs`)
   await symlink(`${root}/node_modules`, `${fixture}/node_modules`)
+  await cp(`${root}/scripts/resources`, `${fixture}/scripts/resources`, { recursive: true })
   await cp(`${root}/scripts/stand`, `${fixture}/scripts/stand`, {
     recursive: true,
     filter: (path) => !path.endsWith('.test.mjs'),
@@ -334,10 +336,13 @@ test('closeout refuses an image labelled for the worktree and passes once it is 
     const { root } = await import('./scripts/stand/state.mjs');
     const { closeout } = await import('./scripts/stand/closeout.mjs');
     const { run } = await import('./scripts/stand/process.mjs');
+    const { withDockerAttempt } = await import('./scripts/resources/scope.mjs');
     await mkdir('ctx');
     await writeFile('ctx/f', 'x');
     await writeFile('ctx/Dockerfile', 'FROM scratch\\nCOPY f /f\\n');
-    await run('docker', ['build', '-q', '-t', '${tag}', '--label', 'org.amcore.worktree=' + root, 'ctx'], { capture: true });
+    await withDockerAttempt(() =>
+      run('docker', ['build', '-q', '-t', '${tag}', '--label', 'org.amcore.worktree=' + root, 'ctx'], { capture: true })
+    );
     try {
       await assert.rejects(() => closeout(), /Unrecorded image remains/);
     } finally {

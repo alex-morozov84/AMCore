@@ -1,3 +1,4 @@
+import { waitForResourcePhase, withDockerAttempt } from '../resources/scope.mjs'
 import { prepareDesktopPreviewTls } from './desktop-preview-tls.mjs'
 import { assertSettings } from './settings-policy.mjs'
 import { isOrganizationMailFixture } from './organization-setup-fixture.mjs'
@@ -7,9 +8,10 @@ import { join } from 'node:path'
 import { compose, docker, inspect } from './docker.mjs'
 import { configuration, builtServices } from './config.mjs'
 import { dataAdmission, cleanup } from './ownership.mjs'
-import { runBuild } from './build-intent.mjs'
+import { assertBuildsResolved, runBuild } from './build-intent.mjs'
 import { save } from './state.mjs'
 import { pullMigratorBase, pullWithRetry } from './registry-pull.mjs'
+import { standCancellationSignal } from './process.mjs'
 
 // The stand purges itself after a failed start, which removes the containers and
 // their logs. Print a bounded tail first so an unhealthy service can be diagnosed.
@@ -25,6 +27,8 @@ async function reportUnhealthyServices(m, services) {
 }
 
 export async function start(m) {
+  const signal = standCancellationSignal()
+  const checkLoad = m.watchExpected && m.purpose === 'preview'
   await assertSettings(m)
   // A changed source rebuild must not admit previous application image IDs.
   // Preserve only the already-owned volumes, then recreate the local services.
@@ -56,7 +60,12 @@ export async function start(m) {
   if (!m.images) {
     // Intent is persisted before the build; only a successful return of `compose build`
     // settles it, and an unresolved earlier attempt blocks starting another.
-    await runBuild(m, () => compose(m, ['build', ...builtServices]))
+    assertBuildsResolved(m)
+    if (checkLoad) await waitForResourcePhase('Docker build', signal)
+    await withDockerAttempt(
+      () => runBuild(m, () => compose(m, ['build', ...builtServices])),
+      signal
+    )
     m.images = {}
     for (const service of builtServices) {
       m.images[service] = JSON.parse(
@@ -81,6 +90,7 @@ export async function start(m) {
   if (m.fixtureProfile === 'console-summary')
     await compose(m, ['up', '-d', '--no-deps', 'summary-source', 'summary-grafana'])
   const applicationServices = ['api', 'worker', 'web', ...(m.topology === 'host' ? ['caddy'] : [])]
+  if (checkLoad) await waitForResourcePhase('service startup', signal)
   try {
     await compose(m, ['up', '-d', '--wait', '--no-deps', ...applicationServices])
   } catch (error) {

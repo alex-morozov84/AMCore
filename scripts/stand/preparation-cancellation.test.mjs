@@ -17,6 +17,7 @@ for (const signal of ['SIGINT', 'SIGTERM'])
       const fixture = await mkdtemp(join(tmpdir(), 'amcore-prepare-proof-'))
       await mkdir(`${fixture}/scripts`)
       await symlink(`${root}/node_modules`, `${fixture}/node_modules`)
+      await cp(`${root}/scripts/resources`, `${fixture}/scripts/resources`, { recursive: true })
       await cp(`${root}/scripts/stand`, `${fixture}/scripts/stand`, {
         recursive: true,
         filter: (path) => !path.endsWith('.test.mjs'),

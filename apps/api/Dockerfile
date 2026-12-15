@@ -77,14 +77,15 @@ RUN groupadd --system --gid 1001 nodejs && \
 USER nestjs
 WORKDIR /app/apps/api
 RUN corepack install && pnpm --version
-CMD ["sh", "-c", "pnpm --filter @amcore/shared build && exec pnpm --filter api exec nest start --watch --no-shell"]
+# The paired managed Watch API checks the same project for both roles.
+CMD ["sh", "-c", "if [ \"$AMCORE_MANAGED_WORKER_SKIP_TYPE_CHECK\" = 1 ]; then set -- --no-type-check; fi; pnpm --filter @amcore/shared build && exec pnpm --filter api exec nest start --watch --no-shell \"$@\""]
 
 FROM source AS build
 ARG BUILD_SOURCE_COMMIT
 # Optional build-only Node options (see apps/web/Dockerfile); scoped to this RUN.
 ARG BUILD_NODE_OPTIONS=""
 RUN BUILD_SOURCE_COMMIT="$BUILD_SOURCE_COMMIT" NODE_OPTIONS="$BUILD_NODE_OPTIONS" \
-    pnpm --filter api build
+    pnpm --filter api build:body
 
 # Produce a self-contained production bundle (flat node_modules with all deps,
 # including the workspace `@amcore/shared`, resolvable from the bundle root).

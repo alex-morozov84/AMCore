@@ -1,5 +1,7 @@
 # Operations
 
+[Shared local build and test queue](local-resources.md).
+
 Runbooks and references for deploying and operating AMCore. For source integration,
 start with [Create and update a product](updating-a-fork.md).
 

@@ -1,5 +1,7 @@
 # Local development, preview and browser tests
 
+Managed stand startup shares a [local resource queue](local-resources.md) with builds and integration tests. If startup waits, check `pnpm resources` before looking for a record in the stand list.
+
 Use managed commands when a checkout's ordinary `.env` points to a remote database
 or another checkout is running. They create their own Postgres/Redis resources,
 ports and configuration. Host package commands and ordinary `docker compose` retain
@@ -28,6 +30,11 @@ Edit files in the same checkout. Compose Watch applies edits from `apps/web/src`
 Web and API code update in place. Shared changes restart web, API and worker.
 Compose watches only the source formats used there. In `public`, these are JS,
 PNG and ICO files.
+In the standard SWC setup, the API reports type errors for the shared API and
+worker source. Both services still compile and reload their own runtime.
+Managed Watch does not suppress the worker's checker when the fork uses Nest
+CLI plugins or custom startup commands.
+
 Use Watch only in a trusted local checkout. Keep source files in the checkout.
 While Watch is running, avoid replacing a watched directory with a symbolic
 link to a directory outside the checkout. Compose can copy files through that

@@ -13,7 +13,7 @@ test('ESM package uses maintained Nest/SWC and strict native-before-emit sequenc
   assert.equal(api.type, 'module')
   assert.equal(api.scripts.dev, 'nest start --watch')
   assert.equal(
-    api.scripts.build,
+    api.scripts['build:body'],
     'pnpm run typecheck:build && nest build -p tsconfig.build.json && node scripts/build-identity.mjs && node ../../scripts/write-mfa-artifact.mjs api-worker'
   )
   const cli = json('apps/api/nest-cli.json').compilerOptions

@@ -1,0 +1,150 @@
+# Share local build and test capacity
+
+On macOS and Linux, AMCore and updated forks share a queue for heavy local
+commands. The queue allows one operation at a time by default. A full build
+can run several child tasks under its slot. Before a heavy command starts,
+the queue checks recent load even if a slot is free. Managed Watch also checks
+again before building Docker images and before starting application services.
+The stand keeps its slot during either wait. Work already started continues.
+
+Install workspace dependencies in each working copy before using the pnpm
+entry points. The queue starts when the package script starts.
+
+1. Start a build or test from the project root using its normal command.
+2. Run `pnpm resources` in another terminal. It shows the project, working
+   directory, operation ID and status. Requests take slots in registration order.
+3. Leave a waiting command open. It starts automatically when a slot is free
+   and the load settles.
+
+To cancel a foreground request, press Ctrl-C in its terminal. Resources
+created before the wait may still be running. Use the
+[`pnpm local` status and stop commands](local-stands.md#develop-a-configured-product)
+for a local stand. For a managed preview, use the
+[status and stop commands for its ID](local-stands.md#diagnose-a-slow-or-unavailable-stand).
+
+The first waiting row shows its last check after the first sample. A running
+stand can show that it is waiting before an upcoming phase. Leave its terminal
+open while load settles. Otherwise, check the command's own diagnostics.
+A recovering Docker request needs the recovery steps below. If there is no row,
+check that you used a connected command and that the queue is enabled.
+
+A stand waiting for admission may have no stand record yet. The queue checks
+load again after a stand releases its slot. If load readings are unavailable,
+the queue uses available readings and admits at most one operation at a time.
+If it reports that recovery is unconfirmed or no readings are available, check
+access to load readings in your terminal environment. Ask the owner before
+changing the shared configuration.
+
+### Report prolonged waits
+
+- After two minutes of waiting, check `pnpm resources`. Tell the owner what
+  is holding the slot or what the last load check reported.
+- If the request still waits after five minutes, check the available CPU and
+  memory readings and relevant operation output. Tell the owner what you
+  observed, what is still unknown, and which work can proceed. Report an
+  unavailable cause as unknown.
+- Continue independent work that does not need the slot. Leave other
+  projects' processes, containers and settings alone.
+
+Record only unexpected behavior in the project's existing task notes or
+findings log. Include when it happened, the operation, relevant load readings,
+the observed symptom and the outcome when available. Mark uncertain causes as
+unknown. Share the record only when the project authorizes publication.
+Omit private fork data.
+
+## Commands that use the queue
+
+| Operation            | Entry points                                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| App builds           | `pnpm build`, direct API and web builds, and `pnpm --filter web build-storybook`                                                               |
+| Full checks          | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:scripts`, and `pnpm test:stands`                                                        |
+| Integration tests    | API E2E and contract runners, web integration and Storybook tests, browser E2E, Console session E2E, and deployment-version rehearsal          |
+| Local infrastructure | The startup phase of `pnpm local` and `pnpm stand up/preview`, managed Docker builds, Lighthouse audits, and migrator preparation verification |
+
+Focused lint, type checks and unit tests can run while the queue is full.
+Status, plans, cleanup and Git hooks also run independently. A managed stand
+releases its startup slot when it is ready. For a foreground Watch, look for
+`Auto-update ready`. Watch continues running afterward.
+
+Use the wrapper when running a local Docker build directly. For a manually
+managed Compose stack, build first and start the services afterward.
+
+```sh
+pnpm resources run --docker -- docker compose build
+docker compose up -d --no-build
+```
+
+Use `pnpm resources run -- <command>` for another finite foreground command.
+Use `--docker` when the command delegates work to a Docker builder. Interactive
+programs and commands that detach their own background processes fall outside
+this wrapper's contract.
+
+## Set a local limit
+
+Create `~/.amcore/resources/config.json` with these settings. All connected
+projects for the same OS user read this file. Keep the directory on a local
+filesystem that all those projects can access.
+
+```json
+{
+  "enabled": true,
+  "limit": 2
+}
+```
+
+Use any positive whole number. Waiting commands reread the settings. A higher
+limit can admit more requests. A lower limit waits for current operations to
+finish. Set `enabled` to `false` to let new and already waiting commands run
+without admission. Before re-enabling, let commands started while disabled
+finish. GitHub Actions and build steps inside Docker use their existing
+execution paths.
+
+Keep the current limit while diagnosing an individual wait. The load check
+applies at every limit. Disabling the queue also disables its load check.
+
+WSL projects in the same Linux distribution share its queue and use guest load readings. Native
+Windows, separate WSL distributions and separate OS users have separate
+execution environments. A sandboxed terminal needs access to the shared
+directory. Use the approved launch path for that environment when access is
+denied.
+
+## Recover after an interruption
+
+Run `pnpm resources` again. The queue checks if the owner and registered
+children are still running. Once those processes exit, the queue can admit
+the next operation.
+
+Docker builds can continue after their CLI exits. A row marked `recovering` with
+`Docker outcome unconfirmed` still consumes a slot. Check the build in its
+Docker context. If you have the build ID and builder, use
+`docker buildx history inspect --builder <builder> <build-id>` to check the
+result. A missing record leaves the outcome uncertain. If a managed stand also
+requires recovery, follow [managed stand recovery](local-stands.md#target-and-cleanup-safety).
+
+After checking the build, you can explicitly accept its uncertain outcome
+and release the one listed operation. Replace the ID and provide a reason
+of at least 10 characters.
+
+```sh
+pnpm resources resolve <operation-id> --accept-uncertain-docker "Checked the affected Docker build"
+```
+
+This command includes the reason in local history. It checks that the owner
+and registered process groups have exited. The Docker outcome can still be
+uncertain when the command releases the slot. Stand records and Docker
+resources keep their own lifecycles.
+
+The Redis integration tests in the web package use disposable Testcontainers.
+Their assertion failures exit the queue like other test failures. Testcontainers
+manages the Redis containers through the test cleanup hooks and its reaper.
+
+## Update a fork
+
+[Update from upstream](updating-a-fork.md) to bring in the queue commands and
+their callers together. Run `pnpm resources` in the updated fork and in another
+updated working copy. To check the shared queue, start a heavy command in each
+copy with the default limit. The second appears as waiting.
+
+A fork without the queue code continues to run its commands independently.
+When a tool reports a newer queue protocol, update that checkout before
+running heavy commands. Keep using the same user directory.

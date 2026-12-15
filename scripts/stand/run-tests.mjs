@@ -1,3 +1,4 @@
+import { runEntry } from '../resources/command.mjs'
 import { readdir } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
@@ -10,21 +11,26 @@ const files = (await readdir(import.meta.dirname))
   .map((name) => join(import.meta.dirname, name))
 const args = process.argv.slice(2)
 const linux = args.includes('--linux-startup-proof')
-const result = spawnSync(
-  process.execPath,
-  // Docker network changes in another file can interrupt Chromium's relay checks.
-  [
-    '--test',
-    '--test-concurrency=1',
-    ...args.filter((arg) => arg !== '--linux-startup-proof'),
-    ...files,
-  ],
-  {
-    cwd: root,
-    env: cleanEnvironment(linux ? { AMCORE_LINUX_PROOF: '1' } : {}),
-    stdio: 'inherit',
-  }
-)
-if (result.error) throw result.error
-if (result.signal) process.kill(process.pid, result.signal)
-else process.exitCode = result.status ?? 1
+await runEntry('stand-tests', () => {
+  const result = spawnSync(
+    process.execPath,
+    // Docker network changes in another file can interrupt Chromium's relay checks.
+    [
+      '--test',
+      '--test-concurrency=1',
+      ...args.filter((arg) => arg !== '--linux-startup-proof'),
+      ...files,
+    ],
+    {
+      cwd: root,
+      env: cleanEnvironment(linux ? { AMCORE_LINUX_PROOF: '1' } : {}),
+      stdio: 'inherit',
+    }
+  )
+  if (result.error) throw result.error
+  if (result.signal) process.kill(process.pid, result.signal)
+  else process.exitCode = result.status ?? 1
+}).catch((error) => {
+  console.error(error.message)
+  process.exitCode = error.exitCode ?? 1
+})

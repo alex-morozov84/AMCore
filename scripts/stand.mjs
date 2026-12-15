@@ -1,3 +1,4 @@
+import { registerGroup, releaseStandStartup, withResources } from './resources/scope.mjs'
 import { isMobileOwner, managedMobilePreview, stopMobileOwner } from './stand/mobile-owner.mjs'
 import { mobileHealth } from './stand/mobile-health.mjs'
 import { engine } from './stand/docker.mjs'
@@ -207,7 +208,9 @@ async function execute() {
         '--mobile-ip',
         address,
       ]
-      await managedMobilePreview(id, options, address, m.settingsPolicy, m.mobilePreview.lane)
+      await withResources('stand-preview', () =>
+        managedMobilePreview(id, options, address, m.settingsPolicy, m.mobilePreview.lane)
+      )
     }
     return
   }
@@ -346,15 +349,13 @@ async function execute() {
     else console.log(`Stand ${id}: ${m.origins.product}`)
     if (watch)
       await Promise.race([
-        watchStand(
-          m,
-          m.mobilePreview?.token === held.token
-            ? async () => {
-                m.mobilePreview.ready = true
-                await save(m)
-              }
-            : undefined
-        ),
+        watchStand(m, async () => {
+          if (m.mobilePreview?.token === held.token) {
+            m.mobilePreview.ready = true
+            await save(m)
+          }
+          await releaseStandStartup()
+        }),
         ...(mobile ? [mobile.failed] : []),
       ])
   } finally {
@@ -379,8 +380,14 @@ async function execute() {
     }
   }
 }
-execute().catch((error) => {
+async function launch() {
+  if (isMobileOwner) await registerGroup()
+  if (['up', 'preview', 'e2e'].includes(action)) return withResources(`stand-${action}`, execute)
+  return execute()
+}
+
+launch().catch((error) => {
   if (interrupted) return
   console.error(error.message)
-  process.exitCode = 1
+  process.exitCode = error.exitCode ?? 1
 })

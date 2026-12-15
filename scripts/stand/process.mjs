@@ -1,4 +1,6 @@
 import { writeFileSync, renameSync } from 'node:fs'
+import { groupedCommand } from '../resources/command.mjs'
+import { contextKey } from '../resources/store.mjs'
 import { spawn } from 'node:child_process'
 import { processTable, observeGroup, observeTree } from './process-groups.mjs'
 import { setRetirementJournal } from './retirement-audit.mjs'
@@ -8,7 +10,18 @@ export function setProcessDeadline(deadline) {
   processDeadline = deadline
 }
 
-const allowed = ['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM', 'CI']
+const allowed = [
+  'PATH',
+  'HOME',
+  'TMPDIR',
+  'LANG',
+  'LC_ALL',
+  'TERM',
+  'CI',
+  'GITHUB_ACTIONS',
+  'AMCORE_RESOURCE_MODE',
+  contextKey,
+]
 export function cleanEnvironment(extra = {}, source = process.env) {
   return {
     ...Object.fromEntries(allowed.filter((key) => source[key]).map((key) => [key, source[key]])),
@@ -22,9 +35,10 @@ export function cleanEnvironment(extra = {}, source = process.env) {
 
 export const children = new Set()
 let journal
-let cancelled = false
+let cancellation = new globalThis.AbortController()
+export const standCancellationSignal = () => cancellation.signal
 export const requestCancellation = () => {
-  cancelled = true
+  cancellation.abort(new Error('Stand interrupted'))
 }
 // Monotonic count of signals this process delivered to managed process groups. Unlike the
 // cancellation flag it is never reset, so a caller can tell whether anything was signalled
@@ -32,7 +46,7 @@ export const requestCancellation = () => {
 let signalCount = 0
 export const signalsSent = () => signalCount
 export const allowCleanup = () => {
-  cancelled = false
+  cancellation = new globalThis.AbortController()
 }
 export function setJournal(path) {
   journal = path
@@ -78,11 +92,13 @@ export function run(
     const deadlineSignal = globalThis.AbortSignal.timeout(processDeadline - Date.now())
     signal = signal ? globalThis.AbortSignal.any([signal, deadlineSignal]) : deadlineSignal
   }
-  if (cancelled) return Promise.reject(new Error('Stand interrupted; new subprocess refused'))
+  if (cancellation.signal.aborted)
+    return Promise.reject(new Error('Stand interrupted; new subprocess refused'))
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
+    const [file, argv] = groupedCommand(command, args)
+    const child = spawn(file, argv, {
       cwd,
-      env,
+      env: process.env[contextKey] ? { ...env, [contextKey]: process.env[contextKey] } : env,
       detached: true,
       stdio: [
         input === undefined ? 'inherit' : 'pipe',

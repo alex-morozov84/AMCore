@@ -63,7 +63,7 @@ ENV NEXT_DEPLOYMENT_ID=${NEXT_DEPLOYMENT_ID}
 # Optional build-only Node options, e.g. --max-old-space-size=3072 on a small host with
 # swap: V8 sizes its default heap from physical RAM. Scoped to this RUN, never the runner.
 ARG BUILD_NODE_OPTIONS=""
-RUN BUILD_SOURCE_COMMIT="$BUILD_SOURCE_COMMIT" NODE_OPTIONS="$BUILD_NODE_OPTIONS" pnpm --filter web build
+RUN BUILD_SOURCE_COMMIT="$BUILD_SOURCE_COMMIT" NODE_OPTIONS="$BUILD_NODE_OPTIONS" pnpm --filter web build:body
 
 # ===========================================
 # Runner — minimal, self-contained, non-root

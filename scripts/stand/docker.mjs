@@ -1,5 +1,6 @@
 import { run } from './process.mjs'
 import { withPinnedEngine } from './docker-session.mjs'
+import { withDockerAttempt } from '../resources/scope.mjs'
 
 export async function engine({ watch = false, signal } = {}) {
   const context = (await run('docker', ['context', 'show'], { capture: true, signal })).trim()
@@ -29,7 +30,8 @@ export function withDockerEngine(m, action) {
   return withPinnedEngine(m.engine, action, { prove: engine, run })
 }
 export function docker(m, args, options = {}) {
-  return withDockerEngine(m, (execute) => execute(args, options))
+  const execute = () => withDockerEngine(m, (runCommand) => runCommand(args, options))
+  return args[0] === 'build' ? withDockerAttempt(execute) : execute()
 }
 export function composeArguments(m) {
   const args = [

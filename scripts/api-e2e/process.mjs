@@ -1,3 +1,5 @@
+import { groupedCommand } from '../resources/command.mjs'
+import { contextKey } from '../resources/store.mjs'
 import { spawn } from 'node:child_process'
 import { readFileSync, existsSync } from 'node:fs'
 
@@ -25,9 +27,12 @@ export function readRows(path, live = false) {
 
 /** One execution spawn; failure latches before termination and cannot be replaced by late PASS. */
 export async function supervise(command, args, options) {
-  const child = spawn(command, args, {
+  const [file, argv] = groupedCommand(command, args)
+  const child = spawn(file, argv, {
     cwd: options.cwd,
-    env: options.env,
+    env: process.env[contextKey]
+      ? { ...options.env, [contextKey]: process.env[contextKey] }
+      : options.env,
     stdio: 'inherit',
     detached: true,
   })
