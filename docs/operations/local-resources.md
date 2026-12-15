@@ -35,6 +35,21 @@ If it reports that recovery is unconfirmed or no readings are available, check
 access to load readings in your terminal environment. Ask the owner before
 changing the shared configuration.
 
+### Report prolonged waits
+
+- After two minutes of waiting, check `pnpm resources`. Tell the owner what
+  is holding the slot or what the last load check reported.
+- If the request still waits after five minutes, check the available CPU and
+  memory readings and relevant operation output. Tell the owner what you
+  observed, what is still unknown, and which work can proceed.
+- Continue independent work that does not need the slot. Leave other
+  projects' processes, containers and settings alone.
+
+Record only anomalies supported by observations in the existing incident
+log, if the project's team process provides one. Include the operation and
+the observed cause or unknown, plus the outcome when available. Share the
+record only when the project authorizes publication.
+
 ## Commands that use the queue
 
 | Operation            | Entry points                                                                                                                                   |
