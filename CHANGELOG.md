@@ -17,7 +17,7 @@ versions they name. For current source-update instructions, see
 - Optional [Passkeys](docs/auth/passkeys.md) for browser sign-in, registration,
   account recovery, and sensitive-action confirmation.
 - Coordinate heavy local builds and tests across AMCore projects with a shared
-  user queue and `pnpm resources`.
+  user queue and `pnpm resources`. Commands wait during system pressure and start when load settles.
 
 ## [0.14.0] - 2026-12-13
 

@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { basename, resolve } from 'node:path'
+import { performance } from 'node:perf_hooks'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
+import { createPressureGate } from './pressure.mjs'
 import {
   active,
   connect,
@@ -31,40 +33,86 @@ function project() {
   )
 }
 
+function admissionState(db, id) {
+  prune(db)
+  const { enabled, limit, limitSource } = settings()
+  const items = rows(db)
+  const waiting = items.filter((row) => row.state === 'waiting')
+  return {
+    enabled,
+    limit,
+    limitSource,
+    position: waiting.findIndex((row) => row.id === id) + 1,
+    occupied: items.length - waiting.length,
+    recovering: items.some((row) => row.state === 'recovering'),
+  }
+}
+
+function canCheck({ enabled, limit, position, occupied }) {
+  return enabled && position === 1 && occupied < limit
+}
+
+function tryGrant(db, id, pressure, checkedAt) {
+  const state = admissionState(db, id)
+  const limit = pressure.reason ? 1 : state.limit
+  const expired = performance.now() - checkedAt > 1500
+  if (expired || !pressure.ready || !canCheck({ ...state, limit })) return { state, expired }
+  db.prepare("UPDATE operations SET state = 'running', decision = NULL WHERE id = ?").run(id)
+  return { state, granted: true }
+}
+
+function reportWait(db, id, label, state, reason, first) {
+  const { position, occupied, limit, limitSource, recovering } = state
+  const warning = recovering ? ' Docker recovery pending.' : ''
+  const setup = first
+    ? ` Shared limit: ${limit} (${limitSource}). Settings: ${directory}/config.json.`
+    : ''
+  if (position === 1)
+    db.prepare("UPDATE operations SET decision = ? WHERE id = ? AND state = 'waiting'").run(
+      JSON.stringify({ reason, time: new Date().toISOString() }),
+      id
+    )
+  console.error(
+    `${label}: waiting for resources (${position} in line, ${occupied}/${limit} occupied).${warning} ${reason}. Use pnpm resources.${setup}`
+  )
+}
+
 async function waitForSlot(db, id, label) {
-  let interrupted = false
-  let nextNotice = 0
+  const gate = createPressureGate()
+  const cancellation = new globalThis.AbortController()
+  let interrupted,
+    lastReason,
+    nextNotice = 0
   const stop = (signal) => {
     interrupted = signal
+    cancellation.abort()
   }
   for (const signal of Object.keys(signals)) process.on(signal, stop)
   try {
     while (!interrupted) {
-      const { enabled, limit, limitSource } = settings()
-      const admission = transaction(db, () => {
-        prune(db)
-        if (!enabled) return { disabled: true }
-        const items = rows(db)
-        const waiting = items.filter((row) => row.state === 'waiting')
-        const position = waiting.findIndex((row) => row.id === id) + 1
-        const occupied = items.length - waiting.length
-        if (position === 1 && occupied < limit) {
-          db.prepare("UPDATE operations SET state = 'running' WHERE id = ?").run(id)
-          return { granted: true }
+      let state = transaction(db, () => admissionState(db, id))
+      if (!state.enabled) return false
+      let reason = state.position === 1 ? 'waiting for a slot' : 'queued'
+      if (canCheck(state)) {
+        const pressure = await gate.check(cancellation.signal).catch((error) => {
+          if (!interrupted) throw error
+          return { ready: false }
+        })
+        if (interrupted) break
+        const checkedAt = performance.now()
+        const result = transaction(db, () => tryGrant(db, id, pressure, checkedAt))
+        state = result.state
+        if (!state.enabled) return false
+        if (result.granted) {
+          if (pressure.reason) console.error(`${label}: ${pressure.reason}`)
+          return true
         }
-        return { position, occupied, recovering: items.some((row) => row.state === 'recovering') }
-      })
-      if (admission.granted) return true
-      if (admission.disabled) return false
-      if (Date.now() >= nextNotice) {
-        const warning = admission.recovering ? ' Docker recovery pending.' : ''
-        const setup =
-          nextNotice === 0
-            ? ` Shared limit: ${limit} (${limitSource}). Settings: ${directory}/config.json.`
-            : ''
-        console.error(
-          `${label}: waiting for resources (${admission.position} in line, ${admission.occupied}/${limit} occupied).${warning} Use pnpm resources.${setup}`
-        )
+        if (result.expired) gate.reset()
+        reason = result.expired ? 'load sample expired' : pressure.reason || reason
+      } else gate.reset()
+      if (reason !== lastReason || Date.now() >= nextNotice) {
+        reportWait(db, id, label, state, reason, nextNotice === 0)
+        lastReason = reason
         nextNotice = Date.now() + 15000
       }
       await delay(250)

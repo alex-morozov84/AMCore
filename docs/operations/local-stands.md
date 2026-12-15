@@ -1,6 +1,6 @@
 # Local development, preview and browser tests
 
-Managed stand startup shares a [local resource queue](local-resources.md) with builds and integration tests. Run `pnpm resources` to inspect a wait. Watch releases the startup slot when it is ready.
+Managed stand startup shares a [local resource queue](local-resources.md) with builds and integration tests. If startup waits, check `pnpm resources` before looking for a record in the stand list.
 
 Use managed commands when a checkout's ordinary `.env` points to a remote database
 or another checkout is running. They create their own Postgres/Redis resources,

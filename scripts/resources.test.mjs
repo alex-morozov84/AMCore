@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
+import { createPressureGate } from './resources/pressure.mjs'
 
 const entry = new URL('./resources.mjs', import.meta.url)
 const cli = process.execPath
@@ -15,12 +16,42 @@ async function fixture(t) {
   const home = await mkdtemp(join(tmpdir(), 'amcore-resources-test-'))
   await mkdir(join(home, 'fork'))
   t.after(() => rm(home, { recursive: true, force: true }))
+  const preload = join(home, 'pressure-fixture.mjs')
+  const pressure = join(home, 'load')
+  const checked = join(home, 'load-checked')
+  const mock = `
+    import { existsSync, writeFileSync } from 'node:fs'
+    import { setTimeout as delay } from 'node:timers/promises'
+    export function createPressureGate() {
+      return {
+        reset() {},
+        async check(signal) {
+          if (!existsSync(${JSON.stringify(pressure)})) return { ready: true }
+          writeFileSync(${JSON.stringify(checked)}, '')
+          await delay(350, undefined, { signal })
+          return { reason: 'high CPU load' }
+        },
+      }
+    }
+  `
+  await writeFile(
+    preload,
+    `
+    import { registerHooks } from 'node:module'
+    registerHooks({ resolve(specifier, context, next) {
+      if (specifier === './pressure.mjs') {
+        return { url: 'data:text/javascript,' + encodeURIComponent(${JSON.stringify(mock)}), shortCircuit: true }
+      }
+      return next(specifier, context)
+    } })
+  `
+  )
   function start(args, extra = {}) {
     const { env: overrides, script = entry.pathname, ...options } = extra
     const env = { ...process.env, HOME: home, GITHUB_ACTIONS: 'false', ...overrides }
     delete env.AMCORE_RESOURCE_MODE
     delete env.AMCORE_RESOURCE_OPERATION
-    const child = spawn(cli, [script, ...args], { cwd: home, env, ...options })
+    const child = spawn(cli, ['--import', preload, script, ...args], { cwd: home, env, ...options })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (data) => {
@@ -75,7 +106,7 @@ async function fixture(t) {
     )
   }
   const unblock = (name) => writeFile(join(home, name + '.stop'), '')
-  return { home, start, eventually, waitFor, status, block, unblock }
+  return { home, start, eventually, waitFor, status, block, unblock, pressure, checked }
 }
 
 test('FIFO spans working directories and removes an interrupted waiter', { skip }, async (t) => {
@@ -205,4 +236,68 @@ test('an unsuccessful Docker pending write refuses to start the payload', { skip
   assert.match(attempt.stderr, /injected pending failure/)
   await assert.rejects(access(marker), { code: 'ENOENT' })
   assert.doesNotMatch(await status(), /recovering/)
+})
+
+test(
+  'an empty queue waits for host load, shows why, and resumes the same request',
+  { skip },
+  async (t) => {
+    const { home, pressure, block, eventually, status, waitFor, unblock } = await fixture(t)
+    await writeFile(pressure, '')
+    const task = block('payload')
+    await eventually(async () => (await status()).includes('high CPU load (last check'))
+    await assert.rejects(access(join(home, 'payload')))
+    await rm(pressure)
+    await waitFor('payload')
+    await unblock('payload')
+    assert.equal((await task.result).code, 0)
+  }
+)
+
+test('cancellation during the probe prevents payload launch', { skip }, async (t) => {
+  const { home, pressure, block, status, waitFor } = await fixture(t)
+  await writeFile(pressure, '')
+  const task = block('cancelled-probe')
+  await waitFor('load-checked')
+  task.child.kill('SIGINT')
+  assert.equal((await task.result).code, 130)
+  assert.doesNotMatch(await status(), /cancelled-probe/)
+  await assert.rejects(access(join(home, 'cancelled-probe')))
+})
+
+test('pressure requires a fresh recovery series; missing data cannot hide known overload', async () => {
+  const windows = []
+  const readings = [
+    { 'memory pressure': true, 'high CPU load': undefined },
+    {},
+    { 'memory pressure': false, 'high CPU load': false },
+    { 'memory pressure': false, 'high CPU load': false },
+    { 'memory pressure': false, 'high CPU load': false },
+  ]
+  const gate = createPressureGate(async (ms) => {
+    windows.push(ms)
+    return readings.shift()
+  })
+  assert.equal((await gate.check()).reason, 'memory pressure')
+  assert.equal((await gate.check()).reason, 'recovery from memory pressure unconfirmed')
+  assert.equal((await gate.check()).reason, 'checking that load has settled')
+  assert.equal((await gate.check()).reason, 'checking that load has settled')
+  assert.deepEqual(await gate.check(), { ready: true, reason: '' })
+  assert.deepEqual(windows, [1000, 2000, 2000, 2000, 2000])
+})
+
+test('a gap between idle samples restarts the recovery series', async () => {
+  let now = 100
+  const gate = createPressureGate(
+    async () => ({ 'high CPU load': false }),
+    () => now
+  )
+  gate.reset()
+  assert.equal((await gate.check()).ready, undefined)
+  now += 300
+  assert.equal((await gate.check()).ready, undefined)
+  now += 3000
+  assert.equal((await gate.check()).ready, undefined)
+  assert.equal((await gate.check()).ready, undefined)
+  assert.equal((await gate.check()).ready, true)
 })

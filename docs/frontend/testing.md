@@ -947,7 +947,7 @@ every fork.
 
 ### Observable long-running checks
 
-Full checks and browser E2E use the [local resource queue](../operations/local-resources.md). Check `pnpm resources` before diagnosing a wait as a hang.
+Full checks and browser E2E use the [local resource queue](../operations/local-resources.md).
 
 Long-running checks need an observable lifecycle, particularly Docker-backed
 builds and E2E tests. If the terminal integration offers a persistent

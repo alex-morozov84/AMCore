@@ -1,7 +1,5 @@
 # Create and update a product from AMCore
 
-After an update that adds the queue, follow [Share local build and test capacity](local-resources.md) to confirm the fork shares it with other working copies.
-
 Use this guide to keep your product changes while adopting selected AMCore releases.
 An **upstream** is the original AMCore repository. Your **product** has its own repository and release policy.
 A **merge commit** records both histories, so Git can recognize changes already integrated.
@@ -242,6 +240,7 @@ confirm Actions enablement and Dependabot state during the first actual run.
    Combined edits, automatic or manual, can be selected and rewritten. A passing hook does not replace full validation.
 4. Install dependencies from the merged lockfile before running checks or committing.
    Run the target release's checks plus product tests and affected deployment/data checks.
+   If the update adds queue support, [verify the shared queue](local-resources.md#update-a-fork).
    At minimum follow [contributor checks](../../CONTRIBUTING.md#before-submitting-a-pr).
    Verify product permissions, translations, dependencies and chosen locale/Console/admin placement.
    A successful textual merge does not prove the result works. Rehearse database changes as described below.

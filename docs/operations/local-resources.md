@@ -2,7 +2,8 @@
 
 On macOS and Linux, AMCore and updated forks share a queue for heavy local
 commands. The queue allows one operation at a time by default. An operation
-such as a full build can run several child tasks under its slot.
+such as a full build can run several child tasks under its slot. Before a heavy
+command starts, the queue checks recent load, even if a slot is free.
 
 Install workspace dependencies in each working copy before using the pnpm
 entry points. The queue starts when the package script starts.
@@ -10,14 +11,21 @@ entry points. The queue starts when the package script starts.
 1. Start a build or test from the project root using its normal command.
 2. Run `pnpm resources` in another terminal. It shows the project, working
    directory, operation ID and status. Requests take slots in registration order.
-3. Press Ctrl-C in the waiting terminal to cancel that request. Other
-   operations keep running.
+3. Leave a waiting command open. It starts automatically when a slot is free
+   and the load settles.
 
-If a local build or test takes a long time to start, check its row first.
-A waiting request has yet to start. A running request needs the command's
-own diagnostics. A recovering Docker request needs the recovery steps below.
-If there is no row, check that you used a connected command and that the
-queue is enabled.
+To cancel only your request, press Ctrl-C in its terminal. The first waiting
+row shows its last check after the first sample. A running request needs the
+command's own diagnostics. A recovering Docker request needs the recovery
+steps below. If there is no row, check that you used a connected command and
+that the queue is enabled.
+
+A stand waiting for admission may have no stand record yet. The queue checks
+load again after a stand releases its slot. If load readings are unavailable,
+the queue uses available readings and admits at most one operation at a time.
+If it reports that recovery is unconfirmed or no readings are available, check
+access to load readings in your terminal environment. Ask the owner before
+changing the shared configuration.
 
 ## Commands that use the queue
 
@@ -66,12 +74,10 @@ without admission. Before re-enabling, let commands started while disabled
 finish. GitHub Actions and build steps inside Docker use their existing
 execution paths.
 
-Keep the current limit while diagnosing an individual wait. If waits recur,
-compare the same pair of operations with limits 1 and 2. Compare elapsed time,
-CPU use and memory pressure. Coordinate the test with other local users of
-the queue. Change the shared setting with the owner's agreement.
+Keep the current limit while diagnosing an individual wait. The load check
+applies at every limit. Disabling the queue also disables its load check.
 
-WSL projects in the same Linux distribution can share its queue. Native
+WSL projects in the same Linux distribution share its queue and use guest load readings. Native
 Windows, separate WSL distributions and separate OS users have separate
 execution environments. A sandboxed terminal needs access to the shared
 directory. Use the approved launch path for that environment when access is
