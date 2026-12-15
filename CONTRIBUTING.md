@@ -59,6 +59,9 @@ on AMD64 and ARM64.
 
 Single app: `pnpm --filter api dev`, `pnpm --filter web test`, etc.
 
+For a new or substantially changed screen, apply the
+[UI/UX checklist](docs/frontend/ux-checklist.md) before development and preview.
+
 For a portal review on Mac and phone, follow the
 [owner preview procedure](docs/contributing/team-workflow.md#prepare-the-owner-preview)
 and use the same compatible HTTPS stand on both devices.

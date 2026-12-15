@@ -107,8 +107,9 @@ For a separate session, give the owner a neutral brief ready to forward.
 3. The author implements, checks and updates documentation. For consequential
    UI changes, agree the journey and presentation before implementation.
    [Prepare the owner preview](#prepare-the-owner-preview) with its URL, role,
-   safe fixture data, action and expected result. Check affected normal, empty and failure states,
-   accessibility, viewports and languages. Record what the owner accepted.
+   safe fixture data, action and expected result. Follow its first-preview check
+   budget. Cover the remaining affected states, accessibility, viewports and
+   languages before final review. Record what the owner accepted.
    Before final review, record acceptance of the preview or the owner's explicit
    decision to skip it.
 4. The reviewer [checks the whole result](#check-the-operation-in-review) at the exact
@@ -122,6 +123,30 @@ See the [plan and review example](examples/plan-and-review.md).
 
 Use this step for review in the starter and in products that use the included
 process. Follow the product's selected team process for approval and handoff.
+
+#### Before the first UI preview
+
+For a new or substantially changed screen, apply the
+[UX checklist](../frontend/ux-checklist.md) to one safe main scenario before showing
+it to the owner. Check compilation and runtime errors that prevent inspection.
+Use the same candidate and stand for both passes. Leave full suites and other
+affected paths for later. Run the applicable checks at the usual delivery stages.
+Add a check before showing only when a concrete risk prevents safe inspection.
+
+1. Give the author and reviewer the same role, starting situation and goal.
+   Each independently starts from the real entry point, reaches the visible
+   result, and examines desktop and phone screenshots. Use separate safe test
+   data when actions write. One pass per person is enough for the first preview.
+   If form behavior changed and retry is safe, include one representative error,
+   a correction and a successful retry in that scenario.
+2. The author focuses on components, composition, states and errors. The reviewer
+   focuses on whether a new user can understand the actions, navigate and avoid
+   unnecessary steps. Each records observations before they compare findings.
+3. The author fixes agreed findings and repeats the affected part before handoff.
+   If the main path changed materially, the reviewer rechecks it. Record the
+   revision, observations, fixes, checks and gaps in the existing task record.
+
+#### Preview links and handoff
 
 1. Before starting the stand, check that the working copy and commit match
    the version the owner agreed to review. Use the task's working version
