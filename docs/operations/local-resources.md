@@ -16,14 +16,17 @@ entry points. The queue starts when the package script starts.
 3. Leave a waiting command open. It starts automatically when a slot is free
    and the load settles.
 
-To cancel only your request, press Ctrl-C in its terminal. For a managed
-stand, use its [status and stop commands](local-stands.md#develop-a-configured-product)
-to check resources created before the wait. The first waiting
-row shows its last check after the first sample. A running stand can show that
-it is waiting before an upcoming phase. In that case, leave its terminal open
-and wait for the load to settle. Otherwise, check the command's own diagnostics. A recovering Docker request needs the recovery
-steps below. If there is no row, check that you used a connected command and
-that the queue is enabled.
+To cancel a foreground request, press Ctrl-C in its terminal. Resources
+created before the wait may still be running. Use the
+[`pnpm local` status and stop commands](local-stands.md#develop-a-configured-product)
+for a local stand. For a managed preview, use the
+[status and stop commands for its ID](local-stands.md#diagnose-a-slow-or-unavailable-stand).
+
+The first waiting row shows its last check after the first sample. A running
+stand can show that it is waiting before an upcoming phase. Leave its terminal
+open while load settles. Otherwise, check the command's own diagnostics.
+A recovering Docker request needs the recovery steps below. If there is no row,
+check that you used a connected command and that the queue is enabled.
 
 A stand waiting for admission may have no stand record yet. The queue checks
 load again after a stand releases its slot. If load readings are unavailable,
