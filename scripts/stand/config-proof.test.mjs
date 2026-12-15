@@ -453,7 +453,33 @@ test('preview Watch uses checkout inputs and preserves MFA replacements', async 
     assert.ok(web.ignore.includes('_app/account-security/ui/preview-adapter.ts'))
     assert.equal(stand.model.services.migrate.develop, undefined)
     assert.equal(stand.model.services.seed.develop, undefined)
-    web.path = stand.snapshot
+    const skipTypeCheck = 'AMCORE_MANAGED_WORKER_SKIP_TYPE_CHECK'
+    assert.equal(stand.model.services.worker.environment[skipTypeCheck], '1')
+    assert.equal(stand.model.services.api.environment[skipTypeCheck], undefined)
+    const nestPath = join(stand.snapshot, 'apps/api/nest-cli.json')
+    const nestSource = await readFile(nestPath, 'utf8')
+    const nest = JSON.parse(nestSource)
+    nest.compilerOptions.plugins = ['@nestjs/swagger']
+    await writeFile(nestPath, JSON.stringify(nest))
+    await configuration(stand)
+    assert.equal(stand.model.services.worker.environment[skipTypeCheck], undefined)
+    await writeFile(nestPath, nestSource)
+    const composePath = join(stand.snapshot, 'docker-compose.yml')
+    const composeSource = await readFile(composePath, 'utf8')
+    await writeFile(
+      composePath,
+      composeSource.replace(/^ {2}worker:$/m, '  worker:\n    command: [node, custom-worker.js]')
+    )
+    await configuration(stand)
+    assert.equal(stand.model.services.worker.environment[skipTypeCheck], undefined)
+    assert.deepEqual(stand.model.services.worker.command, ['node', 'custom-worker.js'])
+    await writeFile(composePath, composeSource)
+    stand.watchExpected = false
+    await configuration(stand)
+    assert.equal(stand.model.services.worker.environment[skipTypeCheck], undefined)
+    stand.watchExpected = true
+    await configuration(stand)
+    stand.model.services.web.develop.watch[0].path = stand.snapshot
     assert.throws(() => validateModel(stand), /Unexpected Watch configuration/)
   } finally {
     await rm(directory(id), { recursive: true, force: true })

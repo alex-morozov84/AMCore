@@ -41,6 +41,40 @@ const labelLines = (m, pad) =>
 const overridden = (value) =>
   `!override\n      ${stringify(value).trimEnd().replaceAll('\n', '\n      ')}`
 
+async function sharesWatchTypeCheck(m, { services }) {
+  if (!m.watchExpected || !isDeepStrictEqual(services?.api?.build, services?.worker?.build))
+    return false
+  for (const service of [services?.api, services?.worker]) {
+    const usesStockMounts = (service?.volumes ?? []).every((volume) =>
+      [
+        'local_storage:/app/uploads',
+        'geoip_data:/data/geoip',
+        'geoip_data:/data/geoip:ro',
+      ].includes(volume)
+    )
+    if (
+      service?.build?.dockerfile !== 'apps/api/Dockerfile' ||
+      service.build.context !== '.' ||
+      service.command != null ||
+      service.entrypoint != null ||
+      service.working_dir != null ||
+      !usesStockMounts
+    )
+      return false
+  }
+  const nest = await readFile(join(m.snapshot, 'apps/api/nest-cli.json'), 'utf8')
+    .then(JSON.parse)
+    .catch(() => null)
+  const options = nest?.compilerOptions
+  return Boolean(
+    !nest?.monorepo &&
+    !nest?.projects &&
+    (options?.builder === 'swc' || options?.builder?.type === 'swc') &&
+    options?.typeCheck === true &&
+    (options.plugins === undefined || (Array.isArray(options.plugins) && !options.plugins.length))
+  )
+}
+
 export async function configuration(m) {
   assertOrganizationSetupFixture(m)
   const db = `postgresql://amcore:${m.dbPassword}@postgres:5432/amcore`
@@ -98,13 +132,19 @@ export async function configuration(m) {
       TELEGRAM_BOT_TOKEN: '<fake-preview-token>',
       TELEGRAM_API_BASE_URL: 'http://notification-provider:8099',
     })
+  const base = parse(await readFile(join(m.snapshot, 'docker-compose.yml'), 'utf8'))
+  const workerUsesApiTypeCheck = await sharesWatchTypeCheck(m, base)
   const environments = {
     postgres: { POSTGRES_USER: 'amcore', POSTGRES_DB: 'amcore', POSTGRES_PASSWORD: m.dbPassword },
     redis: {},
     migrate: { DATABASE_URL: db, E2E_DATABASE_URL: db },
     seed: { DATABASE_URL: db },
     api: { ...app, PROCESS_ROLE: 'web' },
-    worker: { ...app, PROCESS_ROLE: 'worker' },
+    worker: {
+      ...app,
+      PROCESS_ROLE: 'worker',
+      ...(workerUsesApiTypeCheck && { AMCORE_MANAGED_WORKER_SKIP_TYPE_CHECK: '1' }),
+    },
     web: {
       ...(m.fixtureProfile === 'passkeys-user' && { PASSKEYS_CONFIGURED: 'true' }),
       FRONTEND_URL: m.origins.product,
@@ -229,7 +269,6 @@ export async function configuration(m) {
     if (service === 'api' && usesOAuthFixture(m))
       yaml += `    volumes:\n      - ${JSON.stringify(`${m.snapshot}/docker/testing/apple-oidc.mjs:/app/fixtures/apple-oidc.mjs:ro`)}\n`
   }
-  const base = parse(await readFile(join(m.snapshot, 'docker-compose.yml'), 'utf8'))
   if (m.fixtureProfile === 'notification-work') base.volumes.notification_provider_data = {}
   yaml += stringify({
     networks: { default: { labels: labels(m) } },

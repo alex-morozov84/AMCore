@@ -20,6 +20,7 @@ versions they name. For current source-update instructions, see
   user queue and `pnpm resources`. Commands wait during system pressure and start when load settles.
 - Public UI design guidance, independent scenario checks before owner previews,
   and a template for a fork's design decisions.
+- Managed Watch shares API type diagnostics across the API and worker in the standard SWC setup.
 
 ## [0.14.0] - 2026-12-13
 

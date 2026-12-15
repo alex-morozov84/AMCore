@@ -77,7 +77,8 @@ RUN groupadd --system --gid 1001 nodejs && \
 USER nestjs
 WORKDIR /app/apps/api
 RUN corepack install && pnpm --version
-CMD ["sh", "-c", "pnpm --filter @amcore/shared build && exec pnpm --filter api exec nest start --watch --no-shell"]
+# The paired managed Watch API checks the same project for both roles.
+CMD ["sh", "-c", "if [ \"$AMCORE_MANAGED_WORKER_SKIP_TYPE_CHECK\" = 1 ]; then set -- --no-type-check; fi; pnpm --filter @amcore/shared build && exec pnpm --filter api exec nest start --watch --no-shell \"$@\""]
 
 FROM source AS build
 ARG BUILD_SOURCE_COMMIT
