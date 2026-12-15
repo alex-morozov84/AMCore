@@ -329,8 +329,9 @@ before rollout. Do not change API/worker role defaults to satisfy image checks.
   the capability boundary applies, and do not add marker imports to ordinary
   universal modules.
 - **Frontend usability:** before designing or materially changing a user journey,
-  read and apply `docs/frontend/ux-checklist.md`. Check it again before owner
-  preview; record the pattern choice, actual checks and gaps in task evidence.
+  apply [amcore-ui-design](.agents/skills/amcore-ui-design/SKILL.md) before
+  development and before owner preview. Its [UX checklist](docs/frontend/ux-checklist.md)
+  defines the design checks and evidence.
 - For new screens, layout changes and data connections, apply
   [Loading skeletons](docs/frontend/architecture-and-conventions.md#loading-skeletons).
 - **Frontend interaction patterns:** read

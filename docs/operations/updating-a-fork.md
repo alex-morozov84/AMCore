@@ -355,6 +355,11 @@ sessions end. Verify the default and custom placement if you serve both.
 | Identity and settings     | Preserve product identity, original provenance, team process and queue references, Git workflow policy, locales, Console mode/alias and product-admin host/path. Regenerate edge mappings from the retained settings                            |
 | README and releases       | Keep product identity/introduction in README. Leave root CHANGELOG.md AMCore-owned and unedited by the product; put product notes in a separate named file such as PRODUCT-CHANGELOG.md. Product package version is not an upstream sync marker |
 
+Keep the product's root `DESIGN.md` when updating AMCore. If upstream changes
+the [template](../frontend/examples/DESIGN.template.md), review its changes separately.
+After merging, compare the product file against the pre-update version. Apply
+changes to the product's design decisions after owner agreement.
+
 Keep product contributor instructions and the PR template aligned with the separate product notes file.
 Do not resolve an ambiguous identity, permission or data conflict by taking an entire side.
 

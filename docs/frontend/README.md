@@ -36,7 +36,7 @@
 
 - Connecting administration to a product → [Adoption recipes and custom styling](../product-admin/adoption.md)
 
-- Designing or reviewing a user journey → [Short UI/UX checklist](./ux-checklist.md)
+- Designing or reviewing a user journey → [UI/UX checklist](./ux-checklist.md). To record decisions in a fork, use the [DESIGN.md template](./examples/DESIGN.template.md)
 
 [Organization creation and initial setup](../product-admin/organization-establishment.md) — ready and headless journeys, recovery and fixed shops.
 
