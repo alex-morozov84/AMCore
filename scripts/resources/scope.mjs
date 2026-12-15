@@ -38,11 +38,13 @@ function admissionState(db, id) {
   const { enabled, limit, limitSource } = settings()
   const items = rows(db)
   const waiting = items.filter((row) => row.state === 'waiting')
+  const index = waiting.findIndex((row) => row.id === id)
   return {
     enabled,
     limit,
     limitSource,
-    position: waiting.findIndex((row) => row.id === id) + 1,
+    position: index + 1,
+    request: waiting[index],
     occupied: items.length - waiting.length,
     recovering: items.some((row) => row.state === 'recovering'),
   }
@@ -62,7 +64,8 @@ function tryGrant(db, id, pressure, checkedAt) {
 }
 
 function reportWait(db, id, label, state, reason, first) {
-  const { position, occupied, limit, limitSource, recovering } = state
+  const { position, occupied, limit, limitSource, recovering, request } = state
+  const elapsed = Math.max(0, Math.floor((Date.now() - request.time) / 1000))
   const warning = recovering ? ' Docker recovery pending.' : ''
   const setup = first
     ? ` Shared limit: ${limit} (${limitSource}). Settings: ${directory}/config.json.`
@@ -73,7 +76,7 @@ function reportWait(db, id, label, state, reason, first) {
       id
     )
   console.error(
-    `${label}: waiting for resources (${position} in line, ${occupied}/${limit} occupied).${warning} ${reason}. Use pnpm resources.${setup}`
+    `${label}: waiting for resources (${position} in line, ${occupied}/${limit} occupied, ${elapsed}s). Project: ${request.project}.${warning} ${reason}. Use pnpm resources.${setup}`
   )
 }
 

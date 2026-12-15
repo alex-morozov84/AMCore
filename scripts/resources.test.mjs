@@ -329,6 +329,6 @@ test('Mac pressure and swap cannot clear each other after a sensor is lost', asy
   await degraded.check()
   assert.deepEqual(await degraded.check(), {
     ready: true,
-    reason: 'limited load data; one slot available',
+    reason: 'limited load data; effective limit 1',
   })
 })

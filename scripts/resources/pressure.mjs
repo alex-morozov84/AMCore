@@ -136,7 +136,7 @@ export function createPressureGate(sample = samplePressure, now = () => performa
         return { reason: reason || 'load data unavailable' }
       }
       if (recovering && ++recovered < 3) return { reason: 'checking that load has settled' }
-      return { ready: true, reason: complete ? '' : 'limited load data; one slot available' }
+      return { ready: true, reason: complete ? '' : 'limited load data; effective limit 1' }
     },
   }
 }
