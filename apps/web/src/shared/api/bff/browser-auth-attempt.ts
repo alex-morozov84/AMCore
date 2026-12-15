@@ -42,6 +42,7 @@ const base = z
     browser: browserRevisionSchema,
     expiresAt: z.number().int().positive(),
     cancelled: z.boolean().optional(),
+    passwordSignIn: z.literal(true).optional(),
     consoleEntry: z
       .object({ locale: z.enum(SERVED_LOCALES), proof: browserReturnProofSchema.optional() })
       .strict()

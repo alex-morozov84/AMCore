@@ -142,6 +142,28 @@ it('accepts only a fully completed source flow as 204', async () => {
   expect(result.status).toBe(204)
   expect(fetchMock).not.toHaveBeenCalled()
 })
+
+it('starts only the requested second-factor flow with the command window', async () => {
+  const pending = {
+    kind: 'proof_required' as const,
+    flowBinding: crypto.randomUUID(),
+    expiresAt: new Date(Date.now() + 60000).toISOString(),
+    requiredProofs: ['second_factor' as const],
+  }
+  vi.mocked(startSourceReauthentication).mockResolvedValue(pending)
+  const input = request({ proofWindowSeconds: 120 })
+
+  const response = await handleConsoleStepUp(input)
+
+  expect(response.status).toBe(202)
+  expect(await response.json()).toEqual(pending)
+  expect(startSourceReauthentication).toHaveBeenCalledWith(
+    input,
+    { token: 'access-token', bindingHeaders: {} },
+    120
+  )
+  expect(fetchMock).not.toHaveBeenCalled()
+})
 it('never reports malformed successful upstream bodies as completed', async () => {
   fetchMock.mockResolvedValue(jsonResponse({ unexpected: true }, 200))
   expect((await handleConsoleStepUp(request())).status).toBe(503)

@@ -1,9 +1,17 @@
 'use client'
 
+import { useSyncExternalStore } from 'react'
 import { useTranslations } from 'next-intl'
-import { type LoginInput, loginSchema } from '@amcore/shared'
+import { AuthErrorCode, type LoginInput, loginSchema } from '@amcore/shared'
 
+import { getErrorCode } from '@/shared/api/errors'
 import { useLocalizedForm } from '@/shared/hooks'
+import {
+  passkeyRetryFocus,
+  passkeyWasDismissed,
+  supportsPasskeys,
+} from '@/shared/lib/passkey-browser'
+import { usePasskeyFeature } from '@/shared/lib/passkey-feature'
 import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
 import { Button } from '@/shared/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/shared/ui/form'
@@ -15,15 +23,37 @@ import { useConsoleLogin } from '../model/use-console-login'
 export function ConsoleLoginForm() {
   const passwordT = useTranslations('common')
   const t = useTranslations('console')
+  const passkeys = usePasskeyFeature()
+  const ready = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false
+  )
+  const supported = ready && passkeys && supportsPasskeys()
   const form = useLocalizedForm<LoginInput>(loginSchema, {
     defaultValues: { email: '', password: '' },
   })
-  const { mutate, isPending, error } = useConsoleLogin(form.setError)
+  const { mutate, isPending, error, variables } = useConsoleLogin(form.setError)
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit((data) => mutate(data))} noValidate className="space-y-4">
-        <ApiErrorAlert error={error} />
+      <form
+        method="post"
+        onSubmit={form.handleSubmit((data) => {
+          if (ready && !isPending) mutate(data)
+        })}
+        noValidate
+        className="space-y-4"
+      >
+        {passkeyWasDismissed(error) ? (
+          <p role="status">{t('passkeyTryAgain')}</p>
+        ) : variables &&
+          'passkey' in variables &&
+          getErrorCode(error) === AuthErrorCode.INVALID_CREDENTIALS ? (
+          <p role="alert">{t('passkeyRejected')}</p>
+        ) : (
+          <ApiErrorAlert error={error} />
+        )}
         <FormField
           control={form.control}
           name="email"
@@ -55,9 +85,26 @@ export function ConsoleLoginForm() {
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full" disabled={isPending}>
+        <Button type="submit" className="w-full" disabled={!ready || isPending}>
           {isPending ? t('signingIn') : t('signIn')}
         </Button>
+        {ready && passkeys && !supported && (
+          <p className="text-sm text-muted-foreground">{t('passkeyUnavailable')}</p>
+        )}
+        {supported && (
+          <Button
+            type="button"
+            className="w-full"
+            variant="outline"
+            disabled={isPending}
+            focusableWhenDisabled={isPending && !!variables && 'passkey' in variables}
+            onClick={(event) =>
+              mutate({ passkey: true }, { onError: passkeyRetryFocus(event.currentTarget) })
+            }
+          >
+            {t('passkeySignIn')}
+          </Button>
+        )}
       </form>
     </Form>
   )

@@ -28,6 +28,8 @@
 
 ## Start here
 
+- Enabling passkeys or replacing the portal home page → [Keep the setup suggestion](../auth/passkeys.md#keep-the-setup-suggestion-on-your-home-page)
+
 - Adding a photo picker → [Photo attachments and camera capture](./photo-attachments.md)
 
 - Auditing loaded pages and opening Lighthouse reports → [Automatic audits](./testing.md#lighthouse-audits)

@@ -72,13 +72,15 @@ async function post(
 /** Private continuation is bound to the selected vault, original family, browser generation and anchor. */
 export async function startSourceReauthentication(
   request: Request,
-  source: MfaSourceSession
+  source: MfaSourceSession,
+  proofWindowSeconds?: number
 ): Promise<MfaStepUpPending> {
   if (!source.sourceFingerprint) throw changedBrowserContext()
   const result = mfaSessionFlowResultSchema.parse(
     await post(request, source, 'session-flow', {
       purpose: 'reauthenticate',
       operationId: randomUUID(),
+      proofWindowSeconds,
     })
   )
   if (result.kind === 'limited')

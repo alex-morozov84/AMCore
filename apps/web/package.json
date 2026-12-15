@@ -29,6 +29,7 @@
     "@radix-ui/react-label": "^2.1.17",
     "@radix-ui/react-slot": "^1.5.0",
     "@redis/client": "^6.3.1",
+    "@simplewebauthn/browser": "14.2.0",
     "@tanstack/react-query": "^5.108.3",
     "@tanstack/react-table": "^9.3.1",
     "bowser": "^2.15.1",

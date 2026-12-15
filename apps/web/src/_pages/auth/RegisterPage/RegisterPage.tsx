@@ -2,15 +2,21 @@ import { useTranslations } from 'next-intl'
 
 import { OAuthSection } from '@/features/auth-oauth'
 import { RegisterForm } from '@/features/auth-register'
+import { PasskeySignup } from '@/features/passkey-mail'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { RouteProgressLink } from '@/shared/ui/route-progress-link'
 
 interface RegisterPageProps {
   oauthProviders: string[]
   publicSignupEnabled?: boolean | null
+  passkeySignup?: boolean
 }
 
-export function RegisterPage({ oauthProviders, publicSignupEnabled = true }: RegisterPageProps) {
+export function RegisterPage({
+  oauthProviders,
+  publicSignupEnabled = true,
+  passkeySignup = false,
+}: RegisterPageProps) {
   const t = useTranslations('auth')
 
   return (
@@ -25,7 +31,7 @@ export function RegisterPage({ oauthProviders, publicSignupEnabled = true }: Reg
         {publicSignupEnabled === true ? (
           <>
             <OAuthSection providers={oauthProviders} />
-            <RegisterForm />
+            {passkeySignup ? <PasskeySignup /> : <RegisterForm />}
           </>
         ) : (
           <p role="status" className="text-sm text-muted-foreground">

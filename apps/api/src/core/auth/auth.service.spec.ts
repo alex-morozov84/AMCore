@@ -66,6 +66,7 @@ describe('AuthService', () => {
     email: 'test@example.com',
     emailCanonical: 'test@example.com',
     emailVerified: false,
+    passkeyRegistration: false,
     passwordHash: 'hashed-password-123',
     name: 'Test User',
     avatarKey: null,
@@ -1031,6 +1032,7 @@ describe('AuthService', () => {
         mockTokenManager.consumeLocked.mockRejectedValue(
           new AppException('Invalid token', 401, AuthErrorCode.TOKEN_INVALID)
         )
+      mockCtx.prisma.user.findUniqueOrThrow.mockResolvedValue(mockUser)
       mockCtx.prisma.user.update.mockResolvedValue(mockUser)
       mockCtx.prisma.$queryRaw.mockResolvedValue([{ now: new Date() }])
       mockCtx.prisma.mfaAccount.upsert.mockResolvedValue({

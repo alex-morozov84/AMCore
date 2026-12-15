@@ -13,7 +13,7 @@ const event = z
     origin,
   })
   .strict()
-const primary = event.extend({ method: z.literal('password') }).strict()
+const primary = event.extend({ method: z.enum(['password', 'passkey']) }).strict()
 const secondFactor = event
   .extend({
     method: z.enum(['totp', 'recovery_code']),
@@ -36,6 +36,7 @@ export interface ProofResolution {
   sourceFamilyId: string | null
   source: (MfaEvidence & { id: string; primaryMethod: string }) | null
   codeGeneration: number
+  allowPasskey?: boolean
 }
 
 /** Family references are reevaluated ONLY against the exact locked source F. */
@@ -51,14 +52,20 @@ export function resolveFlowProofs(data: unknown, scope: ProofResolution): MfaEvi
   const parsed = flowProofsSchema.safeParse(data)
   if (!parsed.success) return result
   const { primary: password, secondFactor: factor } = parsed.data
-  if (password?.origin.kind === 'flow' && password.origin.flowId === scope.flowId) {
+  if (
+    password?.origin.kind === 'flow' &&
+    password.origin.flowId === scope.flowId &&
+    (password.method === 'password' || scope.allowPasskey === true)
+  ) {
     result.primaryAt = new Date(password.verifiedAt)
     result.primaryProofId = password.eventId
   } else if (
     password?.origin.kind === 'family' &&
     password.origin.familyId === scope.sourceFamilyId &&
     scope.source?.id === scope.sourceFamilyId &&
-    scope.source?.primaryMethod === 'password'
+    scope.source?.primaryMethod === password.method &&
+    (password.method === 'password' ||
+      (scope.allowPasskey === true && password.eventId === scope.source.primaryProofId))
   ) {
     result.primaryAt = scope.source.primaryAt
     result.primaryProofId = scope.source.primaryProofId

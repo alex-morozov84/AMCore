@@ -4,6 +4,7 @@ import { type MfaStatus } from '@amcore/shared'
 
 import { AppException, ServiceUnavailableException } from '../../../common/exceptions/index.js'
 import { PrismaService } from '../../../prisma/index.js'
+import { currentFamilyPasskey } from '../passkeys/passkey-policy.js'
 
 import { accountRequiresMfa } from './mfa-account-policy.js'
 import { type FlowRequest, lockMfaFlow } from './mfa-flow-lock.js'
@@ -49,6 +50,9 @@ export class MfaFlowStatusService {
           sourceFamilyId: flow.sourceFamilyId,
           source,
           codeGeneration: account.codeGeneration,
+          allowPasskey:
+            flow.purpose === 'login' ||
+            (flow.purpose === 'reauthenticate' && (await currentFamilyPasskey(tx, source))),
         })
         const remainingCodes = await tx.mfaRecoveryCode.count({
           where: { userId: flow.userId, generation: account.codeGeneration, consumedAt: null },

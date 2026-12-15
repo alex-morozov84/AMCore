@@ -1,3 +1,4 @@
+import { PortalPasskeySuggestionMount } from '@/_app/dashboard'
 import { DashboardPage } from '@/_pages/dashboard'
 import { requireSession } from '@/shared/api/bff/dal'
 import { sessionAdmission } from '@/shared/ui/session-admission.server'
@@ -20,5 +21,9 @@ export default async function Dashboard() {
   if (!access.admitted) return access.fallback
   const { user } = access.session
 
-  return <DashboardPage userName={user.name} />
+  return (
+    <DashboardPage userName={user.name}>
+      <PortalPasskeySuggestionMount user={user} />
+    </DashboardPage>
+  )
 }

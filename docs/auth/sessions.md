@@ -434,8 +434,10 @@ historical token row. Refresh can rotate or remove that old row without losing
 the family's proof. A signed family ID never selects another family's proof;
 revocation, expiry, version and browser checks still apply.
 
-Protected-account admission uses the exact current family's password
-and second-factor proof times instead. Each must satisfy the route window, capped
+Protected-account admission uses the exact current family's primary and second-factor proof times.
+When [Passkeys](passkeys.md) are enabled, a Passkey can supply the browser's primary proof.
+Revocation without session termination leaves the published family open and removes the
+revoked key's use as fresh proof. Each must satisfy the route window, capped
 at ten minutes. A fresh committed backup-code proof can satisfy the second factor
 without consuming another code. Missing proof types appear in
 `details.requiredProofs`; a fresh legacy password timestamp cannot replace them.

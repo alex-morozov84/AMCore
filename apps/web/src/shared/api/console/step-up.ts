@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { AuthErrorCode, mfaStepUpCommandSchema, stepUpSchema } from '@amcore/shared'
+import { z } from 'zod'
 
 import { apiErrorResponse, zodValidationErrors } from '@/shared/api/bff/api-error-response'
 import { authFailureResponse } from '@/shared/api/bff/auth-failure-response'
@@ -18,6 +19,9 @@ import { isConsoleRequestOriginTrusted, resolveConsoleAccessToken } from './auth
 
 import 'server-only'
 
+const proofWindow = z.number().int().min(1).max(600)
+const passwordCommand = stepUpSchema.extend({ proofWindowSeconds: proofWindow.optional() })
+const factorCommand = z.object({ proofWindowSeconds: proofWindow }).strict()
 const API_URL = getBackendBaseUrl()
 
 function originRejected(request: Request): Response {
@@ -39,8 +43,9 @@ export async function handleConsoleStepUp(request: Request): Promise<Response> {
     return apiErrorResponse(request, { statusCode: 400, message: 'Invalid step-up command' })
   const body = await readContextJson(request.body, 2048).catch(() => null)
   const proof = mfaStepUpCommandSchema.safeParse(body)
-  const parsed = stepUpSchema.safeParse(body)
-  if (!parsed.success && !proof.success) {
+  const parsed = passwordCommand.safeParse(body)
+  const factor = factorCommand.safeParse(body)
+  if (!parsed.success && !proof.success && !factor.success) {
     return apiErrorResponse(request, {
       statusCode: 400,
       message: 'Validation failed',
@@ -48,13 +53,16 @@ export async function handleConsoleStepUp(request: Request): Promise<Response> {
     })
   }
 
-  return withRedisRequestDeadline(request.signal, 10000, () => stepUp(request, parsed, proof))
+  return withRedisRequestDeadline(request.signal, 10000, () =>
+    stepUp(request, parsed, proof, factor.data?.proofWindowSeconds)
+  )
 }
 
 async function stepUp(
   request: Request,
-  parsed: ReturnType<typeof stepUpSchema.safeParse>,
-  proof: ReturnType<typeof mfaStepUpCommandSchema.safeParse>
+  parsed: ReturnType<typeof passwordCommand.safeParse>,
+  proof: ReturnType<typeof mfaStepUpCommandSchema.safeParse>,
+  factorWindow?: number
 ): Promise<Response> {
   const resolved = await resolveConsoleAccessToken(request)
   if ('failure' in resolved) return resolved.failure
@@ -69,6 +77,15 @@ async function stepUp(
       return sourceFailure(request, error)
     }
   }
+  if (factorWindow !== undefined) {
+    try {
+      return NextResponse.json(await startSourceReauthentication(request, resolved, factorWindow), {
+        status: 202,
+      })
+    } catch (error) {
+      return sourceFailure(request, error)
+    }
+  }
   if (!parsed.success) throw new Error('Validated step-up command required')
 
   let upstreamResponse: Response
@@ -79,7 +96,7 @@ async function stepUp(
       {
         method: 'POST',
         headers: forwardRequestHeaders(request.headers, resolved.token, resolved.bindingHeaders),
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({ password: parsed.data.password }),
       }
     )
   } catch {
@@ -107,9 +124,12 @@ async function stepUp(
     result.kind === 'proof_required'
   ) {
     try {
-      return NextResponse.json(await startSourceReauthentication(request, resolved), {
-        status: 202,
-      })
+      return NextResponse.json(
+        await startSourceReauthentication(request, resolved, parsed.data.proofWindowSeconds),
+        {
+          status: 202,
+        }
+      )
     } catch (error) {
       return sourceFailure(request, error)
     }

@@ -12,6 +12,11 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Added
+
+- Optional [Passkeys](docs/auth/passkeys.md) for browser sign-in, registration,
+  account recovery, and sensitive-action confirmation.
+
 ## [0.14.0] - 2026-12-13
 
 ### Updating an existing fork

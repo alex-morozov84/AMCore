@@ -83,10 +83,11 @@ export class MfaAuthorityReader {
       return { kind: 'denied', reason: 'account_missing' }
     if (claims.fid !== undefined && (typeof claims.fid !== 'string' || !claims.fid))
       return { kind: 'denied', reason: 'session_changed' }
-    const projection = await readMfaPrimaryProjection(this.prisma, {
-      userId: claims.sub,
-      familyId: claims.fid,
-    })
+    const projection = await readMfaPrimaryProjection(
+      this.prisma,
+      { userId: claims.sub, familyId: claims.fid },
+      windowSec !== undefined
+    )
     return this.admitProjection(projection, claims, binding, windowSec)
   }
 
@@ -130,11 +131,15 @@ export class MfaAuthorityReader {
       const version = user.mfaAccount?.securityVersion ?? 0
       if (!liveFamily(family, claims.sub, version, now) || claims.securityVersion !== version)
         return { kind: 'denied', reason: 'session_changed' }
+      const evidence =
+        family!.primaryMethod === 'passkey' && !family!.passkeyCurrent
+          ? { ...family!, primaryAt: null, primaryProofId: null }
+          : family!
       return {
         ...admission,
         requiredProofs: protectedAccount
-          ? requiredMfaProofs(family!, user.mfaFactor!.version, now, windowSec)
-          : requiredPrimaryProofs(family!, now, windowSec),
+          ? requiredMfaProofs(evidence, user.mfaFactor!.version, now, windowSec)
+          : requiredPrimaryProofs(evidence, now, windowSec),
       }
     }
     return admission

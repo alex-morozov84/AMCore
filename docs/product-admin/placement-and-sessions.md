@@ -114,6 +114,9 @@ Google, GitHub and Apple methods can sign in existing accounts. An ordinary admi
 OAuth login cannot silently create a new account. Telegram remains link-only.
 Provider callbacks and email destinations follow the selected frontend; see
 [OAuth](../auth/oauth.md) and [invitations](../auth/invites.md).
+[Passkeys](../auth/passkeys.md#turn-on-passkeys) use the portal RP ID in path mode.
+A separate administration host can use its own RP ID or explicitly share a parent
+domain with the portal. The exact origins and separate host sessions still apply.
 
 External sign-in briefly shows “Completing sign-in…” and continues automatically.
 Continue also works without JavaScript. The completion document keeps the chosen

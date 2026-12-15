@@ -20,6 +20,7 @@ export async function preview(m, profile = 'default') {
     'client-ip',
     'account-mfa-ui',
     'user',
+    'passkeys-user',
     'organization',
     'organization-roles',
     'organization-creation',
@@ -77,9 +78,18 @@ export async function preview(m, profile = 'default') {
     // The disposable database gets the operator MFA protocol before any account signs in.
     await prepareOperatorMfa(m)
     // UI simulation needs only USER; prepared protocol must refuse operator login.
-    await fixtureAccounts(m, api, profile === 'account-mfa-ui' ? 'user' : profile)
+    await fixtureAccounts(
+      m,
+      api,
+      ['account-mfa-ui', 'passkeys-user'].includes(profile) ? 'user' : profile
+    )
+    let passkeyProbe
+    if (profile === 'passkeys-user') {
+      const { preparePasskeyPreview } = await import('./passkey-preview.mjs')
+      passkeyProbe = await preparePasskeyPreview(m, api)
+    }
     const accounts = m.accounts.filter(
-      (account) => profile !== 'account-mfa-ui' || account.role === 'USER'
+      (account) => !['account-mfa-ui', 'passkeys-user'].includes(profile) || account.role === 'USER'
     )
     if (profile === 'organization-establishment') {
       const { executeSetupCommand } = await import('./setup-command.mjs')
@@ -155,7 +165,7 @@ export async function preview(m, profile = 'default') {
         await context.close()
       }
     }
-    for (const account of accounts) {
+    for (const account of passkeyProbe ? [passkeyProbe] : accounts) {
       const existing = await sql(
         m,
         `SELECT id || ':' || "systemRole" FROM core.users WHERE "emailCanonical" = :'email';`,
@@ -244,6 +254,10 @@ export async function preview(m, profile = 'default') {
             await aiRunControlPreview(page, m)
           }
         }
+        if (profile === 'passkeys-user' && account.role === 'USER') {
+          const { inspectPasskeyPreview } = await import('./passkey-preview.mjs')
+          await inspectPasskeyPreview(page, m, account, SERVED_LOCALES)
+        }
         if (profile === 'account-mfa-ui' && account.role === 'USER') {
           const { accountMfaPreview } = await import('./account-mfa-preview.mjs')
           await accountMfaPreview(page, m)
@@ -277,7 +291,7 @@ export async function preview(m, profile = 'default') {
         `Members: ${m.origins.product}${m.localePrefix}/organizations/${m.organization.id}/members`
       )
     let scenario = 'login, inspect current changes'
-    if (profile !== 'account-mfa-ui') scenario += ' and Console access'
+    if (!['account-mfa-ui', 'passkeys-user'].includes(profile)) scenario += ' and Console access'
     console.log(`Scenario: ${scenario}. Stop: pnpm stand down --id ${m.id}`)
   } finally {
     endInvocation(m)

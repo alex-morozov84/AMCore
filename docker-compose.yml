@@ -90,6 +90,7 @@ x-app-env: &app-env
   DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql://amcore:amcore@postgres:5432/amcore}
   REDIS_URL: ${COMPOSE_REDIS_URL:-redis://redis:6379}
   # Dev-only secret; production requires a real value >= 32 chars (ADR-029/040).
+  PASSKEYS_CONFIGURED: ${PASSKEYS_CONFIGURED:-false}
   AUTH_PUBLIC_SIGNUP_ENABLED: ${AUTH_PUBLIC_SIGNUP_ENABLED:-true}
   ORG_SELF_SERVICE_CREATION_ENABLED: ${ORG_SELF_SERVICE_CREATION_ENABLED:-true}
   # Secret-bearing invitations use direct email; all backend roles need matching mail/link settings.
@@ -396,6 +397,7 @@ services:
       API_URL: ${API_URL:-http://api:5002}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3002}
       PRODUCT_ADMIN_ORIGIN: ${PRODUCT_ADMIN_ORIGIN:-}
+      PASSKEYS_CONFIGURED: ${PASSKEYS_CONFIGURED:-false}
       WEB_FRONTEND_CONTEXT_KEY: ${WEB_FRONTEND_CONTEXT_KEY:-}
       # BFF session vault (ADR-068) — required for authenticated flows, not
       # just the API. Same COMPOSE_REDIS_URL override as `x-app-env` above.

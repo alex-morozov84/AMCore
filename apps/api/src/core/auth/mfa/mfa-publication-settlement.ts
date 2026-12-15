@@ -1,4 +1,5 @@
 import type { Prisma } from '../../../generated/prisma/client.js'
+import type { PasskeyEvents } from '../passkeys/passkey-events.service.js'
 
 import { consumeReturnPublication } from './browser-return-transition.js'
 import { lockPublication, type PublicationCommand } from './mfa-publication-authority.js'
@@ -10,12 +11,17 @@ export class PublicationExpiredDuringCommit extends Error {}
 /** One tx confirms invitation receipt AND publishes the exact family/context. Never accepts membership. */
 export async function settlePublication(
   tx: Prisma.TransactionClient,
-  command: PublicationCommand
+  command: PublicationCommand,
+  passkeys?: Pick<PasskeyEvents, 'signedIn'>
 ): Promise<{ outcome: 'published' | 'changed' | 'unavailable' }> {
   const admission = await lockPublication(tx, command)
   if (admission.kind !== 'current') return { outcome: admission.kind }
   const { flow, context, family, session, handoff, alreadyPublished, now } = admission.value
   if (alreadyPublished) return { outcome: 'published' }
+  if (family.primaryMethod === 'passkey') {
+    if (!passkeys) throw new Error('Passkey publication audit is required')
+    await passkeys.signedIn(tx, family.userId, command.operationId)
+  }
   await tx.user.update({ where: { id: family.userId }, data: { lastLoginAt: now } })
   if (handoff) {
     await tx.invitationAuthHandoff.update({

@@ -10,7 +10,7 @@ describe('permission model field grammar', () => {
       [
         Subject.User,
         Prisma.UserScalarFieldEnum,
-        ['emailCanonical', 'passwordHash', 'avatarGeneration', 'avatarKey'],
+        ['emailCanonical', 'passwordHash', 'avatarGeneration', 'avatarKey', 'passkeyRegistration'],
       ],
       [Subject.Organization, Prisma.OrganizationScalarFieldEnum, []],
       [Subject.Role, Prisma.RoleScalarFieldEnum, []],
@@ -27,5 +27,6 @@ describe('permission model field grammar', () => {
     expect(DERIVED_FIELDS[Subject.User]).toEqual(['avatarUrl'])
     expect(MODEL_FIELDS[Subject.User]).toHaveProperty('avatarUrl', 'nullableString')
     expect(MODEL_FIELDS[Subject.User]).not.toHaveProperty('avatarKey')
+    expect(MODEL_FIELDS[Subject.User]).not.toHaveProperty('passkeyRegistration')
   })
 })
