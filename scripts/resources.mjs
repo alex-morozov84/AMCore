@@ -1,4 +1,13 @@
-import { connect, prune, resolveDocker, rows, settings, transaction } from './resources/store.mjs'
+import {
+  connect,
+  directory,
+  exists,
+  prune,
+  resolveDocker,
+  rows,
+  settings,
+  transaction,
+} from './resources/store.mjs'
 import { bypass, withDockerAttempt, withResources } from './resources/scope.mjs'
 import { runCommand } from './resources/command.mjs'
 
@@ -36,15 +45,21 @@ async function main() {
         `Released resource operation ${args[0]} after accepting its uncertain Docker outcome`
       )
     } else if (action === undefined) {
-      const { enabled, limit } = settings()
-      console.log(enabled ? `Local resource limit: ${limit}` : 'Local resource queue disabled')
+      const { enabled, limit, limitSource } = settings()
+      console.log(
+        enabled
+          ? `Shared resource limit: ${limit} (${limitSource})`
+          : 'Local resource queue disabled'
+      )
+      console.log(`Settings: ${directory}/config.json`)
       let position = 0
       for (const row of rows(db)) {
         const state = row.state === 'waiting' ? `waiting #${++position}` : row.state
         const elapsed = Math.floor((Date.now() - row.time) / 1000)
         const docker = row.docker ? ' | Docker outcome unconfirmed' : ''
+        const groups = JSON.parse(row.groups).filter((pid) => exists(-pid)).length
         console.log(
-          `${state} | ${row.id} | ${row.project} | ${row.cwd} | ${row.label} | ${elapsed}s${docker}`
+          `${state} | ${row.id} | ${row.project} | ${row.cwd} | ${row.label} | ${elapsed}s | ${groups} live groups${docker}`
         )
       }
     } else throw new Error('Use pnpm resources, resources run, or resources resolve')

@@ -1,6 +1,9 @@
 # AGENTS.md
 
-Run heavy local commands through the [shared resource queue](docs/operations/local-resources.md). Use the managed entry points and inspect waits with `pnpm resources`.
+When a local build or test takes a long time to start, run `pnpm resources`.
+Check whether the operation is waiting, running or recovering before you retry.
+Use the [shared resource queue guide](docs/operations/local-resources.md) to
+diagnose delays and evaluate a different limit with the owner.
 
 [Agent development, owner previews and Playwright](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews.
 For every owner preview, prepare both computer and phone links when the screen

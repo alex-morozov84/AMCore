@@ -21,7 +21,7 @@ export function settings() {
     throw new Error(
       'Resource queue settings require a boolean enabled and a positive integer limit'
     )
-  return { enabled, limit }
+  return { enabled, limit, limitSource: Object.hasOwn(config, 'limit') ? 'configured' : 'default' }
 }
 
 export function exists(pid) {

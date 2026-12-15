@@ -13,6 +13,12 @@ entry points. The queue starts when the package script starts.
 3. Press Ctrl-C in the waiting terminal to cancel that request. Other
    operations keep running.
 
+If a local build or test takes a long time to start, check its row first.
+A waiting request has yet to start. A running request needs the command's
+own diagnostics. A recovering Docker request needs the recovery steps below.
+If there is no row, check that you used a connected command and that the
+queue is enabled.
+
 ## Commands that use the queue
 
 | Operation            | Entry points                                                                                                                                   |
@@ -60,6 +66,11 @@ without admission. Before re-enabling, let commands started while disabled
 finish. GitHub Actions and build steps inside Docker use their existing
 execution paths.
 
+Keep the current limit while diagnosing an individual wait. If waits recur,
+compare the same pair of operations with limits 1 and 2. Compare elapsed time,
+CPU use and memory pressure. Coordinate the test with other local users of
+the queue. Change the shared setting with the owner's agreement.
+
 WSL projects in the same Linux distribution can share its queue. Native
 Windows, separate WSL distributions and separate OS users have separate
 execution environments. A sandboxed terminal needs access to the shared
@@ -72,7 +83,7 @@ Run `pnpm resources` again. The queue checks if the owner and registered
 children are still running. Once those processes exit, the queue can admit
 the next operation.
 
-Docker can continue after its CLI exits. A row marked `recovering` with
+Docker builds can continue after their CLI exits. A row marked `recovering` with
 `Docker outcome unconfirmed` still consumes a slot. Check the build in its
 Docker context. If you have the build ID and builder, use
 `docker buildx history inspect --builder <builder> <build-id>` to check the
@@ -80,7 +91,8 @@ result. A missing record leaves the outcome uncertain. If a managed stand also
 requires recovery, follow [managed stand recovery](local-stands.md#target-and-cleanup-safety).
 
 After checking the build, you can explicitly accept its uncertain outcome
-and release the one listed operation. Replace the ID and reason.
+and release the one listed operation. Replace the ID and provide a reason
+of at least 10 characters.
 
 ```sh
 pnpm resources resolve <operation-id> --accept-uncertain-docker "Checked the affected Docker build"
@@ -90,6 +102,10 @@ This command includes the reason in local history. It checks that the owner
 and registered process groups have exited. The Docker outcome can still be
 uncertain when the command releases the slot. Stand records and Docker
 resources keep their own lifecycles.
+
+The Redis integration tests in the web package use disposable Testcontainers.
+Their assertion failures exit the queue like other test failures. Testcontainers
+manages the Redis containers through the test cleanup hooks and its reaper.
 
 ## Update a fork
 

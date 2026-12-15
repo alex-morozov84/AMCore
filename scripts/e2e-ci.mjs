@@ -9,7 +9,7 @@ import {
 import { laneJobMinutes } from './lib/lighthouse-deadlines.mjs'
 import { publishPlan } from './lighthouse/ci-plan.mjs'
 import { fixedBrowserProfile } from './lib/fixed-browser-profiles.mjs'
-import { spawnSync } from 'node:child_process'
+import { runCommand } from './resources/command.mjs'
 import { fileURLToPath } from 'node:url'
 import { auditPlan, auditScope } from './lib/lighthouse-plan.mjs'
 import { runIdentity } from './lighthouse/identity.mjs'
@@ -194,11 +194,10 @@ else
       const epoch = laneEpoch(process.env.AMCORE_CI_EPOCH, began)
       const status =
         lane === 'safety'
-          ? spawnSync('pnpm', ['test:stands'], {
+          ? await runCommand('pnpm', ['test:stands'], {
               cwd: root,
               env: { ...process.env, CI: 'true' },
-              stdio: 'inherit',
-            }).status
+            })
           : await browserLane(lane, epoch)
       if (lane === 'safety') {
         await mkdir(auditDirectory(lane), { recursive: true, mode: 0o700 })

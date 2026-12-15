@@ -6,6 +6,7 @@ import {
   active,
   connect,
   contextKey,
+  directory,
   discard,
   exists,
   prune,
@@ -39,7 +40,7 @@ async function waitForSlot(db, id, label) {
   for (const signal of Object.keys(signals)) process.on(signal, stop)
   try {
     while (!interrupted) {
-      const { enabled, limit } = settings()
+      const { enabled, limit, limitSource } = settings()
       const admission = transaction(db, () => {
         prune(db)
         if (!enabled) return { disabled: true }
@@ -57,8 +58,12 @@ async function waitForSlot(db, id, label) {
       if (admission.disabled) return false
       if (Date.now() >= nextNotice) {
         const warning = admission.recovering ? ' Docker recovery pending.' : ''
+        const setup =
+          nextNotice === 0
+            ? ` Shared limit: ${limit} (${limitSource}). Settings: ${directory}/config.json.`
+            : ''
         console.error(
-          `${label}: waiting for resources (${admission.position} in line, ${admission.occupied}/${limit} occupied).${warning} Use pnpm resources.`
+          `${label}: waiting for resources (${admission.position} in line, ${admission.occupied}/${limit} occupied).${warning} Use pnpm resources.${setup}`
         )
         nextNotice = Date.now() + 15000
       }

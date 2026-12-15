@@ -20,11 +20,11 @@ export function runEntry(label, execute) {
   })
 }
 
-export function runCommand(command, args) {
+export function runCommand(command, args, options) {
   const [file, argv] = groupedCommand(command, args)
   const detached = file === process.execPath && argv[0] === worker
   return new Promise((resolve, reject) => {
-    const child = spawn(file, argv, { stdio: 'inherit', detached })
+    const child = spawn(file, argv, { ...options, stdio: 'inherit', detached })
     let interrupted
     const forward = (signal) => {
       if (!detached || !child.pid || child.exitCode !== null || child.signalCode !== null) return

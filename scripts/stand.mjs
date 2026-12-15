@@ -382,8 +382,7 @@ async function execute() {
 }
 async function launch() {
   if (isMobileOwner) await registerGroup()
-  if (['up', 'preview', 'e2e'].includes(action) || (action === 'recover' && mobileIp))
-    return withResources(`stand-${action}`, execute)
+  if (['up', 'preview', 'e2e'].includes(action)) return withResources(`stand-${action}`, execute)
   return execute()
 }
 

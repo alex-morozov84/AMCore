@@ -11,7 +11,7 @@
     "test": "node ../../scripts/resources.mjs nested web-test -- pnpm run test:body",
     "test:run": "vitest run --project=unit",
     "test:coverage": "vitest run --project=unit --coverage",
-    "test:integration": "node ../../scripts/resources.mjs task --docker web-test-integration -- pnpm run test:integration:body",
+    "test:integration": "node ../../scripts/resources.mjs task web-test-integration -- pnpm run test:integration:body",
     "test:storybook": "node ../../scripts/resources.mjs task web-test-storybook -- pnpm run test:storybook:body",
     "test:e2e": "node ../../scripts/stand.mjs e2e --lane mocked",
     "test:e2e:real-stack": "node ../../scripts/stand.mjs e2e --lane real-stack",
