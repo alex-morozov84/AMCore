@@ -3,8 +3,9 @@
 On macOS and Linux, AMCore and updated forks share a queue for heavy local
 commands. The queue allows one operation at a time by default. A full build
 can run several child tasks under its slot. Before a heavy command starts,
-the queue checks recent load even if a slot is free. Running work continues
-if load rises later.
+the queue checks recent load even if a slot is free. Managed Watch also checks
+again before building Docker images and before starting application services.
+The stand keeps its slot during either wait. Work already started continues.
 
 Install workspace dependencies in each working copy before using the pnpm
 entry points. The queue starts when the package script starts.
@@ -15,9 +16,12 @@ entry points. The queue starts when the package script starts.
 3. Leave a waiting command open. It starts automatically when a slot is free
    and the load settles.
 
-To cancel only your request, press Ctrl-C in its terminal. The first waiting
-row shows its last check after the first sample. A running request needs the
-command's own diagnostics. A recovering Docker request needs the recovery
+To cancel only your request, press Ctrl-C in its terminal. For a managed
+stand, use its [status and stop commands](local-stands.md#develop-a-configured-product)
+to check resources created before the wait. The first waiting
+row shows its last check after the first sample. A running stand can show that
+it is waiting before an upcoming phase. In that case, leave its terminal open
+and wait for the load to settle. Otherwise, check the command's own diagnostics. A recovering Docker request needs the recovery
 steps below. If there is no row, check that you used a connected command and
 that the queue is enabled.
 

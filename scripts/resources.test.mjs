@@ -332,3 +332,77 @@ test('Mac pressure and swap cannot clear each other after a sensor is lost', asy
     reason: 'limited load data; effective limit 1',
   })
 })
+
+test(
+  'a stand phase waits in its current slot, resumes once and clears diagnostics',
+  { skip },
+  async (t) => {
+    const { home, start, status, eventually, waitFor, pressure, block, unblock } = await fixture(t)
+    const scope = new URL('./resources/scope.mjs', import.meta.url)
+    const script = join(home, 'phase.mjs')
+    await writeFile(
+      script,
+      `
+    import { withResources, waitForResourcePhase } from ${JSON.stringify(scope.href)}
+    import { writeFileSync, existsSync } from 'node:fs'
+    import { setTimeout as delay } from 'node:timers/promises'
+    await withResources('local-up', async () => {
+      writeFileSync('load', '')
+      await waitForResourcePhase('service startup', new AbortController().signal)
+      writeFileSync('phase-started', '')
+      while (!existsSync('phase-started.stop')) await delay(25)
+    })
+  `
+    )
+    const operation = start([], { script })
+    await eventually(async () =>
+      /running .*local-up.*waiting before service startup: high CPU load/.test(await status())
+    )
+    const second = block('another-project')
+    await eventually(async () => /waiting #1 .*another-project/.test(await status()))
+    await assert.rejects(access(join(home, 'phase-started')))
+    await rm(pressure)
+    await waitFor('phase-started')
+    assert.doesNotMatch(await status(), /waiting before service startup/)
+    await assert.rejects(access(join(home, 'another-project')))
+    await unblock('phase-started')
+    assert.equal((await operation.result).code, 0)
+    await waitFor('another-project')
+    await unblock('another-project')
+    assert.equal((await second.result).code, 0)
+  }
+)
+
+test('cancelling the Docker phase cannot create a pending Docker attempt', { skip }, async (t) => {
+  const { home, start, status, eventually } = await fixture(t)
+  const scope = new URL('./resources/scope.mjs', import.meta.url)
+  const standProcess = new URL('./stand/process.mjs', import.meta.url)
+  const script = join(home, 'cancel-phase.mjs')
+  await writeFile(
+    script,
+    `
+    import { withResources, waitForResourcePhase, withDockerAttempt } from ${JSON.stringify(scope.href)}
+    import { requestCancellation, standCancellationSignal } from ${JSON.stringify(standProcess.href)}
+    import { writeFileSync } from 'node:fs'
+    process.once('SIGINT', () => { requestCancellation(); process.exitCode = 130 })
+    try {
+      await withResources('local-up', async () => {
+        writeFileSync('load', '')
+        const signal = standCancellationSignal()
+        await waitForResourcePhase('Docker build', signal)
+        await withDockerAttempt(() => writeFileSync('spawned-build', ''), signal)
+      })
+    } catch (error) {
+      if (!standCancellationSignal().aborted) throw error
+    }
+  `
+  )
+  const operation = start([], { script })
+  await eventually(async () =>
+    /running .*local-up.*waiting before Docker build/.test(await status())
+  )
+  operation.child.kill('SIGINT')
+  assert.equal((await operation.result).code, 130)
+  assert.doesNotMatch(await status(), /running|recovering|Docker outcome unconfirmed/)
+  await assert.rejects(access(join(home, 'spawned-build')))
+})

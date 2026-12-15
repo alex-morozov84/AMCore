@@ -17,7 +17,7 @@ versions they name. For current source-update instructions, see
 - Optional [Passkeys](docs/auth/passkeys.md) for browser sign-in, registration,
   account recovery, and sensitive-action confirmation.
 - Coordinate heavy local builds and tests across AMCore projects with a shared
-  user queue and `pnpm resources`. Commands wait during system pressure and start when load settles.
+  user queue and `pnpm resources`. Commands wait during system pressure, including before managed Watch builds and service startup.
 - Public UI design guidance, independent scenario checks before owner previews,
   and a template for a fork's design decisions.
 - Managed Watch shares API type diagnostics across the API and worker in the standard SWC setup.

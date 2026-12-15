@@ -35,9 +35,10 @@ export function cleanEnvironment(extra = {}, source = process.env) {
 
 export const children = new Set()
 let journal
-let cancelled = false
+let cancellation = new globalThis.AbortController()
+export const standCancellationSignal = () => cancellation.signal
 export const requestCancellation = () => {
-  cancelled = true
+  cancellation.abort(new Error('Stand interrupted'))
 }
 // Monotonic count of signals this process delivered to managed process groups. Unlike the
 // cancellation flag it is never reset, so a caller can tell whether anything was signalled
@@ -45,7 +46,7 @@ export const requestCancellation = () => {
 let signalCount = 0
 export const signalsSent = () => signalCount
 export const allowCleanup = () => {
-  cancelled = false
+  cancellation = new globalThis.AbortController()
 }
 export function setJournal(path) {
   journal = path
@@ -91,7 +92,8 @@ export function run(
     const deadlineSignal = globalThis.AbortSignal.timeout(processDeadline - Date.now())
     signal = signal ? globalThis.AbortSignal.any([signal, deadlineSignal]) : deadlineSignal
   }
-  if (cancelled) return Promise.reject(new Error('Stand interrupted; new subprocess refused'))
+  if (cancellation.signal.aborted)
+    return Promise.reject(new Error('Stand interrupted; new subprocess refused'))
   return new Promise((resolve, reject) => {
     const [file, argv] = groupedCommand(command, args)
     const child = spawn(file, argv, {

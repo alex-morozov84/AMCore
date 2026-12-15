@@ -57,8 +57,14 @@ async function main() {
         const state = row.state === 'waiting' ? `waiting #${++position}` : row.state
         const elapsed = Math.floor((Date.now() - row.time) / 1000)
         const docker = row.docker ? ' | Docker outcome unconfirmed' : ''
-        const decision = row.state === 'waiting' && row.decision ? JSON.parse(row.decision) : null
-        const lastCheck = decision ? ` | ${decision.reason} (last check ${decision.time})` : ''
+        const decision =
+          ['waiting', 'running'].includes(row.state) && row.decision
+            ? JSON.parse(row.decision)
+            : null
+        const phase = decision?.phase ? `waiting before ${decision.phase}: ` : ''
+        const lastCheck = decision
+          ? ` | ${phase}${decision.reason} (last check ${decision.time})`
+          : ''
         const groups = JSON.parse(row.groups).filter((pid) => exists(-pid)).length
         console.log(
           `${state} | ${row.id} | ${row.project} | ${row.cwd} | ${row.label} | ${elapsed}s | ${groups} live groups${docker}${lastCheck}`

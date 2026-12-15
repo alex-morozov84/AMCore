@@ -183,12 +183,71 @@ export async function registerGroup() {
   }
 }
 
-export async function withDockerAttempt(execute) {
+const standStartupLabels = ['local-up', 'stand-up', 'stand-preview']
+
+export async function waitForResourcePhase(phase, signal) {
+  const id = process.env[contextKey]
+  signal.throwIfAborted()
+  if (!id || bypass() || !settings().enabled) return
+  const db = await connect()
+  try {
+    const row = active(db, id)
+    if (!standStartupLabels.includes(row.label)) return
+    const gate = createPressureGate()
+    gate.reset()
+    const update = db.prepare(
+      "UPDATE operations SET decision = ? WHERE id = ? AND state = 'running'"
+    )
+    let reported = false
+    let previous,
+      nextNotice = 0
+    const clear = () => {
+      if (reported) update.run(null, id)
+      reported = false
+    }
+    try {
+      while (settings().enabled) {
+        signal.throwIfAborted()
+        const { ready, reason: checkedReason } = await gate.check(signal)
+        const checkedAt = performance.now()
+        let reason = checkedReason
+        signal.throwIfAborted()
+        if (!settings().enabled) return
+        if (ready) {
+          clear()
+          signal.throwIfAborted()
+          if (performance.now() - checkedAt <= 1500) {
+            if (reason) console.error(`${row.label}: ${phase}: ${reason}`)
+            return
+          }
+          gate.reset()
+          reason = 'load sample expired'
+        }
+        if (reason !== previous || Date.now() >= nextNotice || !reported) {
+          update.run(JSON.stringify({ phase, reason, time: new Date().toISOString() }), id)
+          reported = true
+          console.error(`${row.label}: waiting before ${phase}. ${reason}. Use pnpm resources.`)
+          previous = reason
+          nextNotice = Date.now() + 15000
+        }
+        await delay(250, undefined, { signal })
+      }
+    } finally {
+      clear()
+    }
+  } finally {
+    db.close()
+  }
+}
+
+export async function withDockerAttempt(execute, signal) {
+  signal?.throwIfAborted()
   const id = process.env[contextKey]
   if (!id || bypass()) return execute()
   const db = await connect()
   try {
     transaction(db, () => {
+      signal?.throwIfAborted()
       active(db, id)
       db.prepare('UPDATE operations SET docker = docker + 1 WHERE id = ?').run(id)
     })
@@ -207,7 +266,7 @@ export async function releaseStandStartup() {
   try {
     transaction(db, () => {
       const row = active(db, id)
-      if (!['local-up', 'stand-up', 'stand-preview'].includes(row.label)) return
+      if (!standStartupLabels.includes(row.label)) return
       if (row.docker) throw new Error('Stand Docker work is still unconfirmed')
       discard(db, id)
     })
