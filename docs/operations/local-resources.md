@@ -9,7 +9,7 @@ entry points. The queue starts when the package script starts.
 
 1. Start a build or test from the project root using its normal command.
 2. Run `pnpm resources` in another terminal. It shows the project, working
-   directory, operation ID and status. Waiting operations show their order.
+   directory, operation ID and status. Requests take slots in registration order.
 3. Press Ctrl-C in the waiting terminal to cancel that request. Other
    operations keep running.
 
@@ -24,7 +24,8 @@ entry points. The queue starts when the package script starts.
 
 Focused lint, type checks and unit tests can run while the queue is full.
 Status, plans, cleanup and Git hooks also run independently. A managed stand
-releases its startup slot when it is ready. Watch continues running afterward.
+releases its startup slot when it is ready. For a foreground Watch, look for
+`Auto-update ready`. Watch continues running afterward.
 
 Use the wrapper when running a local Docker build directly. For a manually
 managed Compose stack, build first and start the services afterward.
@@ -52,10 +53,12 @@ filesystem that all those projects can access.
 }
 ```
 
-Use any positive whole number. A lower limit takes effect as current operations
-finish. Set `enabled` to `false` to run heavy commands without admission.
-Before re-enabling, let commands started while disabled finish. GitHub Actions
-and build steps inside Docker use their existing execution paths.
+Use any positive whole number. Waiting commands reread the settings. A higher
+limit can admit more requests. A lower limit waits for current operations to
+finish. Set `enabled` to `false` to let new and already waiting commands run
+without admission. Before re-enabling, let commands started while disabled
+finish. GitHub Actions and build steps inside Docker use their existing
+execution paths.
 
 WSL projects in the same Linux distribution can share its queue. Native
 Windows, separate WSL distributions and separate OS users have separate
@@ -71,8 +74,10 @@ the next operation.
 
 Docker can continue after its CLI exits. A row marked `recovering` with
 `Docker outcome unconfirmed` still consumes a slot. Check the build in its
-Docker context and inspect its known build results. If a managed stand also
-requires recovery, follow [managed stand recovery](local-stands.md).
+Docker context. If you have the build ID and builder, use
+`docker buildx history inspect --builder <builder> <build-id>` to check the
+result. A missing record leaves the outcome uncertain. If a managed stand also
+requires recovery, follow [managed stand recovery](local-stands.md#target-and-cleanup-safety).
 
 After checking the build, you can explicitly accept its uncertain outcome
 and release the one listed operation. Replace the ID and reason.
@@ -81,8 +86,10 @@ and release the one listed operation. Replace the ID and reason.
 pnpm resources resolve <operation-id> --accept-uncertain-docker "Checked the affected Docker build"
 ```
 
-This command includes the reason in local history. It refuses to release a
-live operation. Stand records and Docker resources keep their own lifecycles.
+This command includes the reason in local history. It checks that the owner
+and registered process groups have exited. The Docker outcome can still be
+uncertain when the command releases the slot. Stand records and Docker
+resources keep their own lifecycles.
 
 ## Update a fork
 
