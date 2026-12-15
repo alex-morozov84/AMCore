@@ -41,8 +41,8 @@ const labelLines = (m, pad) =>
 const overridden = (value) =>
   `!override\n      ${stringify(value).trimEnd().replaceAll('\n', '\n      ')}`
 
-async function sharesWatchTypeCheck(m, { services }) {
-  if (!m.watchExpected || !isDeepStrictEqual(services?.api?.build, services?.worker?.build))
+export function sharesWatchTypeCheck(watchExpected, services, nest) {
+  if (!watchExpected || !isDeepStrictEqual(services?.api?.build, services?.worker?.build))
     return false
   for (const service of [services?.api, services?.worker]) {
     const usesStockMounts = (service?.volumes ?? []).every((volume) =>
@@ -62,9 +62,6 @@ async function sharesWatchTypeCheck(m, { services }) {
     )
       return false
   }
-  const nest = await readFile(join(m.snapshot, 'apps/api/nest-cli.json'), 'utf8')
-    .then(JSON.parse)
-    .catch(() => null)
   const options = nest?.compilerOptions
   return Boolean(
     !nest?.monorepo &&
@@ -133,7 +130,12 @@ export async function configuration(m) {
       TELEGRAM_API_BASE_URL: 'http://notification-provider:8099',
     })
   const base = parse(await readFile(join(m.snapshot, 'docker-compose.yml'), 'utf8'))
-  const workerUsesApiTypeCheck = await sharesWatchTypeCheck(m, base)
+  const nestConfig = m.watchExpected
+    ? await readFile(join(m.snapshot, 'apps/api/nest-cli.json'), 'utf8')
+        .then(JSON.parse)
+        .catch(() => null)
+    : null
+  const workerUsesApiTypeCheck = sharesWatchTypeCheck(m.watchExpected, base.services, nestConfig)
   const environments = {
     postgres: { POSTGRES_USER: 'amcore', POSTGRES_DB: 'amcore', POSTGRES_PASSWORD: m.dbPassword },
     redis: {},

@@ -7,7 +7,13 @@ import { join } from 'node:path'
 import { composeArguments, engine } from './docker.mjs'
 import { panelHostnameLabel } from './hostnames.mjs'
 import { create } from './create.mjs'
-import { configuration, validateModel, labels, builtServices } from './config.mjs'
+import {
+  configuration,
+  validateModel,
+  labels,
+  builtServices,
+  sharesWatchTypeCheck,
+} from './config.mjs'
 import { directory, root } from './state.mjs'
 import { sourceSettings } from './settings-policy.mjs'
 import { placementFixture } from './config-proof-fixture.mjs'
@@ -421,6 +427,66 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
   })
 }
 
+test('only the standard managed Watch pair shares the API type checker', () => {
+  const build = { context: '.', dockerfile: 'apps/api/Dockerfile' }
+  const api = { build, volumes: ['local_storage:/app/uploads', 'geoip_data:/data/geoip:ro'] }
+  const worker = { build, volumes: ['local_storage:/app/uploads', 'geoip_data:/data/geoip'] }
+  const services = { api, worker }
+  const compilerOptions = { builder: { type: 'swc' }, typeCheck: true }
+  const nest = { compilerOptions }
+  assert.equal(sharesWatchTypeCheck(true, services, nest), true)
+  assert.equal(sharesWatchTypeCheck(false, services, nest), false)
+  assert.equal(sharesWatchTypeCheck(true, services, { ...nest, monorepo: true }), false)
+  assert.equal(
+    sharesWatchTypeCheck(true, services, {
+      compilerOptions: { ...compilerOptions, plugins: ['@nestjs/swagger'] },
+    }),
+    false
+  )
+  assert.equal(
+    sharesWatchTypeCheck(
+      true,
+      {
+        api,
+        worker: {
+          ...worker,
+          command: ['node', 'custom-worker.js'],
+        },
+      },
+      nest
+    ),
+    false
+  )
+  assert.equal(
+    sharesWatchTypeCheck(
+      true,
+      {
+        api: {
+          ...api,
+          entrypoint: ['custom-entrypoint'],
+        },
+        worker,
+      },
+      nest
+    ),
+    false
+  )
+  assert.equal(
+    sharesWatchTypeCheck(
+      true,
+      {
+        api,
+        worker: {
+          ...worker,
+          volumes: [...worker.volumes, './alternate-source:/app/apps/api'],
+        },
+      },
+      nest
+    ),
+    false
+  )
+})
+
 test('preview Watch uses checkout inputs and preserves MFA replacements', async (t) => {
   try {
     await engine({ watch: true })
@@ -453,32 +519,6 @@ test('preview Watch uses checkout inputs and preserves MFA replacements', async 
     assert.ok(web.ignore.includes('_app/account-security/ui/preview-adapter.ts'))
     assert.equal(stand.model.services.migrate.develop, undefined)
     assert.equal(stand.model.services.seed.develop, undefined)
-    const skipTypeCheck = 'AMCORE_MANAGED_WORKER_SKIP_TYPE_CHECK'
-    assert.equal(stand.model.services.worker.environment[skipTypeCheck], '1')
-    assert.equal(stand.model.services.api.environment[skipTypeCheck], undefined)
-    const nestPath = join(stand.snapshot, 'apps/api/nest-cli.json')
-    const nestSource = await readFile(nestPath, 'utf8')
-    const nest = JSON.parse(nestSource)
-    nest.compilerOptions.plugins = ['@nestjs/swagger']
-    await writeFile(nestPath, JSON.stringify(nest))
-    await configuration(stand)
-    assert.equal(stand.model.services.worker.environment[skipTypeCheck], undefined)
-    await writeFile(nestPath, nestSource)
-    const composePath = join(stand.snapshot, 'docker-compose.yml')
-    const composeSource = await readFile(composePath, 'utf8')
-    await writeFile(
-      composePath,
-      composeSource.replace(/^ {2}worker:$/m, '  worker:\n    command: [node, custom-worker.js]')
-    )
-    await configuration(stand)
-    assert.equal(stand.model.services.worker.environment[skipTypeCheck], undefined)
-    assert.deepEqual(stand.model.services.worker.command, ['node', 'custom-worker.js'])
-    await writeFile(composePath, composeSource)
-    stand.watchExpected = false
-    await configuration(stand)
-    assert.equal(stand.model.services.worker.environment[skipTypeCheck], undefined)
-    stand.watchExpected = true
-    await configuration(stand)
     stand.model.services.web.develop.watch[0].path = stand.snapshot
     assert.throws(() => validateModel(stand), /Unexpected Watch configuration/)
   } finally {
