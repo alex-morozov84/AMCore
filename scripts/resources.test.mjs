@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
-import { createPressureGate } from './resources/pressure.mjs'
+import { createPressureGate, macMemorySignals } from './resources/pressure.mjs'
 
 const entry = new URL('./resources.mjs', import.meta.url)
 const cli = process.execPath
@@ -300,4 +300,35 @@ test('a gap between idle samples restarts the recovery series', async () => {
   assert.equal((await gate.check()).ready, undefined)
   assert.equal((await gate.check()).ready, undefined)
   assert.equal((await gate.check()).ready, true)
+})
+
+test('Mac pressure and swap cannot clear each other after a sensor is lost', async () => {
+  const read = (pressure, swap) => {
+    const signals = macMemorySignals(pressure, swap)
+    return { 'memory pressure': signals.memory, 'active swapping': signals.swap }
+  }
+  for (const [first, missing, reason] of [
+    [read('4', 0), read('', 0), 'memory pressure'],
+    [read('1', 39), read('1', undefined), 'active swapping'],
+    [read('2', 10), read('', 10), 'active swapping'],
+  ]) {
+    let report = first
+    const gate = createPressureGate(async () => report)
+    assert.equal((await gate.check()).reason, reason)
+    report = missing
+    for (let attempt = 0; attempt < 4; attempt++)
+      assert.match((await gate.check()).reason, new RegExp(reason))
+    report = read('1', 0)
+    await gate.check()
+    await gate.check()
+    assert.equal((await gate.check()).ready, true)
+  }
+  const degraded = createPressureGate(async () => read('', 0))
+  assert.equal((await degraded.check()).ready, undefined)
+  await degraded.check()
+  await degraded.check()
+  assert.deepEqual(await degraded.check(), {
+    ready: true,
+    reason: 'limited load data; one slot available',
+  })
 })

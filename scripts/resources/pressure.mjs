@@ -47,6 +47,14 @@ function swapRate(before, after, duration) {
   if (inside >= 0 && outside >= 0) return ((inside + outside) * after.pageSize) / 1048576 / duration
 }
 
+export function macMemorySignals(pressure, swap) {
+  const known = /^(1|2|4)$/.test(pressure)
+  return {
+    memory: known ? pressure === '4' || (pressure === '2' && swap === undefined) : undefined,
+    swap: swap === undefined ? undefined : swap >= (pressure === '1' ? 32 : 8),
+  }
+}
+
 async function macPressure(initialSwap, started) {
   const [thermal, pressure, vm] = await Promise.all([
     probe('/usr/bin/osascript', ['-l', 'JavaScript', '-e', thermalScript]),
@@ -55,13 +63,9 @@ async function macPressure(initialSwap, started) {
   ])
   const swap = swapRate(initialSwap, swapSample(vm), (performance.now() - started) / 1000)
   const thermalKnown = /^[0-3]$/.test(thermal.trim())
-  const memory = pressure.trim()
-  const memoryKnown = swap !== undefined || /^(1|2|4)$/.test(memory)
-  const memoryBusy =
-    memory === '4' || (memory === '2' && swap === undefined) || swap >= (memory === '2' ? 8 : 32)
   return {
     thermal: thermalKnown ? /^[23]$/.test(thermal.trim()) : undefined,
-    memory: memoryKnown ? memoryBusy : undefined,
+    ...macMemorySignals(pressure.trim(), swap),
   }
 }
 
@@ -90,7 +94,7 @@ export async function samplePressure(windowMs, signal) {
   return {
     'high CPU load': idle === undefined ? undefined : idle < 0.2,
     'memory pressure': host.memory,
-    ...(mac ? { 'thermal pressure': host.thermal } : {}),
+    ...(mac ? { 'thermal pressure': host.thermal, 'active swapping': host.swap } : {}),
     ...(host.stalls !== undefined ? { 'memory stalls': host.stalls } : {}),
   }
 }

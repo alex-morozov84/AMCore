@@ -109,6 +109,8 @@ function fakeRuntime(root) {
         writeFileSync('.amcore/stands/fake-lane/manifest.json',JSON.stringify({testOutcome:'passed',state:'purged'}));
         globalThis.testLaneClock+=25*60_000;
       }`,
+    'scripts/resources/pressure.mjs':
+      'export const createPressureGate = () => ({ reset() {}, async check() { return { ready: true } } });',
     'clock.mjs': `globalThis.testLaneClock=Number(process.env.TEST_LANE_CLOCK);
       Date.now=()=>globalThis.testLaneClock;`,
     'bin/pnpm': `#!${process.execPath}\nprocess.exit(0)\n`,
@@ -123,10 +125,14 @@ function clockDispatch(root, argument, clock, hostedEpoch) {
   rmSync(join(root, 'clock-proof.jsonl'), { force: true })
   const result = dispatch(root, argument, {
     PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+    HOME: join(root, 'fixture-home'),
+    AMCORE_RESOURCE_OPERATION: undefined,
     NODE_OPTIONS: `--import=${join(root, 'clock.mjs')}`,
     TEST_LANE_CLOCK: String(clock),
     ...(hostedEpoch === undefined ? {} : { AMCORE_CI_EPOCH: String(hostedEpoch) }),
   })
+  assert.equal(result.error, undefined, result.stderr)
+  assert.ok(existsSync(join(root, 'clock-proof.jsonl')), result.stderr)
   const rows = readFileSync(join(root, 'clock-proof.jsonl'), 'utf8')
     .trim()
     .split('\n')
