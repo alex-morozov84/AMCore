@@ -41,14 +41,15 @@ changing the shared configuration.
   is holding the slot or what the last load check reported.
 - If the request still waits after five minutes, check the available CPU and
   memory readings and relevant operation output. Tell the owner what you
-  observed, what is still unknown, and which work can proceed.
+  observed, what is still unknown, and which work can proceed. Report an
+  unavailable cause as unknown.
 - Continue independent work that does not need the slot. Leave other
   projects' processes, containers and settings alone.
 
 Record only anomalies supported by observations in the existing incident
 log, if the project's team process provides one. Include the operation and
 the observed cause or unknown, plus the outcome when available. Share the
-record only when the project authorizes publication.
+record only when the project authorizes publication. Omit private fork data.
 
 ## Commands that use the queue
 
