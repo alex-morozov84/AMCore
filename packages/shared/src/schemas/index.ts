@@ -5,6 +5,7 @@ export * from './mfa'
 export * from './mfa-browser'
 export * from './mfa-enrollment'
 export * from './mfa-login'
+export * from './passkey'
 
 // Auth schemas
 export {

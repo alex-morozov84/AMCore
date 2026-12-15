@@ -1,55 +1,63 @@
-import { NextIntlClientProvider } from 'next-intl'
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 
-import en from '../../../messages/en.json'
-import ru from '../../../messages/ru.json'
+import messages from '../../../messages/en.json'
+import { consolePasskeyChoice } from '../lib/console-step-up-mutation'
+import { PasskeyFeature } from '../lib/passkey-feature'
 
 import { ConsoleStepUpDialog } from './console-step-up-dialog'
 
-const flow = {
-  kind: 'proof_required' as const,
-  flowBinding: '11111111-1111-4111-8111-111111111111',
-  expiresAt: '2099-01-01T00:00:00.000Z',
-  requiredProofs: ['second_factor' as const],
-}
 const meta = {
   title: 'shared/ui/ConsoleStepUpDialog',
   component: ConsoleStepUpDialog,
-  args: { phase: { kind: 'proof', flow }, isSubmitting: false, onSubmit: fn(), onClose: fn() },
+  decorators: [
+    (Story) => (
+      <PasskeyFeature enabled>
+        <Story />
+      </PasskeyFeature>
+    ),
+  ],
+  args: { phase: { kind: 'open' }, isSubmitting: false, onSubmit: fn(), onClose: fn() },
 } satisfies Meta<typeof ConsoleStepUpDialog>
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const AppThenBackup: Story = {
-  play: async ({ canvasElement, args }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    await userEvent.type(await body.findByLabelText(en.accountMfa.appCode), '123456')
-    await userEvent.click(body.getByRole('button', { name: en.accountMfa.continue }))
-    await expect(args.onSubmit).toHaveBeenCalledWith({ method: 'totp', code: '123456' })
-    await userEvent.click(body.getByRole('button', { name: en.accountMfa.noApp }))
-    await userEvent.type(body.getByLabelText(en.accountMfa.backupCode), 'f'.repeat(32))
-    await userEvent.click(body.getByRole('button', { name: en.accountMfa.continue }))
-    await expect(args.onSubmit).toHaveBeenCalledWith({
-      method: 'recovery_code',
-      code: 'f'.repeat(32),
-    })
+export const PasskeyChoice: Story = {
+  async play({ args }) {
+    const dialog = within(await screen.findByRole('dialog'))
+    const field = dialog.getByLabelText(messages.console.stepUpAccountPassword, { exact: true })
+    await userEvent.type(field, 'discard-this-password')
+    await userEvent.click(dialog.getByRole('radio', { name: messages.console.passkeyConfirm }))
+    await expect(field).not.toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('radio', { name: messages.console.loginPassword }))
+    await expect(
+      dialog.getByLabelText(messages.console.stepUpAccountPassword, { exact: true })
+    ).toHaveValue('')
+    await userEvent.click(dialog.getByRole('radio', { name: messages.console.passkeyConfirm }))
+    await userEvent.click(dialog.getByRole('button', { name: messages.console.passkeyConfirm }))
+    await expect(args.onSubmit).toHaveBeenCalledWith(consolePasskeyChoice)
   },
 }
-export const RussianUnknown: Story = {
-  args: { phase: { kind: 'proof', flow, unknown: true } },
-  decorators: [
-    (Story) => (
-      <NextIntlClientProvider locale="ru" messages={ru}>
-        <Story />
-      </NextIntlClientProvider>
-    ),
-  ],
-  play: async ({ canvasElement, args }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    await waitFor(() => expect(body.getByText(ru.accountMfa.unknownCodeWarning)).toBeVisible())
-    await expect(body.queryByLabelText(ru.accountMfa.appCode)).toBeNull()
-    await userEvent.click(body.getByRole('button', { name: ru.accountMfa.checkResult }))
-    await expect(args.onSubmit).toHaveBeenCalledWith(null)
+
+export const ContinueWithMfa: Story = {
+  args: {
+    phase: {
+      kind: 'proof',
+      flow: {
+        kind: 'proof_required',
+        flowBinding: '00000000-0000-4000-8000-000000000000',
+        expiresAt: '2026-12-14T20:00:00.000Z',
+        requiredProofs: ['second_factor'],
+      },
+    },
+  },
+  async play() {
+    const dialog = within(await screen.findByRole('dialog'))
+    await waitFor(() =>
+      expect(dialog.getByText(messages.accountMfa.verifyDescription)).toBeVisible()
+    )
+    await expect(
+      dialog.queryByLabelText(messages.console.stepUpAccountPassword, { exact: true })
+    ).not.toBeInTheDocument()
   },
 }

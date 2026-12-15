@@ -53,7 +53,16 @@ export async function handleBrowserPassword(
   const started = await updateBrowserAuthAttempt(
     attempt.handle,
     attempt.record,
-    { ...attempt.record, state: 'starting' },
+    {
+      ...attempt.record,
+      state: 'starting',
+      ...(process.env.PASSKEYS_CONFIGURED === 'true' &&
+      context.audience === 'product' &&
+      !invitation &&
+      !attempt.record.consoleEntry
+        ? { passwordSignIn: true as const }
+        : {}),
+    },
     context
   )
   const upstream = await postBrowserAuth(
@@ -82,6 +91,47 @@ export async function handleBrowserPassword(
     undefined,
     invitation
   )
+}
+
+/** Selects the same ready attempt used by other explicit sign-in methods. */
+export async function handleBrowserPasskey(
+  request: Request,
+  context: ProductWebContext,
+  input: unknown,
+  verify: boolean
+): Promise<NextResponse> {
+  const attempt = await readBrowserAuthAttempt(request.headers, context)
+  if (
+    !attempt ||
+    attempt.record.state !== 'ready' ||
+    attempt.record.invitation ||
+    request.headers.get('x-amcore-login-attempt') !== attempt.record.id
+  )
+    throw changedBrowserContext()
+  if (!verify) {
+    const upstream = await postBrowserAuth(
+      request,
+      context,
+      attempt.record,
+      '/auth/passkeys/login/options',
+      {}
+    )
+    return NextResponse.json(upstream.body)
+  }
+  const started = await updateBrowserAuthAttempt(
+    attempt.handle,
+    attempt.record,
+    { ...attempt.record, state: 'starting' },
+    context
+  )
+  const upstream = await postBrowserAuth(
+    request,
+    context,
+    started,
+    '/auth/passkeys/login/verify',
+    input
+  )
+  return retainBrowserLogin(request, context, attempt.handle, started, upstream, '')
 }
 
 /** OAuth exchanges only its exact callback-bound ticket after the neutral anchor round trip. */
@@ -301,6 +351,7 @@ export async function stageIssuedBrowserLogin(
     refreshToken: upstream.refreshToken,
     accessTokenExpiresAt,
     userSnapshot: credentials.user,
+    ...(issuing.passwordSignIn && { passwordSignIn: true as const }),
     browser: {
       ...publication.browser!,
       familyId: publication.familyId,

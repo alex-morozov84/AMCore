@@ -22,7 +22,7 @@ export const environmentExceptions = {
 }
 
 export function targetServices(key) {
-  if (['NODE_ENV', 'FRONTEND_URL', 'WEB_FRONTEND_CONTEXT_KEY'].includes(key))
+  if (['NODE_ENV', 'FRONTEND_URL', 'WEB_FRONTEND_CONTEXT_KEY', 'PASSKEYS_CONFIGURED'].includes(key))
     return ['api', 'worker', 'web']
   if (key.startsWith('WEB_') || key.startsWith('ADMIN_CONSOLE_')) return ['web']
   return ['api', 'worker']

@@ -37,6 +37,7 @@ restored deployment. A plan is not permission to stop writers or overwrite data.
 
 For MFA-encrypted records/backups, read the current
 [MFA deployment prerequisites](../../../docs/auth/mfa-deployment.md).
+For a lost passkey on an ordinary account, use [passkey account recovery](../../../docs/auth/passkeys.md#add-use-and-revoke-keys).
 Restoring the data system is different from trusted recovery of one account.
 A lost MFA app belongs to mfa-operations/current account-recovery owner, not a full
 DB restore. Do not invoke activation or credential rotation merely from a link.

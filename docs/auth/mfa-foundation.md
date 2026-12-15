@@ -2,7 +2,9 @@
 
 AMCore provides account-owned multi-factor authentication (MFA). Operators and
 already protected accounts use a local password plus an authenticator code or
-unused backup code. Ordinary accounts keep their existing sign-in policy.
+unused backup code. An enabled [Passkey policy](passkeys.md) also allows a browser
+Passkey as the first sign-in and sensitive-action proof. Initial setup, factor
+replacement, code rotation and trusted recovery retain their password rules. Ordinary accounts keep their existing sign-in policy.
 Browser credentials stay in the BFF vault; native API clients receive their own
 credentials after completing the same account policy.
 
@@ -169,8 +171,9 @@ selecting another credential or entering automatic refresh retry.
 Sensitive and command admission uses the signed family, even after refresh rotates
 or removes a historical token row. That row cannot become an alternative authority.
 
-Protected sensitive actions require independently fresh password and TOTP or
-backup-code proofs. Each proof lasts at most ten minutes. A shorter route window
+Protected sensitive actions require two independently fresh proofs. Use the local
+password or an eligible Passkey for the first proof. Use TOTP or an unused backup
+code for the second proof. Each proof lasts at most ten minutes. A shorter route window
 also applies. `403 STEP_UP_REQUIRED` includes `details.requiredProofs` naming only
 the missing or stale proofs. A legacy `lastAuthAt` update cannot satisfy MFA.
 Ordinary accounts retain password freshness. Prepared state refuses protected grants.

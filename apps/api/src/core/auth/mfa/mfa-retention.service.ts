@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common'
 
+import { EnvService } from '../../../env/env.service.js'
 import {
   errorCode,
   ScheduledJobExecutor,
@@ -13,6 +14,7 @@ import {
 } from '../../../infrastructure/schedule/scheduled-job.js'
 import { MFA_RETENTION_JOB } from '../../../infrastructure/schedule/scheduled-jobs.catalogue.js'
 import { PrismaService } from '../../../prisma/index.js'
+import { prunePasskeyIntents } from '../passkeys/passkey-retention.js'
 
 import { lockRetentionCandidates } from './mfa-retention-locks.js'
 import {
@@ -28,7 +30,8 @@ import { mfaDatabaseClock } from './mfa-transaction.js'
 export class MfaRetentionService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly jobs: ScheduledJobExecutor
+    private readonly jobs: ScheduledJobExecutor,
+    private readonly env?: EnvService
   ) {}
 
   @ScheduledJob(MFA_RETENTION_JOB)
@@ -88,11 +91,21 @@ export class MfaRetentionService {
     } catch (error) {
       codes.push(errorCode(error))
     }
-    const summary = { counts, codes }
+    let passkeys: Awaited<ReturnType<typeof prunePasskeyIntents>> | undefined
+    if (this.env?.get('PASSKEYS_CONFIGURED')) {
+      try {
+        passkeys = await prunePasskeyIntents(this.prisma)
+      } catch {
+        codes.push('passkeys')
+      }
+    }
+    const summary = { counts, codes, ...(passkeys && { passkeys }) }
     if (codes.length)
       return MFA_RETENTION_BUCKETS.some((bucket) => counts[bucket] > 0)
         ? partial('retention_incomplete', summary)
         : failed('retention_failed', summary)
-    return counts.truncated ? partial('batch_limit', summary) : succeeded(summary)
+    return counts.truncated || passkeys?.hasMore
+      ? partial('batch_limit', summary)
+      : succeeded(summary)
   }
 }

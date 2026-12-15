@@ -1263,3 +1263,17 @@ and Redis resource first. Limiter tests use their own setup and retain real budg
 this reset changes no production limits, factors, sessions or browser authority.
 The runner removes the disposable stack after the attempt. A failed attempt remains
 failed; test setup does not certify a production deployment.
+
+## Passkey preview
+
+Prepare the owned HTTPS portal fixture on both devices.
+
+```sh
+pnpm stand preview --id passkeys-review --profile passkeys-user --mobile-ip <private-ip>
+```
+
+Use the printed Mobile portal address on both devices. Sign in with the printed
+user account, open **Account security**, and add a key. The fixture confirms this
+demo user's email. Chromium first proves registration and revocation with a virtual
+authenticator. Use a physical device to check the platform prompt, synchronization
+and cross-device QR authentication. See [Passkeys](../auth/passkeys.md).

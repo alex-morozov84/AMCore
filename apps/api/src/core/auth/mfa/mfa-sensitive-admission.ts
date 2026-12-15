@@ -24,6 +24,7 @@ export async function assertMfaSensitiveAdmission(
   if (requiredProofs.length)
     throw new AppException('Step-up authentication required', 403, AuthErrorCode.STEP_UP_REQUIRED, {
       requiredProofs,
+      proofWindowSeconds: Math.min(600, windowSec),
     })
   return true
 }

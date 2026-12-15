@@ -176,6 +176,7 @@ there, not here.
 - Add search → [Frontend search](frontend/search/README.md)
 - Add an environment variable → [Backend architecture & conventions · Adding an environment variable](backend/architecture-and-conventions.md#adding-an-environment-variable)
 - Add an external service / infra dependency → [Backend architecture & conventions · Adding an external service / infra dependency](backend/architecture-and-conventions.md#adding-an-external-service--infra-dependency)
+- Enable browser sign-in with Passkeys → [Use Passkeys in a fork](auth/passkeys.md)
 - Add an OAuth provider → [Auth · OAuth](auth/oauth.md#adding-a-new-provider)
 - Add a notification definition → [Notifications · Add a notification definition](notifications/README.md#add-a-notification-definition)
 - Version or replay notifications → [Notification versioning](notifications/versioning.md)

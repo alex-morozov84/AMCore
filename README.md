@@ -61,7 +61,8 @@ requires your own deployment steps. Public indexing requires [explicit configura
 
 ## Documentation and support
 
-Use the [documentation map](docs/README.md) to find a guide. See [CONTRIBUTING.md](CONTRIBUTING.md)
+Use the [documentation map](docs/README.md) to find a guide, including how to
+[enable Passkeys](docs/auth/passkeys.md) in a fork. See [CONTRIBUTING.md](CONTRIBUTING.md)
 for development and contributions. Report bugs in [GitHub issues](https://github.com/alex-morozov84/AMCore/issues)
 and vulnerabilities privately through [SECURITY.md](SECURITY.md).
 

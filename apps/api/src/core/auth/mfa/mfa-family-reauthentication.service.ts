@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import type { Prisma } from '../../../generated/prisma/client.js'
 import { PrismaService } from '../../../prisma/index.js'
+import { currentFamilyPasskey } from '../passkeys/passkey-policy.js'
 
 import { commitFamilyEvidence } from './mfa-family-evidence.js'
 import { type FlowRequest, type LockedMfaFlow, lockMfaFlow } from './mfa-flow-lock.js'
@@ -67,11 +68,13 @@ export class MfaFamilyReauthenticationService {
     if (!factor || !account.setupComplete || account.emergencyRequired)
       return { outcome: 'restart_required' }
     const proofs = readFlowProofs(locked.flow.data)
+    const allowPasskey = await currentFamilyPasskey(tx, locked.source)
     const evidence = resolveFlowProofs(proofs, {
       flowId: locked.flow.id,
       sourceFamilyId: locked.flow.sourceFamilyId,
       source: locked.source,
       codeGeneration: account.codeGeneration,
+      allowPasskey,
     })
     const now = await mfaDatabaseClock(tx)
     assertFlowDeadline(locked, now)
@@ -85,7 +88,14 @@ export class MfaFamilyReauthenticationService {
       return { outcome: 'restart_required' }
     // Retries report current proof state; they never renew timestamps or write evidence again.
     if (previous) {
-      const currentRequired = requiredMfaProofs(locked.source!, factor.version, now, window)
+      const currentRequired = requiredMfaProofs(
+        locked.source?.primaryMethod === 'passkey' && !allowPasskey
+          ? { ...locked.source, primaryAt: null, primaryProofId: null }
+          : locked.source!,
+        factor.version,
+        now,
+        window
+      )
       return {
         outcome: currentRequired.length ? 'proof_required' : 'completed',
         requiredProofs: currentRequired,

@@ -8,6 +8,7 @@ description: Plan or perform authorized AMCore MFA protocol activation, MFA encr
 Read `PROJECT_CONTEXT.md`, applicable product rules and the current
 [MFA deployment/maintenance owner](../../../docs/auth/mfa-deployment.md).
 Use [MFA foundation](../../../docs/auth/mfa-foundation.md) for protocol semantics.
+For a lost passkey on an ordinary account, use [passkey account recovery](../../../docs/auth/passkeys.md#add-use-and-revoke-keys).
 This action is distinct from login UI development, ordinary user enrollment and
 restoring the whole database. A system administrator role alone is not every
 kind of deployment or trusted-recovery authority.

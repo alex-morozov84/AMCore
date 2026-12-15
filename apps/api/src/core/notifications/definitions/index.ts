@@ -3,6 +3,7 @@ import type { NotificationDefinitionRegistration } from '../notification-definit
 import { accountMfaBackupCodesChangedDefinition } from './account-mfa-backup-codes-changed.definition.js'
 import { accountMfaBackupUsedDefinition } from './account-mfa-backup-used.definition.js'
 import { accountMfaFactorChangedDefinition } from './account-mfa-factor-changed.definition.js'
+import { accountPasskeyChangedDefinition } from './account-passkey-changed.definition.js'
 import { accountPasswordChangedDefinition } from './account-password-changed.definition.js'
 import { accountProfileUpdatedDefinition } from './account-profile-updated.definition.js'
 import { accountTelegramLinkedDefinition } from './account-telegram-linked.definition.js'
@@ -18,6 +19,7 @@ export const NOTIFICATION_DEFINITIONS: readonly NotificationDefinitionRegistrati
   { definition: accountMfaFactorChangedDefinition, current: true },
   { definition: accountMfaBackupUsedDefinition, current: true },
   { definition: accountProfileUpdatedDefinition, current: true },
+  { definition: accountPasskeyChangedDefinition, current: true },
   { definition: accountPasswordChangedDefinition, current: true },
   { definition: accountTelegramLinkedDefinition, current: true },
 ]

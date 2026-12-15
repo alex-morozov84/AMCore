@@ -11,6 +11,7 @@ import {
 import { AppException } from '../../../common/exceptions/index.js'
 import type { Prisma, User } from '../../../generated/prisma/client.js'
 import { browserSessionContext } from '../../frontend-context/browser-session-context.service.js'
+import type { PasskeyProofReference } from '../passkeys/passkey-policy.js'
 import type { TokenService } from '../token.service.js'
 
 import type { BrowserRequestBinding } from './browser-binding.js'
@@ -69,6 +70,7 @@ export async function writeRegistrationPublication(
     intent: RegistrationBrowserIntent
     locked: LockedBrowserLogin
     invitation?: StoredInvitationIntent
+    passkey?: PasskeyProofReference
     userAgent?: string
     ipAddress?: string
   }
@@ -78,7 +80,8 @@ export async function writeRegistrationPublication(
     publication: LoginPublication
   }
 > {
-  const { user, intent, invitation } = input
+  const { user, intent, invitation, passkey } = input
+  const method = passkey ? 'passkey' : 'password'
   const now = await mfaDatabaseClock(tx),
     flowId = randomUUID(),
     proofId = randomUUID()
@@ -104,9 +107,10 @@ export async function writeRegistrationPublication(
       primaryAt: now,
       data: {
         ...(invitation ? { invitation } : {}),
+        ...(passkey ? { passkeyLogin: { ...passkey } } : {}),
         proofs: {
           primary: {
-            method: 'password',
+            method,
             eventId: proofId,
             verifiedAt: now.toISOString(),
             origin: { kind: 'flow', flowId },
@@ -125,7 +129,8 @@ export async function writeRegistrationPublication(
       user,
       invitation,
       securityVersion: 0,
-      primaryMethod: 'password',
+      primaryMethod: method,
+      passkeyProof: passkey,
       primaryAt: now,
       primaryProofId: proofId,
       mfa: null,

@@ -99,6 +99,9 @@ model User {
   systemRole SystemRole @default(USER)
 
   // Relations
+  passkeyRegistration     Boolean @default(false)
+  passkeySubjects         PasskeySubject[]
+  passkeyCredentials      PasskeyCredential[]
   mfaAccount              MfaAccount?
   mfaFactor               MfaFactor?
   mfaRecoveryTicket       MfaRecoveryTicket?

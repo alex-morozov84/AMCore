@@ -1,0 +1,89 @@
+model PasskeyPolicy {
+  id               String  @id @default("platform")
+  enabled          Boolean @default(false)
+  generation       Int     @default(0)
+  registrationMode String  @default("password")
+  sites            Json    @default("{}")
+
+  @@map("passkey_policy")
+  @@schema("core")
+}
+
+model PasskeySubject {
+  userId String
+  rpId   String
+  handle String  @unique
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, rpId])
+  @@map("passkey_subjects")
+  @@schema("core")
+}
+
+model PasskeyCredential {
+  id           String    @id @default(uuid())
+  userId       String
+  rpId         String
+  credentialId String
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  backupEligible Boolean
+  backedUp     Boolean
+  name         String
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+  revokedAt    DateTime?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([rpId, credentialId])
+  @@index([userId, revokedAt])
+  @@map("passkey_credentials")
+  @@schema("core")
+}
+
+model PasskeyAttempt {
+  id              String   @id
+  purpose         String
+  bindingHash     String
+  browserContext  String
+  browserRevision Int
+  audience        String
+  generation      Int
+  origin          String
+  rpId            String
+  challenge       String
+  userId          String?
+  familyId        String?
+  securityVersion Int?
+  data            Json?
+  expiresAt       DateTime
+
+  @@unique([browserContext, purpose])
+  @@index([expiresAt])
+  @@map("passkey_attempts")
+  @@schema("core")
+}
+
+model PasskeyMailIntent {
+  tokenHash       String   @id
+  purpose         String
+  email           String
+  emailCanonical  String
+  locale          String
+  name            String?
+  userId          String?
+  familyId        String?
+  sourceKeyId     String?
+  passkeyGeneration Int?
+  securityVersion Int?
+  origin          String
+  audience        String
+  expiresAt       DateTime
+
+  @@index([emailCanonical, purpose])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("passkey_mail_intents")
+  @@schema("core")
+}

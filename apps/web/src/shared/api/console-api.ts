@@ -179,8 +179,10 @@ export const consoleApi = {
     }),
 
   /** Browser responses contain only safe proof requirements; never API credentials. */
-  stepUp: (password: string): Promise<void | MfaStepUpPending> =>
-    apiClient.post<void | MfaStepUpPending>(getConsolePublicApiPath('/auth/step-up'), { password }),
+  stepUp: (password: string, proofWindowSeconds?: number): Promise<void | MfaStepUpPending> =>
+    apiClient.post(getConsolePublicApiPath('/auth/step-up'), { password, proofWindowSeconds }),
+  startStepUpProof: (proofWindowSeconds: number): Promise<MfaStepUpPending> =>
+    apiClient.post(getConsolePublicApiPath('/auth/step-up'), { proofWindowSeconds }),
   stepUpProof: (command: MfaStepUpCommand): Promise<void | MfaStepUpPending> =>
     apiClient.post<void | MfaStepUpPending>(getConsolePublicApiPath('/auth/step-up'), command),
 

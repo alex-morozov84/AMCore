@@ -5,14 +5,17 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/shared/api', () => ({
-  getErrorCode: (error: { code?: string }) => error.code,
+  getErrorCode: (error: { code?: string }) => error.code ?? getErrorCode(error),
   useApiError: () => () => ({ message: 'Safe error' }),
 }))
 vi.mock('@/shared/api/console-api', () => ({
-  consoleApi: { stepUp: vi.fn(), stepUpProof: vi.fn() },
+  consoleApi: { stepUp: vi.fn(), stepUpProof: vi.fn(), startStepUpProof: vi.fn() },
 }))
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }))
 vi.mock('@/shared/ui/toast', () => ({ toast: { add: vi.fn() } }))
 import { consoleApi } from '@/shared/api/console-api'
+import { getErrorCode } from '@/shared/api/errors'
+import { ApiRequestError } from '@/shared/api/http-client'
 
 import { useStepUpMutation } from './console-step-up-mutation'
 
@@ -129,6 +132,33 @@ describe('MFA source continuation', () => {
     expect(mutationFn).toHaveBeenCalledTimes(2)
     expect(view.result.current.stepUp.kind).toBe('closed')
   })
+  it('requests only the missing factor within the command window before retrying', async () => {
+    vi.mocked(consoleApi.startStepUpProof).mockResolvedValue(flow)
+    vi.mocked(consoleApi.stepUpProof).mockResolvedValue(undefined)
+    const refusal = new ApiRequestError(403, {
+      statusCode: 403,
+      message: 'Fresh proof required',
+      errorCode: AuthErrorCode.STEP_UP_REQUIRED,
+      timestamp: new Date().toISOString(),
+      path: '/admin/users/example',
+      method: 'PATCH',
+      details: { proofWindowSeconds: 120, requiredProofs: ['second_factor'] },
+    })
+    const mutationFn = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue('sent')
+    const onSuccess = vi.fn()
+    const view = renderHook(() => useStepUpMutation({ mutationFn, onSuccess }), { wrapper })
+
+    await act(() => view.result.current.confirm())
+    expect(view.result.current.stepUp.kind).toBe('proof')
+    expect(consoleApi.startStepUpProof).toHaveBeenCalledWith(120)
+    expect(consoleApi.stepUp).not.toHaveBeenCalled()
+    expect(mutationFn).toHaveBeenCalledTimes(1)
+
+    await act(() => view.result.current.submitStepUp({ method: 'totp', code: '123456' }))
+    expect(mutationFn).toHaveBeenCalledTimes(2)
+    expect(onSuccess).toHaveBeenCalledWith('sent')
+  })
+
   it('checks an unknown result without resending a consumed code', async () => {
     vi.mocked(consoleApi.stepUp).mockResolvedValue(flow)
     vi.mocked(consoleApi.stepUpProof)

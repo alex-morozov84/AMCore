@@ -5,6 +5,7 @@ import { mfaProofSchema } from '@amcore/shared'
 
 import type { Prisma } from '../../../generated/prisma/client.js'
 import { PrismaService } from '../../../prisma/index.js'
+import { currentFamilyPasskey } from '../passkeys/passkey-policy.js'
 
 import { readFailureBudget, recordFactorFailure } from './mfa-account-budgets.js'
 import { type FlowRequest, type LockedMfaFlow, lockMfaFlow } from './mfa-flow-lock.js'
@@ -91,6 +92,9 @@ export class MfaFlowVerificationService {
       sourceFamilyId: flow.sourceFamilyId,
       source,
       codeGeneration: account.codeGeneration,
+      allowPasskey:
+        flow.purpose === 'login' ||
+        (flow.purpose === 'reauthenticate' && (await currentFamilyPasskey(tx, source))),
     }
     const now = await mfaDatabaseClock(tx)
     assertFlowDeadline(locked, now)

@@ -19,7 +19,10 @@ import { useForgotPassword } from '../model/use-forgot-password'
  * rendered (English, developer-facing prose); this is the frontend's own
  * translated copy for the same enumeration-safe outcome.
  */
-export function ForgotPasswordForm({ actionBase = '/auth' }: { actionBase?: AuthActionBase } = {}) {
+export function ForgotPasswordForm({
+  actionBase = '/auth',
+  accessRecovery = false,
+}: { actionBase?: AuthActionBase; accessRecovery?: boolean } = {}) {
   const t = useTranslations('auth')
   const [submitted, setSubmitted] = useState(false)
 
@@ -30,7 +33,11 @@ export function ForgotPasswordForm({ actionBase = '/auth' }: { actionBase?: Auth
   const { mutate, isPending, error } = useForgotPassword(form.setError, actionBase)
 
   if (submitted) {
-    return <p className="text-sm text-muted-foreground">{t('forgotPasswordSuccess')}</p>
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t(accessRecovery ? 'accessRecoverySuccess' : 'forgotPasswordSuccess')}
+      </p>
+    )
   }
 
   const onSubmit = (data: ForgotPasswordInput) => {
@@ -39,7 +46,7 @@ export function ForgotPasswordForm({ actionBase = '/auth' }: { actionBase?: Auth
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <form method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
         <ApiErrorAlert error={error} />
 
         <FormField

@@ -22,7 +22,15 @@ export async function commitFamilyEvidence(
       : null
   await tx.authSessionFamily.update({
     where: { id: familyId },
-    data: { ...evidence, primaryMethod: 'password', recoveryGeneration },
+    data: {
+      ...evidence,
+      primaryMethod: proofs.primary?.method ?? 'password',
+      ...(proofs.primary?.method !== 'passkey' && {
+        primaryPasskeyId: null,
+        primaryPasskeyGeneration: null,
+      }),
+      recoveryGeneration,
+    },
   })
   locked.flow = await tx.mfaFlow.update({
     where: { id: locked.flow.id },

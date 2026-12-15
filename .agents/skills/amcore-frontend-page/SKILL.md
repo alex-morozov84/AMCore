@@ -7,6 +7,9 @@ description: Add or redesign an AMCore page, product card or user journey, or ch
 
 Read PROJECT_CONTEXT.md and applicable checkout instructions.
 
+When replacing a fork's portal home page, check the [passkey setup suggestion](../../../docs/auth/passkeys.md#keep-the-setup-suggestion-on-your-home-page).
+Place it after session admission and verify enabled and disabled behavior if the fork uses it.
+
 For new screens, layout changes and connecting real data, follow
 [Loading skeletons](../../../docs/frontend/architecture-and-conventions.md#loading-skeletons)
 before editing and verify each wait in the running screen. For searchable

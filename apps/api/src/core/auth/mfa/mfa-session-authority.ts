@@ -22,6 +22,8 @@ export interface AccountAuthority {
 export interface SessionFamilyAuthority extends FamilyAuthority, MfaEvidence {
   id: string
   primaryMethod: string
+  primaryPasskeyId?: string | null
+  primaryPasskeyGeneration?: number | null
   browserContextId: string | null
   publicationGeneration: number | null
 }
@@ -78,7 +80,8 @@ export function hasCompletedMfaProofs(
 ): boolean {
   return (
     factorVersion !== null &&
-    family.primaryMethod === 'password' &&
+    (family.primaryMethod === 'password' ||
+      (family.primaryMethod === 'passkey' && family.browserContextId !== null)) &&
     !!family.primaryProofId &&
     family.primaryAt !== null &&
     family.primaryAt <= now &&

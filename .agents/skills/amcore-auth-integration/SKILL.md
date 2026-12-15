@@ -13,6 +13,8 @@ JWT/OAuth example or fetch upstream main as the product's rules.
 ## Select the protocol owner
 
 - Sign-in, refresh, logout or session ownership: [sessions](../../../docs/auth/sessions.md).
+- Passkey sign-in, signup, settings or account recovery: [passkeys](../../../docs/auth/passkeys.md).
+- Portal setup suggestion after password sign-in: [mount and verify it](../../../docs/auth/passkeys.md#keep-the-setup-suggestion-on-your-home-page).
 - Provider, callback or account linking: [OAuth](../../../docs/auth/oauth.md).
 - Verification/reset and recipient entry: [email auth](../../../docs/auth/email-auth.md)
   and the affected invitation/provisioning owner.
@@ -32,8 +34,9 @@ necessarily a published session or consent to organization membership.
 2. Distinguish complete authentication, restricted continuation and unknown result.
    Use the current flow's observation/continuation/acknowledgment rules. Do not
    repeat a credential mutation blindly or turn a lost reply into rollback.
-3. Keep required password and second-factor proofs independent. Do not complete
-   an MFA flow through a password-only legacy path or invent a separate protocol.
+3. Keep required primary and second-factor proofs independent. Follow each
+   operation's accepted primary method in MFA foundation. Use the existing MFA
+   flow for every operation that requires two proofs.
 4. Keep session publication, recipient consent and resource authorization separate.
    Permission-policy changes use authorization-extension, not a login rewrite.
 5. For a provider, verify the existing interface, callback/profile mapping and

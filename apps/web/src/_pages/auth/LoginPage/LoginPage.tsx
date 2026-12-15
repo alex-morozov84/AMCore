@@ -13,6 +13,8 @@ interface LoginPageProps {
   passwordChanged?: boolean
   publicSignupEnabled?: boolean | null
   loginForm?: ReactNode
+  passkeys?: boolean
+  passkeyRecovery?: boolean
   oauthLinks?: Partial<Record<'google' | 'github' | 'apple', string>>
   title?: ReactNode
 }
@@ -23,6 +25,8 @@ export function LoginPage({
   passwordChanged,
   publicSignupEnabled = true,
   loginForm,
+  passkeys,
+  passkeyRecovery,
   oauthLinks,
   title,
 }: LoginPageProps) {
@@ -44,7 +48,12 @@ export function LoginPage({
         )}
         <OAuthErrorAlert code={oauthError} className="mb-4" />
         <OAuthSection providers={oauthProviders} links={oauthLinks} />
-        {loginForm ?? <LoginForm />}
+        {loginForm ?? (
+          <LoginForm
+            passkeyBase={passkeys ? '/auth' : undefined}
+            passkeyRecovery={passkeyRecovery}
+          />
+        )}
         {publicSignupEnabled === true && (
           <p className="mt-4 text-center text-sm text-muted-foreground">
             {t('noAccount')}{' '}

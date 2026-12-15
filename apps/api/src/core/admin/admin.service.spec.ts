@@ -35,6 +35,7 @@ describe('AdminService', () => {
     email: 'user@example.com',
     emailCanonical: 'user@example.com',
     emailVerified: false,
+    passkeyRegistration: false,
     passwordHash: 'argon2-hash-should-never-leak',
     name: 'Test User',
     avatarKey: null,
@@ -112,6 +113,7 @@ describe('AdminService', () => {
     ;(prisma.$transaction as unknown as jest.Mock).mockImplementation(
       async (cb: (tx: typeof prisma) => Promise<unknown>) => cb(prisma)
     )
+    prisma.user.findUniqueOrThrow.mockResolvedValue(mockUser)
     prisma.$executeRaw.mockResolvedValue(0 as never)
     prisma.$queryRaw.mockResolvedValue([{ now: new Date() }])
     prisma.mfaAccount.upsert.mockResolvedValue({ securityVersion: 1 } as never)

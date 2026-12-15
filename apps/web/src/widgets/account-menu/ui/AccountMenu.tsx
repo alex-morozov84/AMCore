@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { LogOut, UserRound } from 'lucide-react'
+import { LogOut, Shield, UserRound } from 'lucide-react'
 
 import { useCurrentUser, UserAvatar } from '@/entities/user'
 import { useLogout } from '@/features/auth-logout'
@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
+import { RouteProgressLink } from '@/shared/ui/route-progress-link'
 import { Skeleton } from '@/shared/ui/skeleton'
 
 import { ProfileDialog } from './ProfileDialog'
@@ -29,7 +30,9 @@ import { ProfileDialog } from './ProfileDialog'
 export function AccountMenu({
   logoutOptions,
   passwordOptions,
+  securityHref = '/account/security',
 }: {
+  securityHref?: string
   passwordOptions?: {
     actionBase: AuthActionBase
     loginHref: string
@@ -75,6 +78,10 @@ export function AccountMenu({
           <DropdownMenuItem onClick={() => setProfileOpen(true)}>
             <UserRound className="size-4" />
             {t('profile')}
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<RouteProgressLink href={securityHref} />}>
+            <Shield className="size-4" />
+            {t('securityLink')}
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => logout.mutate(data?.contextSession)}

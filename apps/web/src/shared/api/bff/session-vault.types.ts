@@ -16,6 +16,8 @@ export interface VaultRecord {
   /** Epoch milliseconds. */
   accessTokenExpiresAt: number
   userSnapshot: UserResponse
+  /** Presentation hint from the originating portal flow. Carries no authority. */
+  passwordSignIn?: true
 }
 
 export interface VaultEntry extends VaultRecord {

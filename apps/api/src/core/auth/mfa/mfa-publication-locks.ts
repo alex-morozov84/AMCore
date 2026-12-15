@@ -17,6 +17,7 @@ import {
 } from '../../invitations/invitation-locks.js'
 import { currentInvitationIntent } from '../../invitations/invitation-role-intent.js'
 import { managedInvitationOwner } from '../../invitations/managed-invitation.js'
+import { currentPasskeyLogin } from '../passkeys/passkey-flow.js'
 
 import { continuationHash } from './mfa-flow-lock.js'
 import type { PublicationCommand } from './mfa-publication-authority.js'
@@ -104,6 +105,8 @@ export async function lockPublicationRows(
   await tx.$queryRaw`SELECT id FROM core.auth_session_families WHERE id = ${record.familyId} FOR UPDATE`
   await tx.$queryRaw`SELECT id FROM core.sessions WHERE id = ${record.sessionId} FOR UPDATE`
   const family = await tx.authSessionFamily.findUnique({ where: { id: record.familyId } })
+  if (family?.publicationState === 'pending' && !(await currentPasskeyLogin(tx, currentFlow)))
+    return null
   const session = await tx.session.findUnique({ where: { id: record.sessionId } })
   const account = await tx.mfaAccount.findUnique({ where: { userId: flow.userId } })
   const factor = await tx.mfaFactor.findUnique({

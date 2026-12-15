@@ -5,6 +5,7 @@ import { SystemRole } from '@amcore/shared'
 
 import { PrismaService } from '../../../prisma/index.js'
 import { lockInvitationAuthAttempt } from '../../invitations/invitation-auth-handoff.js'
+import { passkeyLoginReference } from '../passkeys/passkey-flow.js'
 import { TokenService } from '../token.service.js'
 
 import { accountRequiresMfa } from './mfa-account-policy.js'
@@ -130,6 +131,7 @@ export class MfaFamilyIssuanceService {
             sourceFamilyId: null,
             source: null,
             codeGeneration: account.codeGeneration,
+            allowPasskey: flow.purpose === 'login',
           })
           const identity = oauthFlowIdentitySchema.safeParse(flowData(flow.data).identity)
           const now = await mfaDatabaseClock(tx)
@@ -161,7 +163,9 @@ export class MfaFamilyIssuanceService {
             : identity.success
               ? identity.data.eventId
               : null
-          const primaryMethod = passwordFresh ? 'password' : 'oauth'
+          const primaryMethod = passwordFresh ? (proofs.primary?.method ?? 'password') : 'oauth'
+          const passkey = passkeyLoginReference(flow)
+          if (primaryMethod === 'passkey' && !passkey.success) return { kind: 'restart_required' }
           const expiresAt = this.tokens.getRefreshTokenExpiration()
           if (expiresAt <= now) throw new IssuanceExpired()
           const deadline =
@@ -182,6 +186,8 @@ export class MfaFamilyIssuanceService {
               user,
               securityVersion: account.securityVersion,
               primaryMethod,
+              passkeyProof:
+                primaryMethod === 'passkey' && passkey.success ? passkey.data : undefined,
               primaryAt,
               primaryProofId,
               mfa: protectedAccount ? evidence : null,

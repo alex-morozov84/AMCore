@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import {
   frontendAuthPath,
@@ -22,12 +22,18 @@ export interface AccountSecurityPlacement {
   completeHref: string
 }
 
-export function AccountSecurityClient({ placement }: { placement: AccountSecurityPlacement }) {
+interface AccountSecurityProps {
+  placement: AccountSecurityPlacement
+  settingsPage?: { content: ReactNode; contextSession: string }
+}
+
+export function AccountSecurityClient({ placement, settingsPage }: AccountSecurityProps) {
   const requestedFlow = useSearchParams().get('flow') ?? ''
   return (
     <AccountSecurityInstance
       key={`${placement.apiBase}:${requestedFlow}`}
       placement={placement}
+      settingsPage={settingsPage}
       requestedFlow={requestedFlow}
     />
   )
@@ -35,11 +41,9 @@ export function AccountSecurityClient({ placement }: { placement: AccountSecurit
 
 function AccountSecurityInstance({
   placement,
+  settingsPage,
   requestedFlow,
-}: {
-  placement: AccountSecurityPlacement
-  requestedFlow: string
-}) {
+}: AccountSecurityProps & { requestedFlow: string }) {
   const router = useRouteProgressRouter()
   const queryClient = useQueryClient()
   const [controller] = useState(
@@ -74,6 +78,7 @@ function AccountSecurityInstance({
   return (
     <AccountMfaJourney
       controller={controller}
+      settingsContent={settingsPage?.content}
       passwordRecoveryHref={placement.passwordRecoveryHref}
       onExit={async () => {
         try {
@@ -84,10 +89,13 @@ function AccountSecurityInstance({
               operationId: crypto.randomUUID(),
               flowBinding,
             })
-          else if (controller.getSessionIntent())
-            await apiClient.post(placement.logoutPath, undefined, {
-              headers: { 'x-amcore-context-session': controller.getSessionIntent() ?? '' },
-            })
+          else {
+            const intent = controller.getSessionIntent() ?? settingsPage?.contextSession
+            if (intent)
+              await apiClient.post(placement.logoutPath, undefined, {
+                headers: { 'x-amcore-context-session': intent },
+              })
+          }
           const restart = placement.loginHref.replace(/\/login$/, '/sign-in-again')
           router.replace(`${restart}?entryId=${crypto.randomUUID()}`)
         } finally {

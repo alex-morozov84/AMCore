@@ -15,6 +15,7 @@ Read the current selected owner:
   and [Console development](../../../docs/operations-console/development.md).
 - [Product placement and sessions](../../../docs/product-admin/placement-and-sessions.md)
   and [product integration](../../../docs/product-admin/integration.md).
+- [Passkey domains](../../../docs/auth/passkeys.md#turn-on-passkeys) when a host change affects passkey sign-in.
 
 Use these local contracts before changing host, path, alias or enabled mode.
 Adding a tab or page at unchanged placement is not a placement migration.

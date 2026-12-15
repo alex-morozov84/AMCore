@@ -1,9 +1,16 @@
 import type { ReactNode } from 'react'
 import { IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google'
+import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 
 import { ClientMessages } from '@/i18n/client-message-boundary'
+import { passkeysConfigured, readPasskeyCapabilities } from '@/shared/api/bff/passkey-handler'
+import { resolveProductWebContext } from '@/shared/api/bff/product-web-context.server'
+import { consoleBrowserContext } from '@/shared/api/console/browser-context'
+import { getConsoleOrigin } from '@/shared/lib/admin-console-config'
+import { ADMIN_CONSOLE_CONFIG } from '@/shared/lib/admin-console-topology'
 import { hasCanonicalConsoleHost, requireConsoleEnabled } from '@/shared/lib/console-host-guard'
+import { PasskeyFeature } from '@/shared/lib/passkey-feature'
 import { noindexMetadata } from '@/shared/lib/seo/page-metadata'
 
 export const dynamic = 'force-dynamic'
@@ -42,11 +49,22 @@ const consoleMonoFont = JetBrains_Mono({
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   requireConsoleEnabled()
   if (!(await hasCanonicalConsoleHost())) notFound()
+  const source = passkeysConfigured() ? await headers() : null
+  const capability = source
+    ? await readPasskeyCapabilities(
+        source,
+        ADMIN_CONSOLE_CONFIG.mode === 'host'
+          ? consoleBrowserContext(new Request(getConsoleOrigin()!, { headers: source }))
+          : resolveProductWebContext(source, 'site-auth')
+      )
+    : null
   return (
     <div
       className={`${consoleHeadingFont.variable} ${consoleMonoFont.variable} font-console-heading`}
     >
-      <ClientMessages namespaces={['console', 'sessions']}>{children}</ClientMessages>
+      <ClientMessages namespaces={['console', 'sessions']}>
+        {capability?.enabled ? <PasskeyFeature enabled>{children}</PasskeyFeature> : children}
+      </ClientMessages>
     </div>
   )
 }
