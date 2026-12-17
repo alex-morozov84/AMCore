@@ -270,8 +270,8 @@ importers:
         specifier: ^2.2.1
         version: 2.2.1(@casl/ability@7.1.4)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3))
       '@fastify/compress':
-        specifier: 9.3.1
-        version: 9.3.1
+        specifier: 9.4.2
+        version: 9.4.2
       '@fastify/cookie':
         specifier: 11.1.5
         version: 11.1.5
@@ -279,8 +279,8 @@ importers:
         specifier: 13.2.1
         version: 13.2.1
       '@fastify/multipart':
-        specifier: 10.1.9
-        version: 10.1.9
+        specifier: 10.1.10
+        version: 10.1.10
       '@fastify/view':
         specifier: 12.0.1
         version: 12.0.1
@@ -310,7 +310,7 @@ importers:
         version: 12.0.2(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(passport@0.7.0)
       '@nestjs/platform-fastify':
         specifier: 12.6.3
-        version: 12.6.3(@fastify/multipart@10.1.9)(@fastify/static@10.1.12)(@fastify/view@12.0.1)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)(rxjs@7.8.2)
+        version: 12.6.3(@fastify/multipart@10.1.10)(@fastify/static@10.1.12)(@fastify/view@12.0.1)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)(rxjs@7.8.2)
       '@nestjs/schedule':
         specifier: ^12.0.4
         version: 12.0.4(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)
@@ -360,8 +360,8 @@ importers:
         specifier: ^18.0.10
         version: 18.0.10
       fastify:
-        specifier: 5.12.8
-        version: 5.12.8
+        specifier: 5.12.9
+        version: 5.12.9
       file-type:
         specifier: ^22.3.0
         version: 22.3.0(supports-color@8.1.1)
@@ -1759,8 +1759,8 @@ packages:
   '@fastify/busboy@3.2.7':
     resolution: {integrity: sha512-IVR+ecpSAJX1VOn0VsDccT8dIqgekrpzxgDrZxdZoz+DCYh3OyYyaBS52zsz+qu6ruPeMrFo2fjZoMvp8SLYnQ==}
 
-  '@fastify/compress@9.3.1':
-    resolution: {integrity: sha512-xEjBCGneDI9unbs4dSU+S00/62huhd+I1C0WZaMnLIw6tkT/pdaYIaUEh6VhU81htFkMqZG4QqZgQn+Ngibpzw==}
+  '@fastify/compress@9.4.2':
+    resolution: {integrity: sha512-jPL7ibSB/DUAnGvO0yf7QjZsp4Z1hWus2+RirQC2qTYtzfJouUslaDzjUgFwRJbDOBEPfpgdDjOZ+uAjnk41qg==}
 
   '@fastify/cookie@11.1.5':
     resolution: {integrity: sha512-hs7e0otf7n/lJMpt63EFdQb5/u8kO6DeexEtLPVTybSdItC6SwJ1O0vtTyWvKNR70LZcHLlsUr/y3jFpqtyWRA==}
@@ -1792,8 +1792,8 @@ packages:
   '@fastify/middie@9.3.9':
     resolution: {integrity: sha512-rQurVm1gDVF+k5H0I+hpk7UEtldJ2SeHPyNnhuVcDjsAxla1vbQKCQjgqnmHUk9shqswZC7vZdx0gNMjF5YKeA==}
 
-  '@fastify/multipart@10.1.9':
-    resolution: {integrity: sha512-zAQfAo9m9e6uENaPsYuNgcNptxn9DgQnASZXgNK9gQwJVP6IdV2rBGPLc6Y8SSAYWoWoCFhya5OajO8QD5fKOQ==}
+  '@fastify/multipart@10.1.10':
+    resolution: {integrity: sha512-/36Q/ZaSXAqbYDwHyR7FlylT3Bx/ScOV5aqVSoHfkKRqdstw5N4zAIoIv6LOuQddmm50jPcvDFuSimZGqVZb4A==}
 
   '@fastify/proxy-addr@5.1.3':
     resolution: {integrity: sha512-ptgIgB+abBNTs5lsKNvFaKMCauPaTOE6ZIjxJr3FxCLehmYQQKYGg4srwwNICR9QQlFrYw59jWAo+i9GalVCaw==}
@@ -6787,6 +6787,12 @@ packages:
   fastify@5.12.8:
     resolution: {integrity: sha512-moP8exb2sCHLUbJkwp+I6C0padhy4D8lp0SdmzY7HhSdZuqm7O/u3o2aq7u8okaQ//33QDzj3G/u+FsSdB8Qzw==}
 
+  fastify@5.12.9:
+    resolution: {integrity: sha512-xyRcl5HTE58OhsiIVJv6spliW8tS8dRkBTrty6C39fFzFE2yx3hh1GFlEajmBTMzI9GPaPRw5M2p6iKy4c9PZg==}
+
+  fastq@1.20.4:
+    resolution: {integrity: sha512-DXbnWySn3mzP/SvO+hubRjbxbZceY0uO8HHbLhUTdLBzu1nUKaWUxLVnT+5jj8ehJ/SH/xpNKYFO4yE9YD5GSA==}
+
   fastq@1.20.5:
     resolution: {integrity: sha512-+dv5giXJKX0KDuv811PTv40wzmuwvan6gane0VJdtiThfHRFUzPIKp+Q9e1kT/oanUDCgj7ppIp8X2E2JWt8KQ==}
 
@@ -11113,7 +11119,7 @@ snapshots:
 
   '@fastify/busboy@3.2.7': {}
 
-  '@fastify/compress@9.3.1':
+  '@fastify/compress@9.4.2':
     dependencies:
       '@fastify/accept-negotiator': 2.1.3
       fastify-plugin: 6.0.1
@@ -11161,7 +11167,7 @@ snapshots:
       path-to-regexp: 9.0.1
       reusify: 1.1.0
 
-  '@fastify/multipart@10.1.9':
+  '@fastify/multipart@10.1.10':
     dependencies:
       '@fastify/busboy': 3.2.7
       '@fastify/deepmerge': 3.2.4
@@ -12026,7 +12032,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@nestjs/platform-fastify@12.6.3(@fastify/multipart@10.1.9)(@fastify/static@10.1.12)(@fastify/view@12.0.1)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)(rxjs@7.8.2)':
+  '@nestjs/platform-fastify@12.6.3(@fastify/multipart@10.1.10)(@fastify/static@10.1.12)(@fastify/view@12.0.1)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)(rxjs@7.8.2)':
     dependencies:
       '@fastify/cors': 11.4.3
       '@fastify/formbody': 9.0.2
@@ -12041,7 +12047,7 @@ snapshots:
       rxjs: 7.8.2
       tslib: 2.9.1
     optionalDependencies:
-      '@fastify/multipart': 10.1.9
+      '@fastify/multipart': 10.1.10
       '@fastify/static': 10.1.12
       '@fastify/view': 12.0.1
 
@@ -14577,7 +14583,7 @@ snapshots:
   avvio@9.3.1:
     dependencies:
       '@fastify/error': 4.3.0
-      fastq: 1.20.5
+      fastq: 1.20.4
 
   aws-sdk-client-mock@4.1.0:
     dependencies:
@@ -15855,6 +15861,28 @@ snapshots:
       secure-json-parse: 4.1.1
       semver: 7.8.6
       toad-cache: 3.7.4
+
+  fastify@5.12.9:
+    dependencies:
+      '@fastify/ajv-compiler': 4.0.9
+      '@fastify/error': 4.3.0
+      '@fastify/fast-json-stringify-compiler': 5.2.0
+      '@fastify/proxy-addr': 5.1.3
+      abstract-logging: 2.0.1
+      avvio: 9.3.1
+      fast-json-stringify: 7.4.1
+      find-my-way: 9.10.2
+      light-my-request: 6.8.4
+      pino: 10.4.0
+      process-warning: 5.1.1
+      rfdc: 1.4.1
+      secure-json-parse: 4.1.1
+      semver: 7.8.6
+      toad-cache: 3.7.4
+
+  fastq@1.20.4:
+    dependencies:
+      reusify: 1.1.0
 
   fastq@1.20.5:
     dependencies:
