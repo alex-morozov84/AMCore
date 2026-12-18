@@ -1,7 +1,7 @@
 {
-  "version": "156.0.8078.47",
+  "version": "160.0.8195.19",
   "platforms": {
-    "mac_arm": "34fbfdb52aacee492bbada9972bf323eba663f8d8a069f86e2652e5158d6c580",
-    "linux": "230f0db8c5086182f46c59c867c0d461eb525d6552dfad226ea6b4d9ec249db2"
+    "mac_arm": "8ea845f35af88a28249d24ec69fd0822a9d1cba79a6f351ae4e26d16dab7e7cb",
+    "linux": "eee6647fcd39aee31cbc3e343fc9bf36193baf72d7d984bd6cbf4d131711fcf9"
   }
 }

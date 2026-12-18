@@ -3,7 +3,7 @@
 # ===========================================
 # Debian slim (glibc), not Alpine (musl): the API depends on `sharp`/libvips for
 # media processing. Slim ships sharp's prebuilt glibc binary with bundled libvips
-# out of the box and matches the glibc CI runners. node:24 + pnpm@12.29.0 align
+# out of the box and matches the glibc CI runners. node:24 + pnpm@12.30.1 align
 # with the repo's `engines` / `packageManager`. A CI-gated smoke test
 # (.github/workflows/ci.yml) verifies a real sharp WebP encode plus module
 # resolution inside the final runner image.
@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade 
 ADD --checksum=sha256:228bd64aaef23270dbdbd2cf3d5ef5c467602ef38c4066246cef1984adab9a67 https://registry.npmjs.org/npm/-/npm-12.2.1.tgz /tmp/npm.tgz
 RUN npm install --global --ignore-scripts /tmp/npm.tgz && \
     test "$(npm --version)" = "12.2.1" && rm /tmp/npm.tgz && \
-    corepack enable && corepack prepare pnpm@12.29.0 --activate
+    corepack enable && corepack prepare pnpm@12.30.1 --activate
 
 # The pnpm content-addressed store lives in a BuildKit cache mount (see the
 # `--mount=type=cache,id=pnpm-store` steps below), not in an image layer. It
@@ -133,7 +133,7 @@ RUN find /prod/api/node_modules/.pnpm -maxdepth 1 \( \
 # ===========================================
 # The official standalone pnpm distribution includes node-gyp. Copy it whole,
 # matching the preparation stage's glibc; no package manager enters runtime.
-FROM ghcr.io/pnpm/pnpm:12.29.0@sha256:c1e1c5314d3d41c540c138073b33094f482ebbff3e8b6f80e3ad62157664377c AS migrator-pnpm
+FROM ghcr.io/pnpm/pnpm:12.30.1@sha256:3124aecab7198bf53e203bad0cb9bb21e07840bffaad6482737bc7ec28c4a448 AS migrator-pnpm
 
 # Share resolutions with the workspace, without running its build or hooks.
 FROM node:24.24.0-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS migrator-dependencies
@@ -143,7 +143,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
     apt-get install -y --only-upgrade libc6 libc-bin && \
     rm -rf /var/lib/apt/lists/*
 COPY --from=migrator-pnpm /opt/pnpm /opt/pnpm
-RUN ln -sf /opt/pnpm/pnpm /usr/local/bin/pnpm && test "$(pnpm --version)" = "12.29.0"
+RUN ln -sf /opt/pnpm/pnpm /usr/local/bin/pnpm && test "$(pnpm --version)" = "12.30.1"
 ENV pnpm_config_store_dir=/pnpm/store
 ENV pnpm_config_cache_dir=/pnpm/cache
 ENV pnpm_config_frozen_lockfile=true
@@ -166,9 +166,9 @@ FROM node:24.24.0-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b
 
 WORKDIR /app/apps/api
 ENV NODE_ENV=production
-# Pull the Debian zstd security fix while the pinned base still ships the old library.
+# Apply Debian security updates while the pinned base ships older packages.
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates perl-base tini && \
-    apt-get install -y --only-upgrade libzstd1 libc6 libc-bin && \
+    apt-get install -y --only-upgrade libzstd1 libc6 libc-bin passwd login.defs && \
     rm -rf /var/lib/apt/lists/* && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn* && \
     rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
@@ -201,7 +201,8 @@ ENV NODE_ENV=production
 # bundle; the Rust-free Prisma client no longer needs a bundled query engine.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates perl-base && \
     apt-get install -y --only-upgrade libpam0g libpam-runtime libpam-modules libpam-modules-bin zlib1g libzstd1 \
-        libc6 libc-bin bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux util-linux-extra && \
+        libc6 libc-bin bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux util-linux-extra \
+        passwd login && \
     rm -rf /var/lib/apt/lists/*
 
 # Non-root user (Debian: groupadd/useradd; uid 1001 per k8s convention).

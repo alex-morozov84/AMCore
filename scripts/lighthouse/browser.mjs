@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import puppeteer from 'puppeteer-core'
 import { digest, invariant } from '../lib/lighthouse-plan.mjs'
 
-export const browserVersion = '156.0.8078.47'
+export const browserVersion = '160.0.8195.19'
 export const browserCache = join(homedir(), '.cache/puppeteer')
 export async function launchAuditBrowser(m, directory) {
   const platform = detectBrowserPlatform()
