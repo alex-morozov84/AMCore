@@ -29,7 +29,7 @@ export class AiModelRegistry {
   private remoteGeneration: string | undefined
   private readonly runner: ObservedTransactionRunner
   constructor(
-    @Inject(REDIS_CLIENT) private readonly redis: AppRedisClient,
+    @Inject(REDIS_CLIENT) redis: AppRedisClient,
     private readonly prisma: PrismaService,
     private readonly env: EnvService,
     private readonly credentials: AiCredentialResolver,

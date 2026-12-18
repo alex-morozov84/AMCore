@@ -22,6 +22,10 @@ versions they name. For current source-update instructions, see
   and a template for a fork's design decisions.
 - Managed Watch shares API type diagnostics across the API and worker in the standard SWC setup.
 
+### Changed
+
+- Use pnpm 12.30.1 for installs with `pnpm install --frozen-lockfile`.
+
 ## [0.14.0] - 2026-12-13
 
 ### Updating an existing fork

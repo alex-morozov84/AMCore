@@ -9,9 +9,12 @@
 // changed only through includes/removeParentDependencyKey.lua, which now also removes the
 // parent's deduplication key. That path needs a parent or child relationship, which
 // idempotent-command.lua.ts denies (RELATED_JOB), so its narrowed copy needs no change.
+// 6.7.14 -> 6.7.15: fetchNextJob prefers the active rate-limit duration to the worker option.
+// The provider defer script does not fetch another job. Its delayed score, lock and marker
+// transitions need no change.
 export const SCRIPT_PROVENANCE = {
   package: 'bullmq',
-  version: '6.3.16',
+  version: '6.7.15',
   license: 'MIT',
   scripts: {
     'pause-7': {
@@ -83,7 +86,7 @@ export const SCRIPT_PROVENANCE = {
         'includes/getNextDelayedTimestamp.lua':
           'b2e7b56676668f78ea01270f3daab3667ab68ea963671b3468e2018af75eb6e4',
         'includes/fetchNextJob.lua':
-          '0a58476bafccaaed14c0d7b525ba404dcb01e0cd45b6504bc35ee6e9ffa61514',
+          '461868fdc5c729a4156c4e6ed64d601642051e4bc1d3064f9db1044c0a6878bb',
         'includes/getQueueMetadata.lua':
           '10799ec741d9845f4a6ec9317cd22f30daabfa4c55159b2b3a14e8330c2c1298',
         'includes/getRateLimitTTL.lua':
@@ -111,7 +114,7 @@ export const SCRIPT_PROVENANCE = {
         'includes/updateJobFields.lua':
           'ea81b9ee826e1146c2c0aa5b56e580acf8fe87c31bef56639c0c80d349e11e37',
       },
-      compiledSha256: '1a7b9311ef92fd66416973c29fa8b2c909cec58d0bfcf3e5ab53bb07ea1664d7',
+      compiledSha256: 'd11d605e0e8758f5453eaab3e890dd1921d259b0e94e9401f15da34e08b7b4cb',
     },
   },
 } as const

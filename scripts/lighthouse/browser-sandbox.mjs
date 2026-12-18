@@ -2,7 +2,7 @@ import { invariant } from '../lib/lighthouse-plan.mjs'
 
 export function browserSandboxProfile(executablePath) {
   invariant(
-    /^\/[-\w./]+\/\.cache\/puppeteer\/chrome\/linux-156\.0\.8078\.47\/chrome-linux64\/chrome$/.test(
+    /^\/[-\w./]+\/\.cache\/puppeteer\/chrome\/linux-160\.0\.8195\.19\/chrome-linux64\/chrome$/.test(
       executablePath
     ) && !executablePath.split('/').includes('..'),
     'invalid-browser-sandbox-path'

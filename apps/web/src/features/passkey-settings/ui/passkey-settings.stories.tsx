@@ -3,7 +3,7 @@ import { AuthErrorCode } from '@amcore/shared'
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
-import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from 'storybook/test'
 
 import { ApiRequestError } from '@/shared/api/http-client'
 
@@ -135,9 +135,8 @@ export const LostFactorResponse: Story = {
     await userEvent.type(dialog.getByLabelText(messages.passkeys.password), 'FixturePassword1!')
     await userEvent.click(dialog.getByRole('button', { name: messages.passkeys.confirmIdentity }))
     const code = await dialog.findByLabelText(messages.accountMfa.appCode)
-    await userEvent.click(code)
-    await userEvent.paste('123456')
-    await expect(code).toHaveValue('123456')
+    await fireEvent.input(code, { target: { value: '123456' } })
+    await waitFor(() => expect(code).toHaveValue('123456'))
     await userEvent.click(dialog.getByRole('button', { name: messages.accountMfa.continue }))
     await userEvent.click(
       await dialog.findByRole('button', { name: messages.accountMfa.checkResult })
@@ -232,9 +231,8 @@ export const RevokeAfterFactor: Story = {
     await userEvent.click(sessions())
     await userEvent.click(dialog.getByRole('button', { name: ru.passkeys.revoke }))
     const code = await dialog.findByLabelText(ru.accountMfa.appCode)
-    await userEvent.click(code)
-    await userEvent.paste('123456')
-    await expect(code).toHaveValue('123456')
+    await fireEvent.input(code, { target: { value: '123456' } })
+    await waitFor(() => expect(code).toHaveValue('123456'))
     await userEvent.click(dialog.getByRole('button', { name: ru.accountMfa.continue }))
     await userEvent.click(await dialog.findByRole('button', { name: ru.accountMfa.checkResult }))
     await expect(await dialog.findByText(ru.passkeys.confirmKeyAfterFactor)).toBeVisible()
