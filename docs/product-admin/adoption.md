@@ -136,8 +136,13 @@ copy does not give anyone access to your live product.
 
 ## Check existing access
 
-After a move or update, start with a read-only review. Check the original version,
-current accounts, team membership, roles, signup and organization creation policies and where staff sign in.
+After a move or update, start with a read-only review. Identify the original
+version and the commands available on the current installation. Review accounts,
+team membership and roles. Check who can invite staff and look for
+[pending invitations](invitations.md) in the intended team.
+
+Check the signup and organization creation policies. Find out where staff sign
+in and whether signing out of the site also signs them out of the panel.
 Compare what people can do with [what you intended](#choose-a-recipe).
 Do not rerun initialization or create another team to restore access.
 An [existing organization without a setup record](organization-establishment.md#state-and-recovery-reference) can be valid.
