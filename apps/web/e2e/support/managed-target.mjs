@@ -56,6 +56,7 @@ export function standReporters(m, dir) {
   // The rendered-mail fixture visits one-use secrets; keep only step-free console results.
   return [
     'organization-setup',
+    'organization-access',
     'organization-provisioning',
     'support-mail-path',
     'support-mail-host',

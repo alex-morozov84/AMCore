@@ -10,6 +10,8 @@ For a preview timeout, [diagnose the selected stand](docs/operations/local-stand
 before restarting. For API tests, [resolve the reported preparation error](docs/operations/local-stands.md#resolve-api-e2e-preparation-errors)
 before reinstalling dependencies.
 
+For open signup and invitation-only team access, [check the saved product settings and practice the full flow](docs/operations/local-stands.md#practice-team-access) with internal test mail.
+
 Use [managed local development](docs/operations/local-stands.md#develop-a-configured-product)
 for day-to-day work. Run `pnpm local` from the project root.
 

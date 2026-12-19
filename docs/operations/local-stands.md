@@ -290,6 +290,41 @@ HTML/blob reports retain navigation URLs even without traces, so they are not en
 The production email provider and environment contract contain no capture feature.
 Each run owns its database, images and cleanup. It cannot reuse an owner preview.
 
+### Practice team access
+
+**Separate panel hostname?** Skip this check. Keep the chosen host and
+[verify the separate sessions](../product-admin/placement-and-sessions.md#session-and-account-behavior)
+and invitations on an authorized installation with that placement. Changing to
+a shared site would change sign-out behavior.
+
+Use a disposable product checkout with the ready panel on the site, open signup
+and self-service organization creation off. Keep the saved languages, panel alias
+and Console settings. Compare them with the agreed handoff before running anything.
+
+1. With permission, prepare a private, ignored `.env` with fake values only.
+   Set `AUTH_PUBLIC_SIGNUP_ENABLED=true` and `ORG_SELF_SERVICE_CREATION_ENABLED=false`
+   explicitly. Check both against the owner's choices. Record the file checksum.
+2. Run `docker compose --env-file .env -f docker-compose.yml config --format json`
+   with no shell overrides. Parse the output in memory. Compare just those two
+   fields in both `services.api.environment` and `services.worker.environment`.
+   Never print the full configuration or copy it into the stand. Stop on missing,
+   changed or conflicting values. Confirm permission for the local test.
+3. Recheck the file checksum and run exactly:
+
+   ```sh
+   pnpm stand e2e --lane real-stack --fixture organization-access -- organization-access.spec.ts
+   ```
+
+4. Match the checkout revision, changes, file checksum, policy pair, run ID and
+   team ID to this trial. Check the checksum again. The stand builds its own
+   environment and checks both running services before assignment. A passing run
+   cannot validate a different input file or replace missing approval.
+
+The test uses the same internal mail collector and cleanup as initial setup.
+It verifies recovery, first administrator sign-in, one invitation, explicit
+acceptance, limited member access and independent registration without team access.
+It sends no external mail and retains no accounts for a preview.
+
 The fixed-shop example uses `--fixture organization-shop` on a fresh Docker E2E
 instead: buyer signup stays enabled and self-service organization creation is disabled.
 It has no mail collector or initial-account mutation helper access.

@@ -87,6 +87,7 @@ if (
     'console-summary',
     closedSignupOAuthProfile,
     'organization-setup',
+    'organization-access',
     'organization-shop',
     'organization-provisioning',
     'product-admin-oauth-path',
@@ -96,6 +97,20 @@ if (
     lane === 'mocked')
 )
   throw new Error('Only organization fixtures on fresh Docker E2E are supported')
+if (
+  fixture === 'organization-access' &&
+  (action !== 'e2e' ||
+    JSON.stringify(args) !==
+      JSON.stringify([
+        '--lane',
+        'real-stack',
+        '--fixture',
+        'organization-access',
+        '--',
+        'organization-access.spec.ts',
+      ]))
+)
+  throw new Error('Use the exact organization-access real-stack invocation')
 if (fixture === closedSignupOAuthProfile && lane !== 'console-real-stack')
   throw new Error('Closed signup OAuth fixture requires the Console host lane')
 if (fixture === 'product-admin-oauth-path' && lane !== 'real-stack')

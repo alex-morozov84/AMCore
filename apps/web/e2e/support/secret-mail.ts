@@ -3,9 +3,10 @@ import { resolve } from 'node:path'
 
 import { expect, type Page } from '@playwright/test'
 
+import { mailLink, SecretMailError } from './mail-link'
 import { activeTarget } from './managed-target.mjs'
 
-export class SecretMailError extends Error {}
+export { SecretMailError }
 
 /** Real rendered fixture mail; never attach its contents or token-bearing URL to reports. */
 export async function openSecretMail(
@@ -56,20 +57,7 @@ export async function openSecretMail(
   } catch {
     throw new SecretMailError('Rendered fixture mail unavailable')
   }
-  const urls = content.match(/https?:\/\/[^\s<>"']+/g) ?? []
-  const links = urls
-    .map((candidate) => URL.parse(candidate.replaceAll('&amp;', '&')))
-    .filter(
-      (candidate): candidate is URL =>
-        candidate?.origin === origin &&
-        candidate.pathname.endsWith(`/${route}`) &&
-        candidate.searchParams.size === 1 &&
-        candidate.searchParams.has('token')
-    )
-  if (links.length === 0)
-    throw new SecretMailError('Owned action link missing from rendered fixture mail')
-  const url = expected ? links.find((link) => link.pathname === expected.pathname) : links[0]
-  if (!url) throw new SecretMailError('Rendered fixture mail uses the wrong action path')
+  const url = mailLink(content, origin, route, expected)
   try {
     await page.goto(url.href, { waitUntil: 'domcontentloaded' })
   } catch {
