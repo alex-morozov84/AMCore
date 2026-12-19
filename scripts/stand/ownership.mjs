@@ -95,11 +95,15 @@ export async function dataAdmission(m, bootstrap = false) {
       )
         throw new Error('Foreign attachment to stand network')
     }
+    const required = new Set(
+      m.runToken && m.fixtureProfile === 'organization-access' ? ['api', 'worker'] : []
+    )
     for (const c of items.container) {
       const id = c.Id
       const service = c.Config.Labels['com.docker.compose.service']
       if (m.images?.[service] && c.Image !== m.images[service])
         throw new Error('Source image generation mismatch')
+      if (required.has(service) && c.State.Running && m.images?.[service]) required.delete(service)
       const expected = m.model.services[service].environment
       const env = Object.fromEntries(
         c.Config.Env.map((v) => {
@@ -135,6 +139,7 @@ export async function dataAdmission(m, bootstrap = false) {
       if (service === 'postgres') m.postgres = id
       if (service === 'redis') m.redis = id
     }
+    if (required.size) throw new Error('Missing live access service')
     if (!m.postgres || !m.redis) throw new Error('Owned infra incomplete')
     if (
       !bootstrap &&

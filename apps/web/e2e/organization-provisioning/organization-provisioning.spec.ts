@@ -5,7 +5,9 @@ import { DEFAULT_LOCALE, localizedFrontendUrl, SERVED_LOCALES } from '@amcore/sh
 import { expect, test } from '@playwright/test'
 
 import { expectNoAxeViolations } from '../shared/axe'
+import { completeMfaSignIn } from '../shared/mfa-login'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
+import { resetBrowserProbeDomainBudget } from '../support/mfa-domain-fixture.mjs'
 import { proveSetupMailbox, SETUP_PASSWORD, setupCommand } from '../support/organization-setup'
 
 import { acceptAdministrator } from './recipient'
@@ -16,6 +18,11 @@ test('operator steps, lost reply and actual recipient consent produce a working 
   browser,
 }) => {
   test.setTimeout(180000)
+  page.setDefaultTimeout(15000)
+  page.setDefaultNavigationTimeout(30000)
+  page.on('response', (r) => {
+    if (r.status() >= 400) console.info('Operator response', r.status(), r.request().resourceType())
+  })
   const m = activeTarget()
   const copy = (locale: string) =>
     JSON.parse(readFileSync(join(m.snapshot, `apps/web/messages/${locale}.json`), 'utf8'))
@@ -33,14 +40,20 @@ test('operator steps, lost reply and actual recipient consent produce a working 
   )
   const consoleOrigin = m.origins.console ?? m.origins.product
   await page.goto(localizedFrontendUrl(consoleOrigin, DEFAULT_LOCALE, 'login'))
-  await page.getByRole('textbox', { name: en.auth.email, exact: true }).fill(operatorEmail)
-  await page.getByLabel(en.auth.password, { exact: true }).fill(SETUP_PASSWORD)
-  await page.getByRole('button', { name: en.auth.login, exact: true }).click()
+  await page.getByRole('textbox', { name: en.console.loginEmail, exact: true }).fill(operatorEmail)
+  await page.getByLabel(en.console.loginPassword, { exact: true }).fill(SETUP_PASSWORD)
+  const login = page.waitForResponse(
+    (r) => new URL(r.url()).pathname.endsWith('/auth/login') && r.request().method() === 'POST'
+  )
+  await page.getByRole('button', { name: en.console.signIn, exact: true }).click()
+  expect((await login).status()).toBe(202)
+  await completeMfaSignIn(page, operatorEmail)
   await page.waitForURL(
     (url) =>
       url.origin === consoleOrigin &&
       url.pathname === new URL(localizedFrontendUrl(consoleOrigin, DEFAULT_LOCALE)).pathname
   )
+  console.info('Operator completed MFA')
   await page.goto(localizedFrontendUrl(consoleOrigin, DEFAULT_LOCALE, 'organizations'))
   const t = en.console.organizationProvisioning
   const flow = page
@@ -85,6 +98,7 @@ test('operator steps, lost reply and actual recipient consent produce a working 
   const orgId = guardedSql("SELECT id FROM core.organizations WHERE slug='north-shop';").trim()
   expect(guardedSql('SELECT count(*) FROM core.org_members;').trim()).toBe('0')
 
+  console.info('Recovered original creation')
   const firstUserId = await acceptAdministrator(browser, recipientEmail, 'North shop', en)
   expect(
     guardedSql(
@@ -115,7 +129,8 @@ test('operator steps, lost reply and actual recipient consent produce a working 
   await page.setViewportSize({ width: 1280, height: 1000 })
   async function createOrganization(name: string, slug: string, email: string) {
     await page.goto(localizedFrontendUrl(consoleOrigin, DEFAULT_LOCALE, 'organizations'))
-    await page.getByRole('button', { name: t.start, exact: true }).click()
+    await expect(flow.getByRole('button', { name: t.start, exact: true })).toBeEnabled()
+    await flow.getByRole('button', { name: t.start, exact: true }).click()
     await page.getByLabel(t.name, { exact: true }).fill(name)
     await page.getByLabel(t.slug, { exact: true }).fill(slug)
     await page.getByRole('button', { name: t.next, exact: true }).click()
@@ -126,6 +141,9 @@ test('operator steps, lost reply and actual recipient consent produce a working 
     await expect(result.getByRole('heading', { name: t.created, exact: true })).toBeVisible()
     await result.getByRole('link', { name: t.openOrganization, exact: true }).click()
   }
+  console.info('First administrator accepted')
+  // Start the independent cancellation case with an idle source budget.
+  resetBrowserProbeDomainBudget()
   await createOrganization('South shop', 'south-shop', 'cancelled-first@e2e.amcore.test')
   const southId = guardedSql("SELECT id FROM core.organizations WHERE slug='south-shop';").trim()
   await page.getByRole('button', { name: t.endWithoutAdmin, exact: true }).click()
@@ -144,6 +162,7 @@ test('operator steps, lost reply and actual recipient consent produce a working 
   await invitation.getByRole('button', { name: admin.continue, exact: true }).click()
   await invitation.getByRole('button', { name: admin.confirmInvite, exact: true }).click()
   await expect(page.getByText(admin.sent, { exact: true })).toBeVisible()
+  resetBrowserProbeDomainBudget()
   await createOrganization('West shop', 'west-shop', 'later-admin@e2e.amcore.test')
   await page.goto(localizedFrontendUrl(consoleOrigin, DEFAULT_LOCALE, 'organizations'))
   const attention = page
@@ -152,9 +171,11 @@ test('operator steps, lost reply and actual recipient consent produce a working 
   await expect(attention.getByRole('heading', { name: 'South shop', exact: true })).toBeVisible()
   await expect(attention.getByRole('heading', { name: 'West shop', exact: true })).toBeVisible()
   await acceptAdministrator(browser, 'second-admin@e2e.amcore.test', 'South shop', en)
+  console.info('Second administrator accepted')
   await attention.getByRole('button', { name: admin.attentionRefresh, exact: true }).click()
   await expect(attention.getByRole('heading', { name: 'South shop', exact: true })).toHaveCount(0)
   await expect(attention.getByRole('heading', { name: 'West shop', exact: true })).toBeVisible()
+  resetBrowserProbeDomainBudget()
   // The first recipient has real mailbox proof already. Seed only an ordinary MEMBER of this second organization.
   guardedSql(
     `INSERT INTO core.org_members (id,"userId","organizationId","createdAt") VALUES ('proof-south-member',:'user',:'org',CURRENT_TIMESTAMP); INSERT INTO core.member_roles (id,"memberId","roleId") SELECT 'proof-south-member-role','proof-south-member',id FROM core.roles WHERE name='MEMBER' AND "organizationId" IS NULL;`,

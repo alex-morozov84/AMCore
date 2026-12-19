@@ -329,6 +329,7 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
     false,
   ],
   ['host', undefined, 'host', 'host', 'path', 'mock', false],
+  ['access', 'organization-access', undefined, undefined, undefined, 'mock', true],
   ['setup-cli', 'organization-setup', undefined, undefined, undefined, 'mock', true],
   ['setup-console', 'organization-setup', 'host', 'host', 'path', 'mock', true],
   ['staff-invitation', 'product-admin-closed-signup', undefined, 'path', 'host', 'mock', true],
@@ -397,6 +398,17 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
       for (const name of ['api', 'worker']) {
         assert.equal(rendered.services[name].environment.HEALTH_DISK_THRESHOLD_PERCENT, '0.9')
         assert.equal(rendered.services[name].environment.EMAIL_PROVIDER, provider)
+        if (fixture === 'organization-access') {
+          for (const [key, expected] of Object.entries({
+            AUTH_PUBLIC_SIGNUP_ENABLED: 'true',
+            ORG_SELF_SERVICE_CREATION_ENABLED: 'false',
+          })) {
+            assert.equal(rendered.services[name].environment[key], expected)
+            const wrong = globalThis.structuredClone(m)
+            wrong.model.services[name].environment[key] = expected === 'true' ? 'false' : 'true'
+            assert.throws(() => validateModel(wrong), /Setup fixture policy/)
+          }
+        }
         for (const value of [undefined, '0.75']) {
           const changed = globalThis.structuredClone(m)
           if (value === undefined)
@@ -575,6 +587,10 @@ test('explicit path refuses a product administration host before creating a stan
   const { create, directory } = await placementFixture('host', 'path')
   const id = `staff-transport-${randomUUID()}`
   try {
+    await assert.rejects(
+      () => create(id, 'e2e', undefined, false, 'organization-access'),
+      /requires the ready panel on the product site/
+    )
     await assert.rejects(
       () => create(id, 'e2e', 'path'),
       /Staff rehearsal requires HTTPS transport/

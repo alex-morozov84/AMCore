@@ -2,6 +2,7 @@ import { isOrganizationMailFixture, usesResendMailFixture } from './organization
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
+import { fixtureSql } from './local-sql.mjs'
 import { docker, inspect } from './docker.mjs'
 import { cleanEnvironment, run } from './process.mjs'
 import { dataAdmission, owned } from './ownership.mjs'
@@ -24,6 +25,23 @@ export function setupFailureResult(output, exit) {
   }
 }
 
+const owner = 'first-admin@e2e.amcore.test'
+export async function accountArguments(m, input, query = fixtureSql) {
+  if (
+    m.fixtureProfile !== 'organization-access' ||
+    Object.keys(input).length !== 2 ||
+    input.command !== 'account-status' ||
+    typeof input.userId !== 'string' ||
+    !/^c[a-z0-9]{24}$/.test(input.userId)
+  )
+    throw new Error('Invalid fixture account')
+  const row = await query(m, `SELECT id FROM core.users WHERE "emailCanonical"=:'email';`, {
+    email: owner,
+  })
+  if (row.trim() !== input.userId) throw new Error('Unknown fixture account')
+  return ['account-status', '--user-id', input.userId]
+}
+
 /** Execute only admitted fixture commands against a pinned, owned runtime image. */
 export async function executeSetupCommand(m, input) {
   let previewDiagnostics = false
@@ -39,10 +57,19 @@ export async function executeSetupCommand(m, input) {
   await dataAdmission(m)
   const schemas = () => createRequire(join(m.snapshot, 'apps/api/package.json'))('@amcore/shared')
   let args
-  if (input.command === 'status' && Object.keys(input).length === 1) args = ['status']
+  const access = m.fixtureProfile === 'organization-access'
+  if (
+    access &&
+    !['prepare-account', 'status', 'account-status', 'bootstrap'].includes(input.command)
+  )
+    throw new Error('Unsupported access command')
+  if (input.command === 'account-status') args = await accountArguments(m, input)
+  else if (input.command === 'status' && Object.keys(input).length === 1) args = ['status']
   else if (input.command === 'diagnostics' && Object.keys(input).length === 1) args = []
   else if (input.command === 'prepare-account') {
     const data = schemas().organizationPrepareAccountSchema.parse(input.input)
+    if (access && (data.email !== owner || Object.keys(input).length !== 2))
+      throw new Error('Invalid fixture owner')
     args = [
       'prepare-account',
       '--email',
@@ -51,6 +78,10 @@ export async function executeSetupCommand(m, input) {
     ]
   } else if (input.command === 'bootstrap') {
     const data = schemas().organizationBootstrapSchema.parse(input.input)
+    if (access) {
+      if (Object.keys(input).length !== 2) throw new Error('Invalid fixture bootstrap')
+      await accountArguments(m, { command: 'account-status', userId: data.adminUserId })
+    }
     args = [
       'bootstrap',
       '--name',
@@ -99,6 +130,12 @@ export async function executeSetupCommand(m, input) {
     const error = new Error('Owned setup command refused')
     error.fixtureFailure = setupFailureResult(result.output, result.exit)
     throw error
+  }
+  if (input.command === 'account-status') {
+    const { userId, emailVerified, state } = result.output
+    if (userId !== input.userId || typeof emailVerified !== 'boolean' || typeof state !== 'string')
+      throw new Error('Invalid account status')
+    return { userId, emailVerified, state }
   }
   return result.output
 }

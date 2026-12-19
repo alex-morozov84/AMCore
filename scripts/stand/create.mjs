@@ -30,6 +30,8 @@ export async function create(
   mobileNames = false
 ) {
   const choices = await projectChoices(root)
+  if (fixtureProfile === 'organization-access' && choices.productAdminHost)
+    throw new Error('Organization access requires the ready panel on the product site')
   const mobilePreserve = mobileNames && settingsPolicy === 'preserve'
   assertPreserveRequest(
     settingsPolicy,

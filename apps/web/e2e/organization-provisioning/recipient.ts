@@ -1,4 +1,9 @@
-import { type CatalogueLocale, DEFAULT_LOCALE, localePathPrefix } from '@amcore/shared'
+import {
+  type CatalogueLocale,
+  DEFAULT_LOCALE,
+  localePathPrefix,
+  productAdminPath,
+} from '@amcore/shared'
 import { type Browser, expect } from '@playwright/test'
 
 import { emailMessages } from '../../../api/src/infrastructure/email/messages'
@@ -36,7 +41,13 @@ export async function acceptAdministrator(
         errorCode: body.errorCode,
       })
     })
-    await openProvisioningMail(page, email, 'invite/accept', origin)
+    const invitation = registrationLocale
+      ? {
+          pathname: localePathPrefix(DEFAULT_LOCALE) + productAdminPath('/invite/accept'),
+          phrase: emailMessages[DEFAULT_LOCALE]['orgInvite.ctaSignUp'],
+        }
+      : undefined
+    await openProvisioningMail(page, email, 'invite/accept', origin, invitation)
     if (registrationLocale && registrationLocale !== DEFAULT_LOCALE) {
       const formUrl = new URL(page.url())
       const defaultPrefix = localePathPrefix(DEFAULT_LOCALE)
@@ -71,7 +82,7 @@ export async function acceptAdministrator(
     const verification = await context.newPage()
     const expectedMail = registrationLocale
       ? {
-          pathname: `${localePathPrefix(registrationLocale)}/verify-email`,
+          pathname: localePathPrefix(registrationLocale) + productAdminPath('/verify-email'),
           phrase: emailMessages[registrationLocale]['emailVerification.title'],
         }
       : undefined

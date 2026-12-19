@@ -160,13 +160,13 @@ action. `existing` does not prove which earlier operation created that account.
 1. Ask Anna to open the product's **Forgot password** page.
 2. Anna receives the normal recovery email and opens its link.
 3. Anna chooses a password. The normal reset verifies mailbox control.
-4. Refresh the selected account and confirm that Anna is the intended employee.
+4. Run `account-status` for the prepared ID. Confirm `emailVerified: true` and independently confirm that Anna is the intended employee.
 5. Complete setup for that verified ID.
 
 ```sh
+pnpm --filter api organization:setup -- account-status --user-id '<verified-user-id>'
 pnpm --filter api organization:setup -- bootstrap --name 'Example shop' --slug example-shop --admin-user-id '<verified-user-id>'
 pnpm --filter api organization:setup -- status
-pnpm --filter api organization:setup -- account-status --user-id '<verified-user-id>'
 ```
 
 Anna can sign in and manage the organization's team. Existing verified accounts
@@ -176,14 +176,14 @@ Mailbox control does not prove employment. The trusted operator selects the empl
 
 ## Installation without Console
 
-Use the same prerequisites and recipient journey. Run the compiled commands in the
+Use the same recipient journey. Public signup may remain open if self-service creation is off. Check status and the [deployment prerequisites](#deployment-prerequisites) first. Run the compiled commands in the
 deployed runner, without installing development dependencies:
 
 ```sh
 node dist/cli/organization-setup.js prepare-account --email anna@example.test --locale en
+node dist/cli/organization-setup.js account-status --user-id '<verified-user-id>'
 node dist/cli/organization-setup.js bootstrap --name 'Example shop' --slug example-shop --admin-user-id '<verified-user-id>'
 node dist/cli/organization-setup.js status
-node dist/cli/organization-setup.js account-status --user-id '<verified-user-id>'
 ```
 
 Supply deployment-managed environment configuration. There is no fallback datasource

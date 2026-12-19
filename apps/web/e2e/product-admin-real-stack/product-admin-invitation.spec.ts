@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 
 import { acceptAdministrator } from '../organization-provisioning/recipient'
 import { messages, messagesForLocale, productPath } from '../shared/product-settings'
+import { inviteFromPanel } from '../support/invite-from-panel'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
 import { proveSetupMailbox, SETUP_PASSWORD, setupCommand } from '../support/organization-setup'
 
@@ -45,15 +46,7 @@ test('closed signup still admits invited registration and real email proof befor
       "SELECT id FROM core.organizations WHERE slug='staff-invitation-proof';"
     ).trim()
     await page.goto(`${staff}${productPath(`/organizations/${org}/invites`)}`)
-    await page
-      .getByRole('button', { name: messages.organizationInvitations.invite, exact: true })
-      .click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByLabel(messages.auth.email, { exact: true }).fill(recipient)
-    await dialog
-      .getByRole('button', { name: messages.organizationInvitations.invite, exact: true })
-      .click()
-    await expect(dialog).not.toBeVisible()
+    await inviteFromPanel(page, recipient)
     const registrationLocale =
       SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
     const userId = await acceptAdministrator(

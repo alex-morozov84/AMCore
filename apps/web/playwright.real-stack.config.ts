@@ -4,13 +4,15 @@ import { activeTarget, outputPaths, testOptions } from './e2e/support/managed-ta
 
 // The managed runner provisions a fresh local Docker stack and owns its cleanup.
 // Playwright never reuses an unrelated development server.
+const access = activeTarget().fixtureProfile === 'organization-access'
 const testDir =
-  activeTarget().fixtureProfile === 'organization-setup'
+  access || activeTarget().fixtureProfile === 'organization-setup'
     ? './e2e/organization-setup'
     : './e2e/real-stack'
 export default defineConfig({
   ...outputPaths(),
   testDir,
+  ...(access ? { testMatch: '**/organization-access.spec.ts' } : {}),
   ...(activeTarget().fixtureProfile === 'organization-provisioning'
     ? { testDir: './e2e/organization-provisioning' }
     : {}),
@@ -25,7 +27,8 @@ export default defineConfig({
   timeout: 120_000,
   forbidOnly: !!process.env.CI,
   // Initial setup commits once; a retry requires a fresh managed database and Redis.
-  retries: activeTarget().fixtureProfile === 'organization-setup' ? 0 : process.env.CI ? 1 : 0,
+  retries:
+    access || activeTarget().fixtureProfile === 'organization-setup' ? 0 : process.env.CI ? 1 : 0,
   workers: 1,
   use: {
     ...testOptions(),
