@@ -2,6 +2,7 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import type { StorybookConfig } from '@storybook/nextjs-vite'
+import { mergeConfig } from 'vite'
 
 // Resolves an addon/framework package's absolute path — required in a pnpm
 // monorepo (strict node_modules linking) rather than passing bare package
@@ -25,6 +26,13 @@ const config: StorybookConfig = {
     'msw-storybook-addon',
   ],
   framework: getAbsolutePath('@storybook/nextjs-vite'),
+  // Resolve @ imports from the .storybook preview as well as from stories.
+  viteFinal: (config) =>
+    mergeConfig(config, {
+      resolve: {
+        alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) },
+      },
+    }),
   staticDirs: ['../public'],
   // A starter shouldn't phone home for downstream forks by default.
   core: {
