@@ -343,7 +343,7 @@ queue in the board, add a projection (see
 - Run `pnpm --filter web test:storybook` for component interaction and a11y
   states.
 - Run `pnpm test:observability-contract` after tracked documentation changes.
-- Follow the root `AGENTS.md` runtime-verification rule for Next.js behavior.
+- Follow [web runtime verification](../frontend/testing.md#dev-workflow-verifying-a-change-at-runtime).
 
 Common API privilege admission runs before ability construction and before Console
 SystemRoles/FreshAuth. It checks privileged claims against primary role once and

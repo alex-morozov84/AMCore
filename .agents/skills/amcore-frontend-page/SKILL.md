@@ -1,6 +1,6 @@
 ---
 name: amcore-frontend-page
-description: Add or redesign an AMCore page, product card or user journey, or change interactions such as editing and saving. Label-only edits and isolated shared primitives follow AGENTS.md.
+description: Add or redesign an AMCore page, product card or user journey, or change interactions such as editing and saving. Label-only edits and isolated shared primitives use focused web verification.
 ---
 
 # AMCore frontend pages
@@ -34,7 +34,7 @@ and the [FSD boundaries](../../../docs/frontend/fsd-boundaries-and-guardrails.md
 Reuse existing controls and semantic tokens. Keep the route, FSD slice
 and data ownership in place for appearance-only changes. Preserve import
 boundaries and use public entry points when adding imports. A label-only edit
-follows the checkout's AGENTS.md.
+uses [focused verification](../../../docs/frontend/testing.md), as does an isolated shared primitive. For a requested preview follow the [handoff guide](../../../docs/operations/local-stands.md#handoff-a-preview-with-a-phone-qr).
 
 Use [component organization](../../../docs/frontend/architecture-and-conventions.md#component-organization)
 before extracting a component. Justify it by independent behavior, state or
@@ -58,7 +58,7 @@ Follow that guide when a custom popup must participate in the same close order.
 
 Read the [route recipe](../../../docs/frontend/architecture-and-conventions.md#the-recipe--adding-a-route)
 and [UI/UX checklist](../../../docs/frontend/ux-checklist.md). For changed Next
-routing, rendering or metadata, read the installed Next docs named by AGENTS.md.
+routing, rendering or metadata, read the installed Next docs in the [framework checklist](../../../CONTRIBUTING.md#before-submitting-a-pr).
 
 1. Name the user, page purpose and visible result. Choose public or private with
    [indexing guidance](../../../docs/frontend/seo.md). Verify current session and

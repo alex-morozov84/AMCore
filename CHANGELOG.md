@@ -14,6 +14,8 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- Teams with custom agent instructions can [connect AMCore checks and previews](docs/amcore.md) without repeating setup. Check the active template when updating.
+
 - Optional [Passkeys](docs/auth/passkeys.md) for browser sign-in, registration,
   account recovery, and sensitive-action confirmation.
 - Coordinate heavy local builds and tests across AMCore projects with a shared

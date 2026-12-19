@@ -189,13 +189,15 @@ For automation, follow [scripted initialization](#scripted-initialization).
 5. Enable or disable the path-based Operations Console. Existing aliases and host placements are retained. To change them later, follow the [Console guide](../operations-console/configuration.md#topology) or [product administration guide](../product-admin/placement-and-sessions.md#configure-or-move-the-administration-area).
 6. Keep or replace the three install icons. Supply ready PNG files in the sizes listed in [the icon guide](../../apps/web/public/icons/README.md). Logo assets and color tokens are separate customizations.
 7. Choose the team's Git workflow, [team process](#choose-or-change-team-process) and [automatic checks](../operations/ci-security.md#choose-automatic-checks-for-a-product). Configure GitHub branch protection separately. Review the settings summary. Choose **Show file changes** to inspect the full plan and return to the decision. The wizard initially selects **Exit without writing**. Choose **Apply settings** when you are ready to save. The wizard records the starting Git version when first establishing product identity.
-8. To try the product locally, start Docker and run `pnpm local` from the project root. Open the URL it prints. See [the local development lifecycle](../operations/local-stands.md#develop-a-configured-product).
+8. If your team permits a local run, start Docker and run `pnpm local` from the project root. Open the URL it prints. See [the local development lifecycle](../operations/local-stands.md#develop-a-configured-product).
 
 The wizard writes the files the application and CI read. It previews locale-dependent proxy output alongside source settings and writes the approved plan together. It runs type and lint checks after writing. Prepare the shared build and generated Prisma client as described in [product adoption](../product-admin/adoption.md#initialize-a-clean-product). Source changes require a new web build. Commit or stash local edits before applying another run. Rerun the wizard to edit settings.
 
 If your team needs a panel, [set up access and check sign-in](../product-admin/adoption.md#set-up-and-verify-team-access) after the wizard finishes.
 
 ### Choose or change team process
+
+If you use custom instructions, [connect your agent to AMCore](../amcore.md) separately. The wizard leaves your rules unchanged.
 
 If your team maintains its own `AGENTS.md`, keep it. For example, tell agents
 to read [the selected process](../../PROJECT_CONTEXT.md#team-process), follow
@@ -233,6 +235,8 @@ product with its own directory, use the direct edit described above. The
 agent can still read an explicitly selected file tracked by the product.
 
 ### Configure a product with an agent
+
+When discussing process, the agent offers the [connection](../amcore.md) once if missing. Review and approve any rule changes separately, outside the wizard preview.
 
 Ask the agent to set up your product in chat. You can give it the product name
 and first feature in the same request. Or say “Ask me one question at a time.”
@@ -325,6 +329,8 @@ preview expires with its session. Separate `--dry-run` and `--yes` runs each
 build a new plan.
 
 ### Scripted initialization
+
+For custom rules see [agent setup](../amcore.md). Scripted output omits the interactive reminder. Any launch suggestion still requires permission.
 
 Before the first run, [choose who can sign up and manage the team](../product-admin/adoption.md#choose-a-recipe).
 After the checks pass, [set up and verify access](../product-admin/adoption.md#set-up-and-verify-team-access).
