@@ -14,6 +14,8 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- Teams with custom agent instructions can [connect AMCore checks and previews](docs/amcore.md) without repeating setup. Check the active template when updating.
+
 - [Continue team setup](docs/product-admin/adoption.md#continue-with-an-agent) after initialization and [check administrator sign-in and invitations locally](docs/operations/local-stands.md#practice-team-access) with test mail.
 
 - Optional [Passkeys](docs/auth/passkeys.md) for browser sign-in, registration,

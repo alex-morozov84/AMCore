@@ -13,6 +13,8 @@ AMCore is a backend-first application starter for SaaS products, internal tools 
 | Frontend         | Localized sign-in, organization administration, shared UI, themes and enforced import and styling rules.                                                                                                                                    |
 | Operations       | An optional [Operations Console](docs/operations-console/README.md) for platform operators, plus guides for deployment, monitoring and recovery. Product administration has its [own integration guide](docs/product-admin/integration.md). |
 
+[Use AMCore with your own agent instructions](docs/amcore.md) to find checks and preview options without running setup.
+
 **Creating a product?** Follow [Create and update a product](docs/operations/updating-a-fork.md) to select and verify the latest supported release. Use the checkout below for local evaluation.
 
 **Already moved your product?** [Check who can sign in and invite staff](docs/product-admin/adoption.md#check-existing-access) without running setup again.

@@ -1,5 +1,7 @@
 # AGENTS.md
 
+When entering a product, read [this checkout’s AMCore instructions](docs/amcore.md). Recheck local rules when switching products.
+
 [Agent development, owner previews and Playwright](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews.
 For every owner preview, prepare both computer and phone links when the screen
 supports mobile access. Open the phone QR in the owner's computer
@@ -429,25 +431,9 @@ Invoke `$amcore-<name>` in Codex or `/amcore-<name>` in Claude Code.
 
 ## Where the docs are
 
-- `docs/README.md` — the documentation map: route to any guide by intent.
-- `README.md` — overview + Quick Start.
-- `PROJECT_CONTEXT.md` — checkout identity: upstream starter or downstream product.
-- `CONTRIBUTING.md` — contributor process (commands, commit format, PR checklist).
-- `docs/backend/architecture-and-conventions.md` — how to add a backend module
-  (boundaries, shared contracts, process roles, required tests).
-- `docs/frontend/` — frontend architecture, i18n/error localization, theme,
-  FSD guardrails, shared UI, API consumption, and the testing pyramid; start
-  with [`docs/frontend/README.md`](docs/frontend/README.md).
-- `docs/operations-console/` — using, configuring, deploying, and safely
-  extending the optional `SUPER_ADMIN` Operations Console; start with
-  [`docs/operations-console/README.md`](docs/operations-console/README.md).
-- `docs/email/` — email extension contract: `NotificationsService` vs
-  `EmailService`, React Email templates, queueing, and secret-link rules.
-- `docs/auth/`, `docs/storage/`, `docs/media/` — feature guides.
-- `docs/operations/` — deployment, TLS/reverse-proxy (nginx or the optional
-  bundled Caddy profile), backup/restore, observability, webhooks,
-  idempotency, audit-log, **ci-security** (CI gates + repo-security setup);
-  see [`docs/operations/README.md`](docs/operations/README.md) for the index.
+Use the [documentation map](docs/README.md) by task, [README](README.md) for setup,
+[PROJECT_CONTEXT](PROJECT_CONTEXT.md) for identity and [CONTRIBUTING](CONTRIBUTING.md)
+for delivery. See the [frontend](docs/frontend/README.md) and [operations](docs/operations/README.md) indexes.
 
 ## Testing
 

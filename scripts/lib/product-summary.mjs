@@ -83,6 +83,13 @@ export function printProductSummary(root, answers, plan) {
   if (answers.purpose) console.log(tr('Purpose:', 'Назначение:'), answers.purpose)
   if (answers.packageName) console.log(tr('Package name:', 'Имя пакета:'), answers.packageName)
   printTeamProcess(root, process, tr)
+  if (answers.interactive)
+    console.log(
+      tr(
+        'Using your own agent instructions? See docs/amcore.md for checks and permitted previews. Setup leaves your rules unchanged.',
+        'Свои инструкции для агента? В docs/amcore.md показано, как подключить проверки и разрешённый показ. Мастер ваши правила не меняет.'
+      )
+    )
   if (answers.workflowMode) console.log(tr('Git workflow:', 'Режим Git:'), answers.workflowMode)
   if (answers.upstreamSyncPolicy)
     console.log(tr('AMCore updates:', 'Обновления AMCore:'), answers.upstreamSyncPolicy)

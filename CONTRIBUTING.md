@@ -338,14 +338,13 @@ and [CI gate map](docs/operations/ci-security.md#current-gates).
    behavior, required action/order, checks and rollback limits. Review extension-fixture
    adaptations for contract impact. Never rewrite already shared/applied migrations.
    Skip internal refactors, tests, and typo-only documentation changes.
-6. **Next.js-specific changes** (see the trigger list in root `AGENTS.md` →
-   _Next.js reference_ bullet): list the installed Next.js docs pages checked
-   in the PR description or handoff, or say explicitly why none applied. This
-   is a review expectation, not a CI check — reviewers should expect to see
-   this list for a Next.js-specific PR, not find it enforced automatically.
-   For Turborepo configuration, tasks or CLI changes, likewise list the relevant
-   bundled docs pages checked from the installed `turbo` package (see root
-   `AGENTS.md` → _Turborepo reference_).
+6. Before changing `apps/web/next.config.ts`, `apps/web/src/app/**`, `apps/web/src/proxy.ts`,
+   routing, caching, App Router APIs, Server/Client Component boundaries or the Next.js version,
+   read the relevant installed pages in `apps/web/node_modules/next/dist/docs/`.
+   Before changing Turborepo configuration, tasks or CLI usage, locate the installed
+   `turbo` package and read its `docs/README.md` followed by the applicable pages.
+   List pages checked in the PR or handoff, or explain why none apply. Reviewers
+   check this manually.
 7. **CSP-affecting changes** (a new third-party script/style origin, a
    `shared/ui` addition using `ScrollArea`/`Tabs.Indicator`/`Slider.Thumb`/
    `Select` with `alignItemWithTrigger`, or anything touching

@@ -1,5 +1,7 @@
 # AMCore Documentation
 
+[Connect your agent instructions or explore an existing product](amcore.md). See the [frontend guide index](frontend/README.md) for web tasks.
+
 [Run a configured product locally](operations/local-stands.md#develop-a-configured-product). See also [managed development, previews and browser tests](operations/local-stands.md). Agents use managed commands for local DB writes and previews.
 
 The documentation map. The root [`README.md`](../README.md) is the project

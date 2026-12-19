@@ -79,6 +79,8 @@ See [CI security](ci-security.md#strict-security-setup-after-forking).
 
 ## Initialize once, from the supported source tag
 
+For custom instructions, offer to [connect the team’s agent](../amcore.md) separately during setup.
+
 Prerequisites: Git, the pinned Node/pnpm toolchain, a clean clone, and the supported release's exact tag and full commit SHA.
 Obtain tag/SHA from the AMCore release, inspect its notes, and stop if they disagree with fetched objects.
 Use fake/example values only after replacing them with your own repository and the actual supported release.
@@ -216,6 +218,8 @@ Check live settings and Actions before claiming success. Public Fork schedules s
 confirm Actions enablement and Dependabot state during the first actual run.
 
 ## Update to a selected release
+
+In your first assessment, [check the active agent instructions](../amcore.md#when-updating). Even when integration is blocked, offer a missing connection separately and explain which products it would affect. Compare capabilities and verify team choices again after the merge and any regeneration.
 
 1. Start on clean, current product `main`. Verify remotes, CLI default and the target tag/SHA.
    Read root `CHANGELOG.md` and all intervening upstream release instructions, including mandatory intermediate steps.

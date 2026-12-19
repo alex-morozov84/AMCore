@@ -47,6 +47,8 @@ of GitHub settings. The owner of a downstream product must declare the mode here
 
 ## Team process
 
+[Connect your agent instructions](docs/amcore.md) separately from the team process and Git workflow.
+
 In a product, `Team process` selects the rules for planning, implementation,
 checks and review. Use `amcore` for the [included process](docs/contributing/team-workflow.md),
 or `file:` followed by a tracked Markdown path inside this repository, for
