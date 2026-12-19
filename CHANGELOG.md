@@ -24,6 +24,9 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- First-time product setup now explains where to invite staff and how to
+  [check team access](docs/product-admin/adoption.md#set-up-and-verify-team-access).
+  In chat, describe the product at once or answer one question at a time.
 - Use pnpm 12.30.1 for installs with `pnpm install --frozen-lockfile`.
 
 ## [0.14.0] - 2026-12-13

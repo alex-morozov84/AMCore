@@ -33,8 +33,10 @@ Follow these guide sections in order:
    an open product may use a GitHub Fork; a product that may become closed uses an
    independent copy. A private product without the security features uses `flexible`.
 2. [Initialize once, from the supported source tag](../../../docs/operations/updating-a-fork.md#initialize-once-from-the-supported-source-tag):
-   verify the tag and full SHA, initialize before any product commit, check
-   `initialized_from_amcore_version`, then deliver.
+   verify the tag and full SHA. Before initializing, [discuss who gets access](../../../docs/product-admin/adoption.md#choose-a-recipe)
+   or record what the owner wants to defer. Initialize before any product commit, check
+   `initialized_from_amcore_version`, then deliver. Hand off the remaining
+   [team access checks](../../../docs/product-admin/adoption.md#set-up-and-verify-team-access).
 3. [Prepare every clone](../../../docs/operations/updating-a-fork.md#prepare-every-clone-including-an-agent-clone),
    including your own agent clone.
 

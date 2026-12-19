@@ -55,6 +55,7 @@ describe('init-product (end-to-end against a disposable fixture)', () => {
 
     assert.equal(result.status, 0, result.stderr)
     assert.match(result.stdout, /--dry-run: no files were written/)
+    assert.doesNotMatch(result.stdout, /adoption[.]md#choose-a-recipe/)
     assert.match(result.stdout, /^\s*--- .*PROJECT_CONTEXT\.md$/m)
     assert.match(result.stdout, /^\s*-- \*\*Product:\*\* AMCore$/m)
     assert.match(result.stdout, /^\s*\+- \*\*Product:\*\* Bob's App$/m)
@@ -68,6 +69,7 @@ describe('init-product (end-to-end against a disposable fixture)', () => {
     const result = runInitProduct(fixture.root, BASE_FLAGS)
     assert.equal(result.status, 0, result.stderr)
 
+    assert.doesNotMatch(result.stdout, /adoption[.]md#set-up-and-verify-team-access/)
     const context = readFixtureFile(fixture.root, 'PROJECT_CONTEXT.md')
     assert.match(context, /- \*\*Mode:\*\* `downstream-product`/)
     assert.match(

@@ -63,12 +63,19 @@ async function main() {
       answers.language === 'ru' ? 'Применить настройки?' : 'Apply these product settings?',
     language: answers.language,
     requireConsentFlag: !answers.interactive,
-    onSuccess: () =>
+    onSuccess: () => {
       console.log(
         answers.language === 'ru'
           ? 'Настройки записаны. Запустите Docker, выполните pnpm local из корня проекта и откройте адрес из терминала.'
           : 'Settings saved. Start Docker, run pnpm local from the project root, and open the printed address.'
-      ),
+      )
+      if (answers.interactive && readMarkdownField(context, 'Mode')?.includes('upstream-starter'))
+        console.log(
+          answers.language === 'ru'
+            ? 'Если команде нужна панель, продолжите настройку доступа.\nНапишите агенту в чате «Помоги настроить доступ для команды».\nИли настройте доступ самостоятельно по инструкции.\ndocs/product-admin/adoption.md#set-up-and-verify-team-access\nЗатем проверьте, что администратор может войти и пригласить сотрудника.'
+            : 'If your team needs an administration panel, continue with access setup.\nAsk your agent in chat, “Help me set up team access.”\nOr follow this guide to set up access yourself.\ndocs/product-admin/adoption.md#set-up-and-verify-team-access\nThen check that the administrator can sign in and invite a team member.'
+        )
+    },
     ...(verify ? { verify } : {}),
   })
 }

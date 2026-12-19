@@ -10,6 +10,9 @@ A **merge commit** records both histories, so Git can recognize changes already 
 > Older tags, templates, ZIP copies and products generated with the removed scaffolding
 > are not supported starting points. Existing forks can [update to a selected release](#update-to-a-selected-release).
 
+Already moved your product? [Check existing team access](../product-admin/adoption.md#check-existing-access)
+before changing roles or inviting anyone.
+
 Rehearsal covers only disposable independent-copy scenarios.
 The private flexible route and GitHub Fork-specific behavior remain unverified.
 Validate your product's migrations and deployment separately; examples do not prove a production upgrade.
@@ -116,7 +119,8 @@ Creating repositories, pushing code and changing settings require the product ow
    For a Fork, inspect `origin/main`: it must equal the selected source commit for this initial delivery.
    If it already contains later commits, do not rewind it. Use a supported tag matching that head or the independent-copy route.
 
-4. Follow [product initialization](../product-admin/adoption.md#initialize-a-clean-product) to prepare dependencies and run `pnpm init:product`.
+4. [Choose how people get access](../product-admin/adoption.md#choose-a-recipe) before the first setup.
+   Then follow [product initialization](../product-admin/adoption.md#initialize-a-clean-product) to prepare dependencies and run `pnpm init:product`.
    Use the wizard directly or [ask an agent to guide setup in chat](../frontend/brand-theme-and-tokens.md#configure-a-product-with-an-agent).
    Choose the [team process](../frontend/brand-theme-and-tokens.md#choose-or-change-team-process) separately from how the team accepts changes and which automatic checks to run. You can defer the update policy. Follow this guide if you later adopt supported releases.
    Run initialization before any product commit or tag namespacing. Verify `initialized_from_amcore_version` equals `SOURCE_TAG`.
