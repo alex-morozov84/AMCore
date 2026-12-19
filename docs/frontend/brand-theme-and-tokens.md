@@ -174,10 +174,11 @@ migration mirror. If a product keeps AMCore's default strategy, do not call
 
 ## Configure a new product
 
-Run the wizard in a clean product checkout with the workspace dependencies installed. For a release-based product, first follow [source-tag setup](../operations/updating-a-fork.md#initialize-once-from-the-supported-source-tag).
-
-Before your first run, [choose how people get access](../product-admin/adoption.md#choose-a-recipe).
+[Choose how people get access](../product-admin/adoption.md#choose-a-recipe) before opening the wizard, even for a preview.
 You can defer a decision. Revisit it before opening the site to users.
+For a release-based product, follow [source-tag setup](../operations/updating-a-fork.md#initialize-once-from-the-supported-source-tag).
+Use a clean product checkout with workspace dependencies installed.
+For automation, follow [scripted initialization](#scripted-initialization).
 
 1. Run `pnpm init:product` and choose English or Russian for the wizard.
 2. Choose the languages the site serves. English and Russian ship with interface and email translations. One language gives pages bare paths such as `/login`. Two give pages language prefixes such as `/en/login` and `/ru/login`. [Add another language](i18n-and-errors.md#recipe-add-a-third-locale) before enabling it. The wizard lists registered catalogues and lets you choose which ones the site serves.
@@ -241,6 +242,12 @@ If you are unsure, it recommends a choice and explains what it means for you.
 If you change an answer, it revisits the choices that depend on it.
 Asking the agent to choose for you does not authorize it to save changes.
 
+**Before opening the wizard**, the agent summarizes who can sign up, create
+organizations and invite staff, how staff choose a team and what signing out
+does. It waits for you to confirm or defer outstanding choices, even when
+you ask for recommendations. This also applies to a preview and to teams
+with their own `AGENTS.md`.
+
 1. Confirm the product directory and intended repository visibility. If you are
    creating a product, check the supported starting release in the
    [fork guide](../operations/updating-a-fork.md). Agree on a specific commit
@@ -259,7 +266,6 @@ Asking the agent to choose for you does not authorize it to save changes.
    and asks whether you need to hide the team choice. It also asks whether
    signing out of the site should sign people out of the panel.
    It explains the effects on access, privacy and costs in everyday language.
-   You can leave a decision for later.
 
 2. The agent opens `pnpm init:product` in an interactive terminal it can keep
    open across chat turns. It starts without answer flags and enters earlier
@@ -290,9 +296,13 @@ Asking the agent to choose for you does not authorize it to save changes.
    If verification fails after writing, the agent identifies the failed check,
    explains that the files are already changed, and follows
    [failure recovery](#recover-from-a-failure). It holds off on applying again
-   and launching. After successful checks, it runs `pnpm local` if you requested
-   or agreed to launch and checks the printed URL. If launch is unavailable, it gives the command and the
-   missing prerequisite.
+   and launching. If the [local queue](../operations/local-resources.md) is
+   read-only, stop and report which checks remain. Keep the queue enabled.
+   Never switch to CI or external mode to bypass it.
+   Permission to save covers only the previewed changes and their checks.
+   After successful checks, the agent runs `pnpm local` and checks the printed
+   URL only if you separately requested or agreed to launch. If launch is
+   unavailable, it gives the command and the missing prerequisite.
 6. If you need a panel, the agent offers to continue with team access or
    gives you the [steps to follow yourself](../product-admin/adoption.md#set-up-and-verify-team-access).
    You can also say “Help me set up team access” after running the wizard

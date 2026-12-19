@@ -7,7 +7,9 @@ Business modules such as orders, inventory and CRM records belong to your produc
 
 ## Choose a recipe
 
-Before the first setup, decide who can do what. Use the closest example below.
+Start with the access decisions below, even if your team supplies its own
+agent instructions. Agree on them or say which ones can wait **before**
+opening the wizard or recommending a preview. Use the closest example below.
 If you do not need a team panel yet, you can defer this choice. Revisit it before
 opening access. Skipping setup does not remove existing pages.
 
