@@ -15,6 +15,8 @@ AMCore is a backend-first application starter for SaaS products, internal tools 
 
 **Creating a product?** Follow [Create and update a product](docs/operations/updating-a-fork.md) to select and verify the latest supported release. Use the checkout below for local evaluation.
 
+**Already moved your product?** [Check who can sign in and invite staff](docs/product-admin/adoption.md#check-existing-access) without running setup again.
+
 ## Quick Start
 
 For day-to-day development, [run the managed local stand](docs/operations/local-stands.md#develop-a-configured-product). From the project root, run `pnpm local` and open the printed URL. The managed stand uses Docker Compose 5.5.0 or newer and applies source edits automatically. Use `pnpm stand preview` to prepare a local acceptance scenario with the same automatic updates. Check heavy operations across working copies with [`pnpm resources`](docs/operations/local-resources.md).

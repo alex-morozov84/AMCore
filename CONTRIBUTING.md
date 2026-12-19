@@ -34,7 +34,7 @@ Use `pnpm resources` to inspect the [shared local build and test queue](docs/ope
 | `pnpm test`                                                       | Run all unit tests                                                                                                                                                                                                                                   |
 | `pnpm format:check`                                               | Check Prettier formatting                                                                                                                                                                                                                            |
 | `pnpm format`                                                     | Format code with Prettier                                                                                                                                                                                                                            |
-| `pnpm init:product`                                               | Initialize a downstream fork's identity, brand, assets, and theme choices                                                                                                                                                                            |
+| `pnpm init:product`                                               | [Choose access](docs/product-admin/adoption.md#choose-a-recipe), then initialize identity, brand, assets and theme                                                                                                                                   |
 | `docker compose --profile local-infra --profile monitoring up -d` | Optional dev-only Prometheus + Grafana + Alertmanager harness scraping this stack's real metrics — needs `METRICS_AUTH_TOKEN`/`GF_SECURITY_ADMIN_PASSWORD` set in `.env`; see [`docs/operations/observability.md`](docs/operations/observability.md) |
 | `pnpm test:observability-contract`                                | Static observability-contract checks (metric references, runbook links/anchors/panel citations, private-path ratchet, image-pin consistency) — no Docker needed                                                                                      |
 | `pnpm test:observability-contract:live`                           | Live observability-contract checks — boots the monitoring harness above and Grafana's old-volume migration smoke, then tears both down; needs Docker                                                                                                 |
@@ -89,7 +89,8 @@ parse a changed file, without blocking the commit; inspect the diff directly
 in that case. The reporter can also be rerun with
 `node scripts/code-size-report.mjs` while the change is staged.
 
-`pnpm init:product` initializes a downstream fork's identity, brand assets and theme.
+Before the first `pnpm init:product`, [choose who can sign up, create organizations and invite staff](docs/product-admin/adoption.md#choose-a-recipe).
+The wizard saves identity, brand assets and theme. [Set up and check team access](docs/product-admin/adoption.md#set-up-and-verify-team-access) separately.
 [Add a site language](docs/frontend/i18n-and-errors.md#recipe-add-a-third-locale) before selecting it in the wizard.
 For a new product, follow the [fork update guide](docs/operations/updating-a-fork.md) to select and verify the latest supported release before running the command.
 See [`docs/frontend/brand-theme-and-tokens.md` → Configure a new product](docs/frontend/brand-theme-and-tokens.md#configure-a-new-product).

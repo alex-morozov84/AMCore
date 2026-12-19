@@ -174,7 +174,11 @@ migration mirror. If a product keeps AMCore's default strategy, do not call
 
 ## Configure a new product
 
-Run the wizard in a clean product checkout with the workspace dependencies installed. For a release-based product, first follow [source-tag setup](../operations/updating-a-fork.md#initialize-once-from-the-supported-source-tag).
+[Choose how people get access](../product-admin/adoption.md#choose-a-recipe) before opening the wizard, even for a preview.
+You can defer a decision. Revisit it before opening the site to users.
+For a release-based product, follow [source-tag setup](../operations/updating-a-fork.md#initialize-once-from-the-supported-source-tag).
+Use a clean product checkout with workspace dependencies installed.
+For automation, follow [scripted initialization](#scripted-initialization).
 
 1. Run `pnpm init:product` and choose English or Russian for the wizard.
 2. Choose the languages the site serves. English and Russian ship with interface and email translations. One language gives pages bare paths such as `/login`. Two give pages language prefixes such as `/en/login` and `/ru/login`. [Add another language](i18n-and-errors.md#recipe-add-a-third-locale) before enabling it. The wizard lists registered catalogues and lets you choose which ones the site serves.
@@ -185,11 +189,20 @@ Run the wizard in a clean product checkout with the workspace dependencies insta
 5. Enable or disable the path-based Operations Console. Existing aliases and host placements are retained. To change them later, follow the [Console guide](../operations-console/configuration.md#topology) or [product administration guide](../product-admin/placement-and-sessions.md#configure-or-move-the-administration-area).
 6. Keep or replace the three install icons. Supply ready PNG files in the sizes listed in [the icon guide](../../apps/web/public/icons/README.md). Logo assets and color tokens are separate customizations.
 7. Choose the team's Git workflow, [team process](#choose-or-change-team-process) and [automatic checks](../operations/ci-security.md#choose-automatic-checks-for-a-product). Configure GitHub branch protection separately. Review the settings summary. Choose **Show file changes** to inspect the full plan and return to the decision. The wizard initially selects **Exit without writing**. Choose **Apply settings** when you are ready to save. The wizard records the starting Git version when first establishing product identity.
-8. Start Docker and run `pnpm local` from the project root. Open the URL it prints. See [the local development lifecycle](../operations/local-stands.md#develop-a-configured-product).
+8. To try the product locally, start Docker and run `pnpm local` from the project root. Open the URL it prints. See [the local development lifecycle](../operations/local-stands.md#develop-a-configured-product).
 
 The wizard writes the files the application and CI read. It previews locale-dependent proxy output alongside source settings and writes the approved plan together. It runs type and lint checks after writing. Prepare the shared build and generated Prisma client as described in [product adoption](../product-admin/adoption.md#initialize-a-clean-product). Source changes require a new web build. Commit or stash local edits before applying another run. Rerun the wizard to edit settings.
 
+If your team needs a panel, [set up access and check sign-in](../product-admin/adoption.md#set-up-and-verify-team-access) after the wizard finishes.
+
 ### Choose or change team process
+
+If your team maintains its own `AGENTS.md`, keep it. For example, tell agents
+to read [the selected process](../../PROJECT_CONTEXT.md#team-process), follow
+[the fork guide](../operations/updating-a-fork.md) for a new product and
+[check existing access](../product-admin/adoption.md#check-existing-access) after a move.
+Choosing a process does not load a custom instruction file automatically.
+If your file is not tracked yet, you can select it later.
 
 The wizard asks which process the team and its agents should follow. Use the
 included [AMCore process](../contributing/team-workflow.md) or choose a
@@ -222,13 +235,38 @@ agent can still read an explicitly selected file tracked by the product.
 ### Configure a product with an agent
 
 Ask the agent to set up your product in chat. You can give it the product name
-and first feature in the same request. The agent carries that request through setup.
+and first feature in the same request. Or say “Ask me one question at a time.”
+Switch between the two whenever you like. The agent keeps your original request,
+uses answers you already gave and waits for each reply in step-by-step mode.
+If you are unsure, it recommends a choice and explains what it means for you.
+If you change an answer, it revisits the choices that depend on it.
+Asking the agent to choose for you does not authorize it to save changes.
+
+**Before opening the wizard**, the agent summarizes who can sign up, create
+organizations and invite staff, how staff choose a team and what signing out
+does. It waits for you to confirm or defer outstanding choices, even when
+you ask for recommendations. This also applies to a preview and to teams
+with their own `AGENTS.md`.
 
 1. Confirm the product directory and intended repository visibility. If you are
    creating a product, check the supported starting release in the
    [fork guide](../operations/updating-a-fork.md). Agree on a specific commit
    separately for a local trial. Repository creation and remote delivery require
-   their own authorization.
+   their own authorization. Say where you want to try the product.
+   For an existing installation, [review current access](../product-admin/adoption.md#check-existing-access)
+   without writing anything. A question or a theme change does not restart setup.
+
+   Before the first run, the agent helps you [choose access](../product-admin/adoption.md#choose-a-recipe).
+   It asks only about missing decisions. For example, “Can anyone sign up or
+   only people you invite?” A separate question follows. “Can people who sign
+   up also create their own organizations?” Creators manage their own teams.
+   Signing up alone gives them no access to yours.
+   The agent asks who invites staff. For one team, it explains what
+   [the ready panel shows](../product-admin/adoption.md#public-shop-with-staff-administration)
+   and asks whether you need to hide the team choice. It also asks whether
+   signing out of the site should sign people out of the panel.
+   It explains the effects on access, privacy and costs in everyday language.
+
 2. The agent opens `pnpm init:product` in an interactive terminal it can keep
    open across chat turns. It starts without answer flags and enters earlier
    answers only when their questions appear. It explains defaults before
@@ -243,7 +281,8 @@ and first feature in the same request. The agent carries that request through se
 3. At **Apply these product settings?**, the agent selects **Show file changes**
    and returns to the menu. It uses the actual preview to report the product
    directory, affected files and effective settings. It checks what is saved
-   and explains example addresses and deferred work. For replacement icons it
+   and explains example addresses and deferred work. It separates the changes
+   the wizard will save from access choices that still need to be applied. For replacement icons it
    identifies the source, size and destination. It leaves the wizard open
    and ends its chat turn. You can then approve that preview for that directory.
 4. The agent checks the directory, Git branch and commit before selecting
@@ -257,10 +296,27 @@ and first feature in the same request. The agent carries that request through se
    If verification fails after writing, the agent identifies the failed check,
    explains that the files are already changed, and follows
    [failure recovery](#recover-from-a-failure). It holds off on applying again
-   and launching. After successful checks, it runs `pnpm local` if you requested
-   or agreed to launch and checks the printed URL. If launch is unavailable, it gives the command and the
-   missing prerequisite. The agent explains what is available and returns to
-   the feature you originally requested.
+   and launching. If the [local queue](../operations/local-resources.md) is
+   read-only, stop and report which checks remain. Keep the queue enabled.
+   Never switch to CI or external mode to bypass it.
+   Permission to save covers only the previewed changes and their checks.
+   After successful checks, the agent runs `pnpm local` and checks the printed
+   URL only if you separately requested or agreed to launch. If launch is
+   unavailable, it gives the command and the missing prerequisite.
+6. If you need a panel, the agent offers to continue with team access or
+   gives you the [steps to follow yourself](../product-admin/adoption.md#set-up-and-verify-team-access).
+   You can also say “Help me set up team access” after running the wizard
+   yourself. The agent checks the saved settings without restarting the wizard.
+   It confirms where to check access, reviews earlier decisions and tells you
+   which ones still need to be applied. It asks before changing access or
+   sending invitations. If you defer access, it returns to your original request.
+
+At each handoff, the agent summarizes the product, version, environment,
+decisions, changes, checks and who will do what next. Use the team's approved
+record or leave the summary in chat. Keep secrets and personal details out.
+In a new session, check the actual settings before continuing. Ask only for
+facts that cannot be recovered. [Verify team access](../product-admin/adoption.md#set-up-and-verify-team-access)
+separately before telling the owner that staff can sign in.
 
 If the agent cannot keep the terminal open, it hands you the answers collected
 so far. Open `pnpm init:product` in the product directory, enter the answers,
@@ -269,6 +325,10 @@ preview expires with its session. Separate `--dry-run` and `--yes` runs each
 build a new plan.
 
 ### Scripted initialization
+
+Before the first run, [choose who can sign up and manage the team](../product-admin/adoption.md#choose-a-recipe).
+After the checks pass, [set up and verify access](../product-admin/adoption.md#set-up-and-verify-team-access).
+Scripts skip the wizard's reminders.
 
 Use `--non-interactive` to suppress questions. Field flags answer individual questions. `--setup-language en|ru` chooses only the wizard language. Use `--dry-run` for a preview, or `--yes` to authorize a noninteractive write. On first setup, provide a name for the default site language, including for a preview. Omitted fields keep their current values unless first initialization requires starter metadata replacement.
 

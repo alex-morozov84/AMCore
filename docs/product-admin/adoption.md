@@ -7,13 +7,31 @@ Business modules such as orders, inventory and CRM records belong to your produc
 
 ## Choose a recipe
 
+Start with the access decisions below, even if your team supplies its own
+agent instructions. Agree on them or say which ones can wait **before**
+opening the wizard or recommending a preview. Use the closest example below.
+If you do not need a team panel yet, you can defer this choice. Revisit it before
+opening access. Skipping setup does not remove existing pages.
+
+1. Can anyone sign up, or do people need an invitation?
+2. Can people create their own organizations? [Choose both policies](organization-establishment.md#choose-deployment-policies) separately. Both are on by default.
+3. Who can invite people? Staff use the administration panel. Platform operators
+   use the Operations Console to monitor the system. Staff do not need the platform role `SUPER_ADMIN` to manage a team.
+4. Can staff switch teams? Should signing out of the site also sign them out of the panel?
+
+The wizard saves product settings. It does not apply these access decisions.
+For a new product, continue with [initialization](#initialize-a-clean-product).
+For a running product, [check existing access](#check-existing-access) first.
+
 ### Public shop with staff administration
 
 Keep buyers separate from staff. For example, customers buy products while three
-employees manage the shop. Keep the immutable staff organization ID on the server
-and hide the organization selector. Choose shared website login or independent
-staff-host login. The Operations Console is for platform operators; it is separate
-from this staff area.
+employees manage the shop. Allow buyers to sign up and turn off self-service
+organization creation. Invite staff to one organization. The ready panel
+opens a person's only organization automatically. **All organizations** stays
+available. People who join a second team can switch between them.
+To hide that choice, [connect your own panel](integration.md#fixed-internal-organization-for-a-shop)
+to the permanent organization ID on the server.
 
 ### CRM or ERP as the working application
 
@@ -45,9 +63,13 @@ session; moving pages alone does not establish that boundary.
 
 ## Initialize a clean product
 
+If you came straight here, [choose how people get access](#choose-a-recipe)
+before running the wizard. If you already checked the release and made that
+choice, continue below without repeating either step.
+
 Use the supported Node version and the `packageManager` version in your checkout.
 Start with a clean fork, without maintainer context, credentials or copied dependencies.
-For a real product, first follow [repository choice and source-tag setup](../operations/updating-a-fork.md#initialize-once-from-the-supported-source-tag).
+For a new product without a verified source, first follow [repository choice and source-tag setup](../operations/updating-a-fork.md#initialize-once-from-the-supported-source-tag).
 Before the identity commit below, verify that `initialized_from_amcore_version` matches the original source tag.
 This local demonstration alone does not establish supported release/update provenance.
 Install its frozen dependencies and prepare the shared/API generated artifacts:
@@ -84,6 +106,52 @@ Served locales and the Operations Console mode are build settings in
 [Console configuration](../operations-console/configuration.md#topology)). There is no
 additional initializer for them and no product-admin/headless-only initializer or
 finalizer.
+
+## Set up and verify team access
+
+To [continue in chat](../frontend/brand-theme-and-tokens.md#configure-a-product-with-an-agent),
+say “Help me set up team access.” To do it yourself, follow the steps below.
+Either way, start with the saved changes and the starting version. Skip the wizard.
+If you came from the [fork guide](../operations/updating-a-fork.md#initialize-once-from-the-supported-source-tag),
+finish step 4 and follow the delivery steps before deploying. Starting a local
+copy does not give anyone access to your live product.
+
+1. Confirm which installation you are setting up. Ask its administrator to
+   [apply the two policies](organization-establishment.md#choose-deployment-policies)
+   and [check email delivery](../email/delivery.md#verify-delivery-on-a-deployed-stack).
+   Agree on test recipients and the number of messages before sending any.
+2. If the team already exists, open it. Otherwise, [choose one way to create it](organization-establishment.md#one-shop-with-an-internal-organization).
+   A platform operator can [invite the first administrator](organization-provisioning.md).
+   On an eligible empty installation, a trusted administrator can instead assign
+   a verified account. Preparing an account sends no email. For a new account
+   without a password, open **Forgot password** to request a link.
+   Where people can [create their own organization](organization-establishment.md#service-with-self-service-companies), its creator becomes its administrator.
+3. Sign in again as the team administrator. Complete any [second factor](../auth/mfa-browser.md)
+   your account requires. Open the intended organization and **Invitations**.
+   [Invite one approved recipient](invitations.md#invite-someone) with only the roles they need.
+4. Check that the recipient receives the email, [accepts the invitation](invitations.md#follow-the-recipient-link)
+   and can do their work. A success message alone does not confirm delivery.
+   In a test copy, check that a customer cannot see or change the team.
+   If a reply was lost, [check the original action](invitations.md#when-the-connection-or-permissions-change) before trying again.
+
+## Check existing access
+
+After a move or update, start with a read-only review. Identify the original
+version and the commands available on the current installation. Review accounts,
+team membership and roles. Check who can invite staff and look for
+[pending invitations](invitations.md) in the intended team.
+
+Check the signup and organization creation policies. Find out where staff sign
+in and whether signing out of the site also signs them out of the panel.
+Compare what people can do with [what you intended](#choose-a-recipe).
+Do not rerun initialization or create another team to restore access.
+An [existing organization without a setup record](organization-establishment.md#state-and-recovery-reference) can be valid.
+
+Report differences before making changes. Test the proposed access in an isolated
+copy, including sign-out and direct links to another team. If staff previously
+used platform accounts, verify their new access in a fresh session and retain
+a working operator account. Get approval before changing any roles.
+Then [verify access](#set-up-and-verify-team-access) on the intended installation.
 
 ## Connect the chosen interface
 

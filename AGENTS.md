@@ -23,6 +23,16 @@ Claude Code reads it via the `@AGENTS.md` import in `CLAUDE.md`.
    (`strict`, `flexible`, or `custom`). Do not guess from git remotes or names.
    For a new product request or work in a confirmed product awaiting setup,
    offer to run [product setup in chat](docs/frontend/brand-theme-and-tokens.md#configure-a-product-with-an-agent).
+   When starting or resuming setup in chat, follow that guide even if the
+   user says to apply a previous plan. If the original wizard is gone, check
+   the files and transaction journal first. If nothing was written, reopen
+   `pnpm init:product` without flags, show the new file changes and **end
+   your turn**. Wait for fresh approval in that session. Never substitute
+   a scripted write for this confirmation. If files were written, check
+   what remains before continuing. Approval to save settings covers only
+   the wizard's preview and checks. Do not edit stand code to apply access
+   choices. If checks fail, report the saved changes and stop before setup
+   continues.
    Answer reference questions first. Offer setup once in an established product
    context and respect a deferral. Ordinary AMCore work and initialized products
    follow their existing workflows. If identity is missing or contradictory,

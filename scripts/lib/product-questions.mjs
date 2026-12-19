@@ -234,6 +234,7 @@ async function identity(root, a, p, enabled) {
       ? suggestion || undefined
       : JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name
   )
+  return fresh
 }
 
 async function appearance(root, a, p) {
@@ -293,8 +294,13 @@ export async function productQuestions(root, answers, language) {
   const p = prompts(answers, language)
   if (language === 'ru') clack.intro('Настройка продукта. ↑/↓ — выбор, Enter — подтвердить.')
   const enabled = await languages(root, answers, p)
-  await identity(root, answers, p, enabled)
+  const fresh = await identity(root, answers, p, enabled)
   await appearance(root, answers, p)
+  if (fresh)
+    p.info(
+      'How to give staff access\ndocs/product-admin/adoption.md#choose-a-recipe\nInvite staff from the administration panel. You can do this even if\nthe Operations Console is off.\nSet up access separately. Choose who can sign up on the site,\nwho can create organizations and how people join your team.',
+      'Как дать сотрудникам доступ\ndocs/product-admin/adoption.md#choose-a-recipe\nПриглашайте сотрудников из административной панели.\nЭто можно делать и при выключенной консоли оператора.\nОтдельно от мастера настройте, кто может зарегистрироваться на сайте,\nкто может создавать организации и как люди попадают в команду.'
+    )
   await administration(root, answers, p)
   await repository(root, answers, p)
 }
