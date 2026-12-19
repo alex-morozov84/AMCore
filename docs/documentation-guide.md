@@ -36,7 +36,7 @@ Remove obsolete steps, duplicate explanations and development history from the p
 ## Verify facts and examples
 
 - Check paths, DTOs, defaults, permissions and error codes against current code.
-  Follow the OpenAPI requirements in [AGENTS.md](../AGENTS.md).
+  Follow the [backend OpenAPI requirements](backend/architecture-and-conventions.md#tests) and check the [handler inventory](../apps/api/test/openapi.e2e-spec.ts).
 - Include a small request or response example when it is needed to complete
   the task. Link to the full contract instead of duplicating the API inventory.
 - Use obviously fake credentials. Never include recovery tokens or private records.
@@ -58,6 +58,8 @@ A check can supply several results only when its observations establish each one
 Reuse earlier evidence within its actual coverage and applicable source version.
 A changed instruction can require another check even when its consuming skill is unchanged.
 Keep uncovered sections and unavailable execution evidence explicit.
+
+For added, changed, renamed or removed actions, trace an ordinary request to the current instructions, replacement or retirement notice. Update the [agent entry point](amcore.md) only when discovery, shared limits or common manual steps change.
 
 ## Maintaining agent skills
 

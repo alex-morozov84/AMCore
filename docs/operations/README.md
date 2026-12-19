@@ -51,10 +51,10 @@ the matrix does not certify a provider or supply a complete platform recipe.
   rules, structured logging and redaction, operator interpretation of the key
   metrics, the optional dev-only `monitoring` compose profile
   (Prometheus + Grafana + Alertmanager) that verifies them against this
-  repo's own running stack, and shipped alert rules with dashboard panels.
-  **Runbooks** (`runbooks/http.md`, `node-runtime.md`,
+  repo's own running stack, and [shipped alert rules](prometheus/README.md) with dashboard panels.
+  **Runbooks** (`runbooks/http.md`, [node-runtime](runbooks/node-runtime.md),
   `metrics-collector-health.md`, `log-shipping.md`, `db.md`, `redis.md`, `queues.md`, `email.md`,
-  `realtime.md`) give each alert a symptom, ranked likely causes, diagnostic
+  [realtime](runbooks/realtime.md)) give each alert a symptom, ranked likely causes, diagnostic
   steps with executable diagnostic PromQL and the matching dashboard panel,
   mitigation, and escalation guidance. A static + live CI contract
   (`scripts/observability-contract/`, see the "Observability Contract

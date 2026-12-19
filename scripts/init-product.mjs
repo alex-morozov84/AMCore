@@ -64,10 +64,15 @@ async function main() {
     language: answers.language,
     requireConsentFlag: !answers.interactive,
     onSuccess: () => {
+      const ru = answers.language === 'ru'
       console.log(
-        answers.language === 'ru'
-          ? 'Настройки записаны. Запустите Docker, выполните pnpm local из корня проекта и откройте адрес из терминала.'
-          : 'Settings saved. Start Docker, run pnpm local from the project root, and open the printed address.'
+        answers.interactive
+          ? ru
+            ? 'Настройки записаны. Если команда разрешает локальный запуск, запустите Docker, выполните pnpm local из корня проекта и откройте адрес из терминала.'
+            : 'Settings saved. If your team allows local runs, start Docker, run pnpm local from the project root, and open the printed address.'
+          : ru
+            ? 'Настройки записаны. Запустите Docker, выполните pnpm local из корня проекта и откройте адрес из терминала.'
+            : 'Settings saved. Start Docker, run pnpm local from the project root, and open the printed address.'
       )
       if (answers.interactive && readMarkdownField(context, 'Mode')?.includes('upstream-starter'))
         console.log(

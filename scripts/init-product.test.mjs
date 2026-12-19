@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createFixtureRepo, readFixtureFile, git } from './lib/test-fixture.mjs'
+import { printProductSummary } from './lib/product-summary.mjs'
 import { createWorkingTreeCopy } from './lib/working-tree-fixture.mjs'
 
 const INIT_PRODUCT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'init-product.mjs')
@@ -47,6 +48,26 @@ afterEach(() => {
 })
 
 describe('init-product (end-to-end against a disposable fixture)', () => {
+  test('only interactive summaries offer the local agent guide, once in either language', (t) => {
+    const root = path.resolve(path.dirname(INIT_PRODUCT), '..')
+    const log = t.mock.method(console, 'log', () => {})
+    for (const language of ['en', 'ru']) {
+      const offer = language === 'ru' ? /Свои инструкции/ : /Using your own agent instructions/
+      for (const interactive of [false, true]) {
+        log.mock.resetCalls()
+        printProductSummary(
+          root,
+          { language, interactive, locales: 'en', defaultLocale: 'en' },
+          { displaySteps: [] }
+        )
+        const lines = log.mock.calls.map((call) => call.arguments.join(' '))
+        const hints = lines.filter((line) => line.includes('docs/amcore.md'))
+        assert.equal(hints.length, interactive ? 1 : 0)
+        if (interactive) assert.match(hints[0], offer)
+      }
+    }
+  })
+
   test('--dry-run writes nothing and prints a unified diff', () => {
     fixture = createFixtureRepo()
     const before = readFixtureFile(fixture.root, 'PROJECT_CONTEXT.md')
@@ -54,6 +75,7 @@ describe('init-product (end-to-end against a disposable fixture)', () => {
     const result = runInitProduct(fixture.root, ['--dry-run', ...BASE_FLAGS])
 
     assert.equal(result.status, 0, result.stderr)
+    assert.doesNotMatch(result.stdout, /docs\/amcore[.]md/)
     assert.match(result.stdout, /--dry-run: no files were written/)
     assert.doesNotMatch(result.stdout, /adoption[.]md#choose-a-recipe/)
     assert.match(result.stdout, /^\s*--- .*PROJECT_CONTEXT\.md$/m)

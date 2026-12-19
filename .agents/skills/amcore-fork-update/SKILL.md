@@ -22,6 +22,8 @@ When this file and the guide disagree, follow the guide and report the differenc
 
 ## Create a product
 
+During setup offer to [connect custom agent instructions](../../../docs/amcore.md) separately if needed.
+
 Offer [product setup in chat](../../../docs/frontend/brand-theme-and-tokens.md#configure-a-product-with-an-agent)
 when the user asks to create a product. Retain the initial request while the
 wizard collects identity, team process, Git delivery and CI choices. Follow the fork guide for
@@ -41,6 +43,12 @@ Follow these guide sections in order:
    including your own agent clone.
 
 ## Update a product
+
+In the first update assessment, [check the active instructions](../../../docs/amcore.md#when-updating).
+If missing, offer the team a separate choice to connect this product's checks
+and permitted previews. Name the source or ask who owns the template.
+This advice needs no write access and remains useful if integration must stop.
+After merging and regenerating instructions, verify team choices and report changes.
 
 1. Prepare the clone as above. Then follow
    [Update to a selected release](../../../docs/operations/updating-a-fork.md#update-to-a-selected-release)

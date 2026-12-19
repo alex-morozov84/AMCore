@@ -81,7 +81,7 @@ pnpm exec husky
 ```
 
 1. Initialize product identity. Use the wizard, [ask an agent to guide setup in chat](../frontend/brand-theme-and-tokens.md#configure-a-product-with-an-agent), or use the following commands. The values below belong to this example; substitute
-   your product's identity for a real fork. Inspect the dry run, then apply it.
+   your product's identity for a real fork. Inspect the dry run, then apply it. [Connect custom agent instructions](../amcore.md) separately.
 
    ```sh
    pnpm init:product --non-interactive --product-name 'Example staff app' --purpose 'Internal staff administration' --description-en 'Example staff application' --upstream-sync-policy 'Manual reviewed updates' --workflow-mode flexible --theme-mode system --package-name example-staff-app --dry-run

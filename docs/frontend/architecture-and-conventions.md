@@ -21,9 +21,7 @@ conventions, see [`docs/backend/architecture-and-conventions.md`](../backend/arc
 - **Framework-level Next.js APIs and behavior** (routing, caching, App Router
   conventions, config options) live in the version-matched docs bundled with
   the installed package at `apps/web/node_modules/next/dist/docs/`, not in
-  this guide or in a model's training data. See the root `AGENTS.md` →
-  _Next.js reference_ bullet for exactly when this applies and what's expected
-  in a PR.
+  this guide or in a model's training data. See [when to read and report installed pages](../../CONTRIBUTING.md#before-submitting-a-pr).
 
 ## Layers: Next App Router vs FSD
 
@@ -498,8 +496,7 @@ result and navigation policy; shared primitives remain Console-independent.
 `docs/frontend/` documents **consumption patterns** — how the frontend calls
 the backend, maps errors, and structures query keys. It never re-documents
 endpoint shapes; those live in the Swagger/OpenAPI document at `/docs`
-(`apps/api/src/swagger.config.ts`), per `AGENTS.md`'s "OpenAPI is public
-documentation" rule. When in doubt about a request/response shape, the
+(`apps/api/src/swagger.config.ts`), see the [OpenAPI inventory](../backend/architecture-and-conventions.md#tests). When in doubt about a request/response shape, the
 answer is `/docs` or the shared Zod schema in `packages/shared`, not this
 guide.
 
