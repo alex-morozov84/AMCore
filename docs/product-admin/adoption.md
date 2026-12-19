@@ -134,6 +134,72 @@ copy does not give anyone access to your live product.
    In a test copy, check that a customer cannot see or change the team.
    If a reply was lost, [check the original action](invitations.md#when-the-connection-or-permissions-change) before trying again.
 
+### Continue with an agent
+
+Start with the handoff in chat or your team's record. The agent checks the product,
+directory, version, changes and target installation. If the handoff is missing,
+it asks what you decided. A saved panel address cannot tell it who may sign up.
+You can pause at any step. When you return, the agent checks what actually happened
+before continuing. Never paste passwords, keys, sign-in codes or email links into chat.
+
+The agent does the work it has permission to do and checks each result.
+It asks separately before deploying, spending money, assigning privileges or
+sending mail. Agree on recipients, roles and a message limit, including recovery
+and verification. Five employees do not imply permission to send five invitations.
+If access is missing, the agent gives the responsible person the exact step
+and asks for the result needed to continue.
+
+1. **Check the installation.** Compare both [access policies](organization-establishment.md#choose-deployment-policies)
+   with your decision. With permission, prepare the deployment settings and
+   check the resolved values for API and worker before applying them.
+   For a separate panel hostname, keep that placement and check access there.
+   Only for a panel on the site with open signup and team creation off, use the
+   [isolated access check](../operations/local-stands.md#practice-team-access).
+   For a live product, follow the [deployment procedure](../operations/deployment.md)
+   for a new installation or an upgrade. Check matching builds, HTTPS, migrations,
+   system roles, database, Redis and every API and worker replica. Compare
+   `GET /api/v1/auth/signup-policy` and, after sign-in,
+   `GET /api/v1/organizations/creation-policy` with the intended behavior.
+2. **Check delivery.** Confirm the sender, Resend, public `FRONTEND_URL`,
+   panel address and [safe delivery settings](../email/delivery.md#verify-delivery-on-a-deployed-stack).
+   Disable link tracking and keep private links out of logs. If mail is unavailable,
+   report which steps still need it. Never resend just to find out what happened.
+3. **Find the team.** Check existing organizations and pending operations separately
+   from initial setup status. Continue with the confirmed ID, even if the team has
+   no initial setup record. For a new team, choose [one creation route](organization-establishment.md#one-shop-with-an-internal-organization).
+   With a trusted platform operator and working mail, prefer
+   [create and invite](organization-provisioning.md). Keep the original request
+   and operation ID for recovery. The operator uses their own second factor.
+   A prepared installation alone does not grant operator access. Never activate
+   [platform MFA](../auth/mfa-deployment.md) as part of team setup.
+4. **If you chose trusted assignment**, the authorized administrator or agent
+   runs [the setup commands](organization-establishment.md#installation-without-console).
+   Require `eligible-empty`, no prior team or completion and self-service creation off.
+   Run `prepare-account`, then let the person complete recovery or use their existing
+   sign-in method. Verify identity separately. Check `account-status` for the
+   original user ID and `emailVerified: true`. Confirm the person, name and slug
+   before `bootstrap`. Match the returned IDs to `completed-intact`.
+   [Resolve any other result](organization-establishment.md#state-and-recovery-reference)
+   before proceeding. Never switch creation methods after a lost reply.
+5. **Try the panel.** Sign in personally in a fresh session. Check the team ID
+   and permission to manage invitations. For a [fixed team](integration.md#fixed-internal-organization-for-a-shop),
+   verify the server binding, return links, email links and a second membership
+   on that installation. A shortcut to the ready panel still allows switching.
+6. **Invite one person.** Confirm the address and roles before sending. Check
+   processing, receipt and opening separately. The invitation should open the
+   panel in the invitation language. Registration verification should open it in
+   the language chosen at registration. The recipient signs in and accepts personally.
+   Check that new membership appears only after acceptance. Verify both the assigned
+   role and an action it cannot perform.
+
+   If the panel confirms processing but the list fails to refresh, choose
+   **Review current state**. If the result is unknown, choose **Recover operation**
+   to [check the original request](invitations.md#when-the-connection-or-permissions-change)
+   without resending. Reissuing invalidates the previous link.
+
+Report what worked, where it worked, who confirmed it and what remains.
+A local test cannot confirm live sign-in or delivery to an external mailbox.
+
 ## Check existing access
 
 After a move or update, start with a read-only review. Identify the original

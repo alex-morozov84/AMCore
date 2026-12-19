@@ -311,6 +311,8 @@ with their own `AGENTS.md`.
    gives you the [steps to follow yourself](../product-admin/adoption.md#set-up-and-verify-team-access).
    You can also say “Help me set up team access” after running the wizard
    yourself. The agent checks the saved settings without restarting the wizard.
+   In a new chat, ask “Continue setting up access for my team.”
+   The agent [picks up from the last verified step](../product-admin/adoption.md#continue-with-an-agent).
    It confirms where to check access, reviews earlier decisions and tells you
    which ones still need to be applied. It asks before changing access or
    sending invitations. If you defer access, it returns to your original request.

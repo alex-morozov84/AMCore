@@ -20,11 +20,15 @@ export function setupCommand(
 ) {
   return invoke('setup-command', { command, ...(input ? { input } : {}) })
 }
+export function accessAccountStatus(userId: string) {
+  return invoke('setup-command', { command: 'account-status', userId })
+}
 function invoke(script: string, input: unknown) {
   const m = activeTarget()
   if (
     ![
       'organization-setup',
+      'organization-access',
       'organization-provisioning',
       'product-admin-closed-signup',
       'support-mail-path',
