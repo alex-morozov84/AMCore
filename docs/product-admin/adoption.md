@@ -190,9 +190,12 @@ and asks for the result needed to continue.
    panel in the invitation language. Registration verification should open it in
    the language chosen at registration. The recipient signs in and accepts personally.
    Check that new membership appears only after acceptance. Verify both the assigned
-   role and an action it cannot perform. If the list fails to refresh, reload it
-   and [recover the original operation](invitations.md#when-the-connection-or-permissions-change).
-   Reissuing invalidates the previous link.
+   role and an action it cannot perform.
+
+   If the panel confirms processing but the list fails to refresh, choose
+   **Review current state**. If the result is unknown, choose **Recover operation**
+   to [check the original request](invitations.md#when-the-connection-or-permissions-change)
+   without resending. Reissuing invalidates the previous link.
 
 Report what worked, where it worked, who confirmed it and what remains.
 A local test cannot confirm live sign-in or delivery to an external mailbox.
