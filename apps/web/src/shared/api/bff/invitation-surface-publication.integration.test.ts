@@ -109,6 +109,7 @@ async function staged(context: ProductWebContext) {
     accessToken: '<fake-access>',
     refreshToken: '<fake-refresh>',
     accessTokenExpiresAt: now + 900000,
+    idleExpiresAt: now + 1800000,
     userSnapshot: { id: 'surface-user' } as VaultRecord['userSnapshot'],
   }
   settings.probe = { status: 'current', ...entry.browser, userId: entry.userSnapshot.id }
