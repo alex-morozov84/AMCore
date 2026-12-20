@@ -7,6 +7,7 @@ import { MfaSeedDraftService } from '../src/core/auth/mfa/mfa-seed-draft.service
 import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
 import type { PrismaService } from '../src/prisma/index.js'
 
+import { expireFixtureLogin } from './mfa-authority.fixture.js'
 import { loginStartFixture } from './mfa-login-start.fixture.js'
 import { MfaProofFixture } from './mfa-proof.fixture.js'
 
@@ -36,6 +37,7 @@ describe('Encrypted unbound seed draft under exact initial-setup authority', () 
     const f = await loginStartFixture(fixture, hash)
     await db.mfaFactor.delete({ where: { userId: f.user.id } })
     await db.mfaAccount.update({ where: { userId: f.user.id }, data: { setupComplete: false } })
+    await expireFixtureLogin(db, f)
     const start = await f.service.password(
       f.user.email,
       password,

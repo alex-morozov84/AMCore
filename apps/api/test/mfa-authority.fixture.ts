@@ -28,6 +28,18 @@ export function authorityReader(db: PrismaClient): MfaAuthorityReader {
   return new MfaAuthorityReader(db as unknown as PrismaService)
 }
 
+/** Keep the old browser context but make its published access unusable. */
+export async function expireFixtureLogin(
+  db: PrismaClient,
+  login: { family: Pick<AuthSessionFamily, 'id'>; session: Pick<Session, 'id'> }
+): Promise<void> {
+  const expiresAt = new Date(0)
+  await db.$transaction([
+    db.authSessionFamily.update({ where: { id: login.family.id }, data: { expiresAt } }),
+    db.session.update({ where: { id: login.session.id }, data: { expiresAt } }),
+  ])
+}
+
 /** Isolated Testcontainers state only; no deployment activation command is invoked. */
 export async function createAuthorityAccount(
   fixture: Pick<MfaProofFixture, 'clients' | 'codec'>,

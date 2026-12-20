@@ -16,7 +16,7 @@ import {
 } from '../helpers/invitation-operation.js'
 import type { InvitationProofFixture } from '../helpers/invitation-proof.js'
 import { invitationFence, observeInvitationWait } from '../helpers/invitation-race.js'
-import { createAuthorityAccount } from '../mfa-authority.fixture.js'
+import { createAuthorityAccount, expireFixtureLogin } from '../mfa-authority.fixture.js'
 
 const jest = import.meta.jest
 
@@ -35,6 +35,7 @@ export function registerSignupLockOrderProofs(getFixture: () => InvitationProofF
         false,
         'signup-lock@example.test'
       )
+      await expireFixtureLogin(db, user)
       const { token, invite } = await f.pending()
       await db.orgInvite.update({
         where: { id: invite.id },

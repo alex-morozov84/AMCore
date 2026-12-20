@@ -4,6 +4,7 @@ import * as argon2 from 'argon2'
 
 import { lockMfaFlow } from '../src/core/auth/mfa/mfa-flow-lock.js'
 
+import { expireFixtureLogin } from './mfa-authority.fixture.js'
 import { loginStartFixture } from './mfa-login-start.fixture.js'
 import { MfaProofFixture } from './mfa-proof.fixture.js'
 
@@ -54,6 +55,7 @@ describe('Password login reserves only after identity and current authority chec
   it('reserves the next generation with a local password proof and no new session', async () => {
     const db = fixture.clients[0]!
     const f = await loginStartFixture(fixture, hash)
+    await expireFixtureLogin(db, f)
     const operationId = randomUUID()
     const result = await f.service.password(
       f.user.email,
@@ -97,6 +99,7 @@ describe('Password login reserves only after identity and current authority chec
     async (change) => {
       const db = fixture.clients[1]!
       const f = await loginStartFixture(fixture, hash)
+      await expireFixtureLogin(db, f)
       f.login.reset.mockImplementationOnce(async () => {
         if (change === 'hash')
           await db.user.update({

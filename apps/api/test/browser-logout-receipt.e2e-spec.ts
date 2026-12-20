@@ -9,7 +9,7 @@ import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
 import { hashRefreshToken } from '../src/core/auth/utils/refresh-token-hash.js'
 import type { PrismaService } from '../src/prisma/index.js'
 
-import { createAuthorityAccount } from './mfa-authority.fixture.js'
+import { createAuthorityAccount, expireFixtureLogin } from './mfa-authority.fixture.js'
 import { loginStartFixture } from './mfa-login-start.fixture.js'
 import { MfaProofFixture } from './mfa-proof.fixture.js'
 
@@ -144,6 +144,7 @@ describe('Exact logout receipt and presentation-only return chain on PostgreSQL'
     })
     const password = '<fake-new-entry-password>'
     const login = await loginStartFixture(fixture, await argon2.hash(password))
+    await expireFixtureLogin(f.db, f)
     const reserved = await login.service.password(
       login.user.email,
       password,

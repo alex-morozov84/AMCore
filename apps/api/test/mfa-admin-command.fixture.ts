@@ -1,4 +1,3 @@
-import { ConfigService } from '@nestjs/config'
 import type { ClsService } from 'nestjs-cls'
 import type { PinoLogger } from 'nestjs-pino'
 
@@ -12,14 +11,14 @@ import { hashBrowserBinding } from '../src/core/auth/mfa/browser-binding.js'
 import { bindMfaPrincipal } from '../src/core/auth/mfa/mfa-principal-binding.js'
 import { mfaCredential } from '../src/core/auth/mfa/mfa-secrets.js'
 import { BrowserSessionContextService } from '../src/core/frontend-context/browser-session-context.service.js'
-import { EnvService } from '../src/env/env.service.js'
+import type { EnvService } from '../src/env/env.service.js'
 import type { GeoIpService } from '../src/infrastructure/geoip/geoip.service.js'
 import type { CleanupService } from '../src/infrastructure/schedule/cleanup.service.js'
 import type { StorageService } from '../src/infrastructure/storage/index.js'
 import type { PrismaService } from '../src/prisma/index.js'
 
 import { createAuthorityAccount } from './mfa-authority.fixture.js'
-import type { MfaProofFixture } from './mfa-proof.fixture.js'
+import { type MfaProofFixture, mfaSessionEnv } from './mfa-proof.fixture.js'
 
 export async function adminCommandFixture(
   fixture: MfaProofFixture,
@@ -35,12 +34,10 @@ export async function adminCommandFixture(
   const db = fixture.clients[0]!
   const operator = await createAuthorityAccount(fixture, true, 'operator.command@example.test')
   const key = '<fake-local-command-browser-key-at-least-32>'
-  const env = new EnvService(
-    new ConfigService({
-      WEB_FRONTEND_CONTEXT_KEY: key,
-      STEP_UP_MAX_AGE_SECONDS: windowSec,
-    })
-  )
+  const env = mfaSessionEnv({
+    WEB_FRONTEND_CONTEXT_KEY: key,
+    STEP_UP_MAX_AGE_SECONDS: windowSec,
+  })
   const binding = mfaCredential()
   await db.browserAuthContext.update({
     where: { id: operator.requestBinding.contextId },

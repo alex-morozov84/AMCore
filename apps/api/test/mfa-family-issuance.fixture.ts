@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 
-import { ConfigService } from '@nestjs/config'
 import { JwtService } from '@nestjs/jwt'
 
 import {
@@ -12,11 +11,10 @@ import { continuationHash, type FlowRequest } from '../src/core/auth/mfa/mfa-flo
 import { mfaCredential } from '../src/core/auth/mfa/mfa-secrets.js'
 import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
 import { TokenService } from '../src/core/auth/token.service.js'
-import { EnvService } from '../src/env/env.service.js'
 import type { PrismaService } from '../src/prisma/index.js'
 
 import { createAuthorityAccount } from './mfa-authority.fixture.js'
-import type { MfaProofFixture } from './mfa-proof.fixture.js'
+import { type MfaProofFixture, mfaSessionEnv } from './mfa-proof.fixture.js'
 
 interface Options {
   protected?: boolean
@@ -115,7 +113,7 @@ export async function familyIssuanceFixture(
     secret: '<fake-local-family-issuer-signing-key-at-least-32>',
     signOptions: { expiresIn: '15m' },
   })
-  const tokens = new TokenService(jwt, new EnvService(new ConfigService({ JWT_REFRESH_DAYS: 30 })))
+  const tokens = new TokenService(jwt, mfaSessionEnv({ JWT_REFRESH_DAYS: 30 }))
   return {
     ...f,
     request,

@@ -10,6 +10,7 @@ import { MfaSetupAcknowledgementService } from '../src/core/auth/mfa/mfa-setup-a
 import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
 import type { PrismaService } from '../src/prisma/index.js'
 
+import { expireFixtureLogin } from './mfa-authority.fixture.js'
 import { loginStartFixture } from './mfa-login-start.fixture.js'
 import type { MfaProofFixture } from './mfa-proof.fixture.js'
 import { verificationFixture } from './mfa-verification.fixture.js'
@@ -78,6 +79,7 @@ export async function factorBindingFixture(
   } else {
     await db.mfaFactor.delete({ where: { userId: f.user.id } })
     await db.mfaAccount.update({ where: { userId: f.user.id }, data: { setupComplete: false } })
+    await expireFixtureLogin(db, f)
     const start = await f.service.password(
       f.user.email,
       password,

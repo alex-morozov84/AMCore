@@ -37,10 +37,7 @@ for (const surface of ['site', 'admin'] as const) {
         const errorReads: Promise<void>[] = []
         const captureError = (request: Request) => {
           const previous = request.redirectedFrom()
-          if (
-            (previous && new URL(previous.url()).pathname === callback) ||
-            (surface === 'site' && new URL(request.url()).pathname === productPath('/login'))
-          )
+          if (previous && new URL(previous.url()).pathname === callback)
             errorReads.push(
               request.allHeaders().then((headers) => {
                 errorReferrers.push(headers.referer)
@@ -50,10 +47,12 @@ for (const surface of ['site', 'admin'] as const) {
         page.on('request', captureError)
         // A controlled callback error is a real browser navigation, without a real grant.
         await page.goto(`${origin}${callback}?code=review-invalid&state=review-invalid`)
-        if (surface === 'site') {
-          await page.evaluate((login) => location.assign(login), productPath('/login'))
-          await page.waitForURL(productPath('/login'))
-        }
+        await page.waitForURL(
+          (url) =>
+            url.origin === origin &&
+            url.pathname === productPath('/login') &&
+            url.searchParams.get('oauthError') === 'OAUTH_STATE_INVALID'
+        )
         await Promise.all(errorReads)
         expect(errorReferrers).toEqual([undefined])
         page.off('request', captureError)
