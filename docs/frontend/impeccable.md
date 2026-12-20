@@ -83,7 +83,8 @@ Load only the reference for the current stage from the verified directory.
    context call. Read craft-floor before editing.
 2. Follow shape through the new-work direction choice. When an agreed example
    fixes the actions and both widths, record it and the goal and constraints.
-   Skip the interview and new sketches. A similar screen alone is insufficient.
+   Skip the interview and the three sketches in step 4. A similar
+   screen alone is insufficient to settle the layout.
    Identify the approved source. When it is working HTML, use its code
    and compare with its screenshots. When the source is a graphic mockup,
    follow new-work-comp, including any required component approval.
@@ -110,7 +111,8 @@ Load only the reference for the current stage from the verified directory.
    agree on a local browser comparison and record the missing native step.
    Stop for a decision if preferences skip layouts or directions, sketches
    are forbidden or the browser is unavailable.
-4. Show three distinct paths on identical data. Verify **each sketch** at
+4. Only when the layout choice is open, show three sketches with distinct
+   paths on identical data. Verify **each sketch** at
    1440×900 and 390×844. Resizing the chooser alone can leave a fixed frame.
    Explain actions, context, return and tradeoffs. Recommend one. Wait for a
    real choice. A timeout or sketch selection does not authorize implementation.
