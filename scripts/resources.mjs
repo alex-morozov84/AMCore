@@ -10,6 +10,7 @@ import {
 } from './resources/store.mjs'
 import { bypass, withDockerAttempt, withResources } from './resources/scope.mjs'
 import { runCommand } from './resources/command.mjs'
+import { recoverOperation } from './resources/recovery.mjs'
 
 function checkExit(code) {
   if (code !== 0) throw Object.assign(new Error('Resource command failed'), { exitCode: code })
@@ -38,6 +39,10 @@ async function main() {
   }
   const db = await connect()
   try {
+    if (action === 'inspect' || action === 'recover') {
+      recoverOperation(db, action, args)
+      return 0
+    }
     transaction(db, () => prune(db))
     if (action === 'resolve' && args.length === 3 && args[1] === '--accept-uncertain-docker') {
       resolveDocker(db, args[0], args[2])
@@ -62,15 +67,18 @@ async function main() {
             ? JSON.parse(row.decision)
             : null
         const phase = decision?.phase ? `waiting before ${decision.phase}: ` : ''
-        const lastCheck = decision
+        const lastCheck = decision?.reason
           ? ` | ${phase}${decision.reason} (last check ${decision.time})`
           : ''
         const groups = JSON.parse(row.groups).filter((pid) => exists(-pid)).length
         console.log(
-          `${state} | ${row.id} | ${row.project} | ${row.cwd} | ${row.label} | ${elapsed}s | ${groups} live groups${docker}${lastCheck}`
+          `${state} | ${row.id} | ${row.project} | ${row.cwd} | ${row.label} | ${elapsed}s | ${groups} group numbers present${docker}${lastCheck}`
         )
       }
-    } else throw new Error('Use pnpm resources, resources run, or resources resolve')
+    } else
+      throw new Error(
+        'Use pnpm resources, resources run, resources inspect, resources recover, or resources resolve'
+      )
     return 0
   } finally {
     db.close()

@@ -65,19 +65,21 @@ async function fixture(t) {
     t.after(() => child.kill('SIGKILL'))
     return { child, result, exited }
   }
-  async function eventually(check) {
-    for (let attempt = 0; attempt < 90; attempt++) {
+  async function eventually(check, attempts = 90) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       if (await check()) return
       await delay(50)
     }
     assert.fail('Timed out waiting for resource fixture')
   }
-  async function waitFor(name) {
-    await eventually(() =>
-      access(join(home, name)).then(
-        () => true,
-        () => false
-      )
+  async function waitFor(name, attempts) {
+    await eventually(
+      () =>
+        access(join(home, name)).then(
+          () => true,
+          () => false
+        ),
+      attempts
     )
   }
   async function status() {
@@ -406,3 +408,250 @@ test('cancelling the Docker phase cannot create a pending Docker attempt', { ski
   assert.doesNotMatch(await status(), /running|recovering|Docker outcome unconfirmed/)
   await assert.rejects(access(join(home, 'spawned-build')))
 })
+
+test(
+  'packet cleanup prevents a late group collision from delaying the next operation',
+  { skip },
+  async (t) => {
+    const { home, start, block, waitFor, unblock, eventually, status } = await fixture(t)
+    const script = join(home, 'packet.mjs')
+    await writeFile(
+      script,
+      `
+    import assert from 'node:assert/strict'
+    import { connect, rows } from ${JSON.stringify(new URL('./resources/store.mjs', import.meta.url).href)}
+    import { registerGroup, withResources } from ${JSON.stringify(new URL('./resources/scope.mjs', import.meta.url).href)}
+    import { writeFileSync, existsSync } from 'node:fs'
+    import { setTimeout as delay } from 'node:timers/promises'
+    const owner = process.pid
+    const base = 1000000
+    const realKill = process.kill
+    const present = new Set([owner])
+    const denied = new Set()
+    const fakeKill = (pid, signal) => {
+      assert.equal(signal, 0)
+      if (denied.has(pid)) throw Object.assign(new Error('denied'), { code: 'EPERM' })
+      if (!present.has(pid)) throw Object.assign(new Error('absent'), { code: 'ESRCH' })
+    }
+    process.kill = fakeKill
+    const db = await connect()
+    await withResources('packet', async () => {
+      let peak = 0
+      for (let i = 0; i < 3645; i++) {
+        const pid = base + (i % 3587)
+        Object.defineProperty(process, 'pid', { value: pid })
+        await registerGroup()
+        peak = Math.max(peak, JSON.parse(rows(db)[0].groups).length)
+      }
+      assert.equal(peak, 32)
+      assert.equal(JSON.parse(rows(db)[0].groups).length, 29)
+      for (const i of [200, 600, 1000, 1800, 2300, 3200]) present.add(-(base + i))
+      Object.defineProperty(process, 'pid', { value: owner })
+      writeFileSync('packet-ready', '')
+      while (!existsSync('packet-exit')) await delay(20)
+    })
+    assert.ok(!rows(db).some(({ label }) => label === 'packet'))
+    process.kill = realKill
+    while (!existsSync('packet-next.stop')) await delay(20)
+    await withResources('live-packet', async () => {
+      process.kill = fakeKill
+      const row = rows(db).find(({ label }) => label === 'live-packet')
+      const live = Array.from({ length: 32 }, (_, i) => base + i)
+      for (const pid of live) present.add(-pid)
+      denied.add(-live[0])
+      db.prepare('UPDATE operations SET groups = ? WHERE id = ?')
+        .run(JSON.stringify([...live, live[0], base + 50]), row.id)
+      Object.defineProperty(process, 'pid', { value: base + 51 })
+      const started = performance.now()
+      await registerGroup()
+      console.log('Registration with 32 retained groups: ' + (performance.now() - started).toFixed(2) + ' ms')
+      assert.deepEqual(JSON.parse(rows(db).find(({ id }) => id === row.id).groups), [...live, base + 51])
+      Object.defineProperty(process, 'pid', { value: owner })
+    })
+    process.kill = realKill
+    db.close()
+  `
+    )
+    const run = start([], { script })
+    const ready = await Promise.race([waitFor('packet-ready', 600).then(() => null), run.result])
+    assert.equal(ready, null, ready?.stderr)
+    const next = block('packet-next')
+    await eventually(async () => /waiting #1 .*packet-next/.test(await status()))
+    const started = Date.now()
+    await writeFile(join(home, 'packet-exit'), '')
+    await waitFor('packet-next')
+    t.diagnostic(`Competing admission completed within ${Date.now() - started} ms`)
+    await unblock('packet-next')
+    assert.equal((await next.result).code, 0)
+    const result = await run.result
+    assert.equal(result.code, 0, result.stderr)
+    t.diagnostic(result.stdout.trim())
+  }
+)
+
+test(
+  'addressed recovery checks a fresh snapshot and preserves other groups and Docker',
+  { skip },
+  async (t) => {
+    const { home, start, status } = await fixture(t)
+    await status()
+    const { DatabaseSync } = await import('node:sqlite')
+    const db = new DatabaseSync(join(home, '.amcore/resources/queue.sqlite'))
+    t.after(() => db.close())
+    const group = () =>
+      spawn(cli, ['-e', 'setTimeout(() => {}, 8000)'], {
+        detached: true,
+        stdio: 'ignore',
+      })
+    const foreign = group()
+    const sibling = group()
+    const exits = [once(foreign, 'exit'), once(sibling, 'exit')]
+    t.after(async () => {
+      foreign.kill()
+      sibling.kill()
+      await Promise.all(exits)
+    })
+    db.prepare(
+      'INSERT INTO operations (id,label,project,cwd,pid,time,state,groups,docker) VALUES (?,?,?,?,?,?,?,?,?)'
+    ).run(
+      'stuck',
+      'test',
+      'fixture',
+      home,
+      -1,
+      1,
+      'running',
+      JSON.stringify([foreign.pid, sibling.pid]),
+      2
+    )
+    const operationId = /^running \| (\S+) \|/m.exec(await status())?.[1]
+    assert.equal(operationId, 'stuck')
+    db.prepare(
+      'INSERT INTO operations (id,label,project,cwd,pid,time,state) VALUES (?,?,?,?,?,?,?)'
+    ).run('untouched', 'test', 'fixture', home, -1, 2, 'waiting')
+    const read = () => db.prepare('SELECT * FROM operations ORDER BY rowid').all()
+    const inspect = async (options) => {
+      const result = await start(['inspect', operationId, String(foreign.pid)], options).result
+      assert.equal(result.code, 0, result.stderr)
+      return /Snapshot: (\w+)/.exec(result.stdout)[1]
+    }
+    const apply = (snapshot, options, selected = String(foreign.pid)) =>
+      start(
+        [
+          'recover',
+          operationId,
+          snapshot,
+          '--confirm-inactive',
+          'Verified fixture group is unrelated',
+          selected,
+        ],
+        options
+      ).result
+    const denied = join(home, 'denied.cjs')
+    await writeFile(
+      denied,
+      `
+      const kill = process.kill
+      process.kill = (pid, signal) => {
+        if (pid === -${foreign.pid} && signal === 0)
+          throw Object.assign(new Error('denied'), { code: 'EPERM' })
+        return kill(pid, signal)
+      }
+    `
+    )
+    const deniedOptions = { env: { NODE_OPTIONS: '--require=' + denied } }
+    const deniedBefore = read()
+    assert.match((await apply(await inspect(deniedOptions), deniedOptions)).stderr, /Access denied/)
+    assert.deepEqual(read(), deniedBefore)
+    const discoveryBefore = read()
+    const listing = await start(['inspect', operationId]).result
+    assert.equal(listing.code, 0, listing.stderr)
+    const discovered = /Group (\d+): present/.exec(listing.stdout)?.[1]
+    assert.equal(discovered, String(foreign.pid))
+    assert.doesNotMatch(listing.stdout, /Snapshot:/)
+    const preview = await start(['inspect', operationId, discovered]).result
+    const discoveredSnapshot = /Snapshot: (\w+)/.exec(preview.stdout)?.[1]
+    assert.ok(discoveredSnapshot)
+    const emptySelection = await start([
+      'recover',
+      'stuck',
+      discoveredSnapshot,
+      '--confirm-inactive',
+      'Verified fixture evidence',
+    ]).result
+    assert.equal(emptySelection.code, 1)
+    assert.deepEqual(read(), discoveryBefore)
+    const initial = await inspect()
+    db.prepare("UPDATE operations SET pid = ? WHERE id = 'stuck'").run(process.pid)
+    const liveOwner = await inspect()
+    const owned = read()
+    assert.match((await apply(liveOwner)).stderr, /Owner absence is unconfirmed/)
+    assert.deepEqual(read(), owned)
+    db.prepare("UPDATE operations SET pid = -1 WHERE id = 'stuck'").run()
+    assert.equal(await inspect(), initial)
+    const registration = join(home, 'register.mjs')
+    await writeFile(
+      registration,
+      `
+      import assert from 'node:assert/strict'
+      import { registerGroup } from ${JSON.stringify(new URL('./resources/scope.mjs', import.meta.url).href)}
+      import { connect, prune } from ${JSON.stringify(new URL('./resources/store.mjs', import.meta.url).href)}
+      if (process.argv[2] === 'probe') {
+        const { kill } = process
+        const absent = new Set([-${sibling.pid}])
+        process.kill = (pid, signal) => {
+          if (absent.has(pid)) throw Object.assign(new Error('absent'), { code: 'ESRCH' })
+          return kill(pid, signal)
+        }
+        const db = await connect()
+        db.exec('BEGIN IMMEDIATE')
+        try {
+          const state = db.prepare("SELECT state FROM operations WHERE id = 'stuck'")
+          prune(db)
+          assert.equal(state.get().state, 'running')
+          absent.add(-${foreign.pid})
+          prune(db)
+          assert.equal(state.get().state, 'recovering')
+        } finally {
+          db.exec('ROLLBACK')
+          db.close()
+        }
+      } else {
+        process.env.AMCORE_RESOURCE_OPERATION = 'stuck'
+        Object.defineProperty(process, 'pid', { value: ${foreign.pid} })
+        await registerGroup()
+      }
+    `
+    )
+    const previous = await inspect()
+    const worker = await start([], { script: registration }).result
+    assert.equal(worker.code, 0, worker.stderr)
+    const registered = read()
+    assert.match((await apply(previous)).stderr, /observations changed/)
+    assert.deepEqual(read(), registered)
+    const probe = await start(['probe'], { script: registration }).result
+    assert.equal(probe.code, 0, probe.stderr)
+    assert.deepEqual(read(), registered)
+    const stale = await inspect()
+    db.prepare("UPDATE operations SET decision = 'late update' WHERE id = 'stuck'").run()
+    const before = read()
+    assert.match((await apply(stale)).stderr, /observations changed/)
+    assert.deepEqual(read(), before)
+    assert.equal((await apply(await inspect(), undefined, discovered)).code, 0)
+    assert.equal(read()[0].groups, JSON.stringify([sibling.pid]))
+    assert.deepEqual(read()[1], before[1])
+    assert.doesNotThrow(() => process.kill(foreign.pid, 0))
+    sibling.kill()
+    await exits[1]
+    assert.match(await status(), /recovering \| stuck.*Docker outcome unconfirmed/)
+    assert.equal(read()[0].groups, '[]')
+    assert.equal(read()[0].docker, 2)
+    const resolved = await start([
+      'resolve',
+      operationId,
+      '--accept-uncertain-docker',
+      'Checked the fixture build',
+    ]).result
+    assert.equal(resolved.code, 0, resolved.stderr)
+  }
+)

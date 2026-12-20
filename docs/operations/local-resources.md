@@ -138,6 +138,40 @@ The Redis integration tests in the web package use disposable Testcontainers.
 Their assertion failures exit the queue like other test failures. Testcontainers
 manages the Redis containers through the test cleanup hooks and its reaper.
 
+### Recover a stale group number
+
+The queue drops absent groups in batches and at normal command exit. A group
+number can still be reused before the queue checks it. An older checkout can
+also leave more numbers in the same queue. Status counts the recorded group numbers that are present. Presence alone does not establish process ownership.
+
+1. Find the operation ID with `pnpm resources`. Run
+   `pnpm resources inspect <ID>` to list its recorded group numbers and see
+   whether the recorded owner is absent or has retired. Compare the operation
+   log with the current group members. On macOS or Linux, inspect PID, PGID,
+   parent PID and start time with `ps -axo pid,pgid,ppid,lstart,args`.
+2. Select only groups you can independently verify no longer contain the
+   original work. For example, a completed test log and process inspection
+   can show that all current members belong to a different workload that
+   started after the test and its children finished. If only the leader
+   exited, a child may still be running. If you cannot verify a group or the
+   original owner, leave the operation in the queue.
+3. Preview the selected groups, then copy the displayed snapshot. Replace
+   `<ID>`, `<PGID>` and `<SNAPSHOT>`. You can list multiple group numbers.
+   Provide a reason of at least 10 characters. Preview and recovery inspect
+   only the operation you select. The snapshot checks for changes to the queue
+   record and presence results. Verify process ownership independently.
+
+   ```sh
+   pnpm resources inspect <ID> <PGID>
+   pnpm resources recover <ID> <SNAPSHOT> --confirm-inactive "Verified the original work ended and the group belongs to another task" <PGID>
+   ```
+
+4. If the operation changed, start again with a fresh preview and verify
+   the evidence again. Recovery refuses a present owner or denied access
+   to a selected group. It leaves other live groups in the queue and sends
+   no termination signals. If recovery reports an unconfirmed Docker
+   outcome, follow the separate Docker procedure above.
+
 ## Update a fork
 
 [Update from upstream](updating-a-fork.md) to bring in the queue commands and

@@ -26,6 +26,12 @@ versions they name. For current source-update instructions, see
   and a template for a fork's design decisions.
 - Managed Watch shares API type diagnostics across the API and worker in the standard SWC setup.
 
+### Fixed
+
+- The [local resource queue](docs/operations/local-resources.md#recover-a-stale-group-number)
+  drops finished process groups in batches and supports recovery of one stale
+  operation without editing SQLite.
+
 ### Changed
 
 - First-time product setup now explains where to invite staff and how to
