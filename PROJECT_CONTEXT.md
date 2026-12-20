@@ -61,6 +61,12 @@ Record the team's queue location here when available. For a Git queue record
 its branch and path, for example `team/task-register:team/tasks/README.md`.
 Existing trackers keep their own identifiers.
 
+## Screen design in a product
+
+[Choose how to design screens](docs/frontend/ui-design.md) in the wizard or
+add one `UI design` field under Identity. An absent field defers the choice.
+Keep the field and the product's DESIGN.md through updates.
+
 ## Build Settings
 
 Which locales the build serves and how the Operations Console is served are **settings

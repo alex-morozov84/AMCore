@@ -188,7 +188,7 @@ For automation, follow [scripted initialization](#scripted-initialization).
 4. Choose available themes and, when both are available, the first-visit setting. A fixed theme applies before the first page paint, including when browser storage is unavailable. Storybook keeps both themes. Choose whether to show the top navigation progress bar. [Theme behavior](#light--dark--system-modes) and [navigation progress](route-progress.md).
 5. Enable or disable the path-based Operations Console. Existing aliases and host placements are retained. To change them later, follow the [Console guide](../operations-console/configuration.md#topology) or [product administration guide](../product-admin/placement-and-sessions.md#configure-or-move-the-administration-area).
 6. Keep or replace the three install icons. Supply ready PNG files in the sizes listed in [the icon guide](../../apps/web/public/icons/README.md). Logo assets and color tokens are separate customizations.
-7. Choose the team's Git workflow, [team process](#choose-or-change-team-process) and [automatic checks](../operations/ci-security.md#choose-automatic-checks-for-a-product). Configure GitHub branch protection separately. Review the settings summary. Choose **Show file changes** to inspect the full plan and return to the decision. The wizard initially selects **Exit without writing**. Choose **Apply settings** when you are ready to save. The wizard records the starting Git version when first establishing product identity.
+7. Choose the team's Git workflow, [team process](#choose-or-change-team-process) and [automatic checks](../operations/ci-security.md#choose-automatic-checks-for-a-product). After team process, [choose how to design screens](ui-design.md) or defer. Configure GitHub branch protection separately. Review the settings summary. Choose **Show file changes** to inspect the full plan and return to the decision. The wizard initially selects **Exit without writing**. Choose **Apply settings** when you are ready to save. The wizard records the starting Git version when first establishing product identity.
 8. If your team permits a local run, start Docker and run `pnpm local` from the project root. Open the URL it prints. See [the local development lifecycle](../operations/local-stands.md#develop-a-configured-product).
 
 The wizard writes the files the application and CI read. It previews locale-dependent proxy output alongside source settings and writes the approved plan together. It runs type and lint checks after writing. Prepare the shared build and generated Prisma client as described in [product adoption](../product-admin/adoption.md#initialize-a-clean-product). Source changes require a new web build. Commit or stash local edits before applying another run. Rerun the wizard to edit settings.
@@ -272,8 +272,16 @@ with their own `AGENTS.md`.
    It explains the effects on access, privacy and costs in everyday language.
 
 2. The agent opens `pnpm init:product` in an interactive terminal it can keep
-   open across chat turns. It starts without answer flags and enters earlier
-   answers only when their questions appear. It explains defaults before
+   open across chat turns. If installing dependencies is not permitted, check
+   that the wizard dependencies are available and use `node scripts/init-product.mjs`
+   directly. Even offline, pnpm can restore packages from its cache.
+   If dependencies are missing, report that before proceeding.
+   The agent starts without answer flags and enters earlier
+   answers only when their questions appear. At the [UI design choice](ui-design.md)
+   use the wizard explanation in the selected language. Explain that choosing
+   Impeccable commits the team to the applicable steps. Saving does not install
+   or run anything. Include the effective choice in the approval summary.
+   Keep the design question separate from access. The agent explains defaults before
    accepting them. When it needs an answer, it leaves the wizard open and
    ends its chat turn so you can reply. Choose English or Russian for setup
    separately from the site's languages. The wizard's options depend on
@@ -347,6 +355,7 @@ Use `--non-interactive` to suppress questions. Field flags answer individual que
 | Appearance                      | `--theme-availability both\|light\|dark`, `--theme-mode system\|light\|dark`, `--route-progress on\|off`                  |
 | Console                         | `--console-mode path\|disabled`                                                                                           |
 | Install PNGs                    | `--icon-192`, `--icon-512`, `--icon-512-maskable`                                                                         |
+| UI design                       | `--ui-design amcore\|impeccable\|defer` ([change or remove the choice](ui-design.md))                                     |
 | Team process                    | `--team-process amcore` or `--team-process "file:docs/team/Our process.md"`                                               |
 | Git and CI                      | `--workflow-mode`, `--workflow-reference` for custom rules, `--ci-mode normal\|full\|heavy-off`, `--upstream-sync-policy` |
 

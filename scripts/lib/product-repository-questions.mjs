@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { askUiDesign } from './ui-design.mjs'
 import { readMarkdownField } from './actions.mjs'
 import { parseCiPolicy } from './ci-policy.mjs'
 import { DEFAULT_TEAM_PROCESS, TEAM_PROCESS_FIELD, teamProcessError } from './team-process.mjs'
@@ -114,6 +115,7 @@ export async function repository(root, a, p) {
     parseCiPolicy(readFileSync(join(root, 'ci/product.json'), 'utf8')).mode
   )
   await askTeamProcess(root, a, context, p)
+  a.uiDesign ??= await askUiDesign(context, p)
   note(
     'Your product is based on AMCore. Later releases may include fixes and new features. Your team decides when to adopt them. The wizard records the starting version and your policy in PROJECT_CONTEXT.md. Download and apply updates separately. You can change the policy later. Example: “Review releases monthly.”',
     'Ваш продукт создаётся на основе AMCore. В следующих выпусках могут появляться исправления и новые возможности. Команда сама решает, когда их принять.\n\nМастер запишет исходную версию AMCore и ваше решение в PROJECT_CONTEXT.md. Обновления вы загружаете и применяете отдельно. Порядок можно изменить позже. Пример своего правила — «Проверяем релизы раз в месяц».'

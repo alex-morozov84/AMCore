@@ -14,6 +14,8 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- Products can [choose a UI design workflow](docs/frontend/ui-design.md) during setup or later. Standard AMCore remains available without additional tools. The optional Impeccable workflow adds browser comparisons and review steps.
+
 - Teams with custom agent instructions can [connect AMCore checks and previews](docs/amcore.md) without repeating setup. Check the active template when updating.
 
 - [Continue team setup](docs/product-admin/adoption.md#continue-with-an-agent) after initialization and [check administrator sign-in and invitations locally](docs/operations/local-stands.md#practice-team-access) with test mail.
