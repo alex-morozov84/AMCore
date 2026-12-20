@@ -33,6 +33,7 @@ versions they name. For current source-update instructions, see
 - The [local resource queue](docs/operations/local-resources.md#recover-a-stale-group-number)
   drops finished process groups in batches and supports recovery of one stale
   operation without editing SQLite.
+- Align [browser session lifetimes](docs/auth/sessions.md#browser-session-lifetimes) across the API and web app. The sign-in form can recover an expired session in the same browser or installed app. An unfinished sign-in can be retired when the user chooses to register.
 
 ### Changed
 
@@ -52,10 +53,6 @@ versions they name. For current source-update instructions, see
   Custom sign-in components should use the current browser preparation helper
   and supply one intent. Old in-progress callback attempts start again.
   See [browser session lifetimes](docs/auth/sessions.md#browser-session-lifetimes).
-
-### Fixed
-
-- Align [browser session lifetimes](docs/auth/sessions.md#browser-session-lifetimes) across the API and web app. The sign-in form can recover an expired session in the same browser or installed app. An unfinished sign-in can be retired when the user chooses to register.
 
 ## [0.14.0] - 2026-12-13
 
