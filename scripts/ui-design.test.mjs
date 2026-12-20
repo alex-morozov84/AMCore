@@ -23,9 +23,7 @@ function setup(t) {
         encoding: 'utf8',
       }
     )
-  const apply = (...args) => {
-    const result = run('--yes', ...args)
-    assert.equal(result.status, 0, result.stderr)
+  const commit = () => {
     git(root, ['add', '-A'])
     git(root, [
       '-c',
@@ -37,11 +35,16 @@ function setup(t) {
       '-qm',
       'fixture',
     ])
+  }
+  const apply = (...args) => {
+    const result = run('--yes', ...args)
+    assert.equal(result.status, 0, result.stderr)
+    commit()
     return result.stdout
   }
   const context = () => readFixtureFile(root, 'PROJECT_CONTEXT.md')
   const replace = (text) => writeFileSync(join(root, 'PROJECT_CONTEXT.md'), text)
-  return { run, apply, context, replace }
+  return { root, run, apply, context, replace, commit }
 }
 
 for (const mode of ['amcore', 'impeccable', 'defer']) {
@@ -106,6 +109,24 @@ test('invalid or ambiguous stored decisions fail even when the flag is omitted',
   const invalid = run('--dry-run', '--product-name', 'Demo', '--ui-design', 'other')
   assert.notEqual(invalid.status, 0)
   assert.match(invalid.stderr, /--ui-design/)
+})
+
+test('a malformed design field blocks unrelated writes in a product', (t) => {
+  const { root, run, apply, context, replace, commit } = setup(t)
+  apply('--product-name', 'Demo')
+  const base = context()
+  for (const fields of [
+    '- **UI design:** impeccable\n-\t**UI design:** amcore',
+    '+\t**UI design:** impeccable',
+    ' \t* \t **UI design:** impeccable\n- **UI design:** amcore',
+  ]) {
+    replace(base + '\n' + fields + '\n')
+    commit()
+    const result = run('--yes', '--purpose', 'Should not be saved')
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /Check UI design/)
+    assert.equal(git(root, ['status', '--porcelain']), '')
+  }
 })
 
 test('interactive choices preserve the existing mode and explain the commitment', () => {

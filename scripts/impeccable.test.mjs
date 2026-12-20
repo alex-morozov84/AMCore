@@ -45,6 +45,10 @@ test('only an unambiguous product choice permits reading the kit', (t) => {
   reject(fork, /Select impeccable/)
   reject(fork + '- **UI design:** amcore', /Select impeccable/)
   reject(fork + enabled + enabled, /Check UI design/)
+  for (const prefix of ['-\t', '+\t', ' \t* \t ']) {
+    reject(fork + enabled + prefix + '**UI design:** amcore', /Check UI design/)
+    reject(fork + prefix + '**UI design:** impeccable', /Check UI design/)
+  }
 })
 
 test('reject missing, altered and linked instructions before unpacking', (t) => {

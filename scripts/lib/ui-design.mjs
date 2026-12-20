@@ -11,7 +11,7 @@ const choices = [
 export const uiDesignModes = choices.map(([mode]) => mode)
 
 export function readUiDesign(context, tr) {
-  const fields = context.match(/^[ \t]*[-*+] +\*\*UI design:\*\*.*$/gim) ?? []
+  const fields = context.match(/^[ \t]*[-*+][ \t]+\*\*UI design:\*\*.*$/gim) ?? []
   if (!fields.length) return 'defer'
   const value = readMarkdownField(context, label)
   if (fields.length === 1 && (value === 'amcore' || value === 'impeccable')) return value
