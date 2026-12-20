@@ -7,7 +7,7 @@ import { type RegisterInput, registerSchema } from '@amcore/shared'
 import { useLocalizedForm } from '@/shared/hooks'
 import type { CredentialFormAdapter } from '@/shared/lib/credential-form-adapter'
 import { cn } from '@/shared/lib/utils'
-import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
+import { BrowserPreparationNotice } from '@/shared/ui/active-browser-session'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import {
   Form,
@@ -69,7 +69,7 @@ export function RegisterForm({ adapter, fixedEmail, disabled = false }: Register
         {outcome === 'created' ? (
           created && <RegistrationCreatedNotice />
         ) : (
-          <ApiErrorAlert error={error} />
+          <BrowserPreparationNotice error={error} registration />
         )}
         {outcome === 'unknown' && (
           <p className="text-sm text-muted-foreground">{t('registrationUnknownHelp')}</p>

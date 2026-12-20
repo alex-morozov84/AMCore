@@ -81,6 +81,38 @@ it('hides the old owner while checking and ignores a late owner after the newer 
   expect(router.refresh).toHaveBeenCalledTimes(2)
 })
 
+it('clears private query data after the current profile returns 401 without clearing a local draft', async () => {
+  const client = new QueryClient()
+  client.setQueryData(currentUserKey, owner('Account A'))
+  vi.mocked(authApi.getMe).mockResolvedValueOnce(owner('Account A'))
+  showPortal(client, true)
+  expect(await screen.findByText('Account A')).toBeVisible()
+  const privateKey = ['personal', 'session-Account A', 'Account A', 'fixture']
+  client.setQueryData(privateKey, { owned: true })
+  localStorage.setItem('test-account-a-draft', 'saved')
+  vi.mocked(authApi.getMe).mockRejectedValueOnce(new ApiRequestError(401, undefined))
+  await act(() => client.invalidateQueries({ queryKey: currentUserKey }))
+  expect(router.replace).toHaveBeenCalledWith('/login')
+  expect(screen.queryByText('Protected screen')).toBeNull()
+  expect(client.getQueryData(privateKey)).toBeUndefined()
+  expect(localStorage.getItem('test-account-a-draft')).toBe('saved')
+})
+
+it('checks the same profile when the open page returns after the session expires', async () => {
+  const client = new QueryClient()
+  vi.mocked(authApi.getMe)
+    .mockResolvedValueOnce(owner('Account A'))
+    .mockRejectedValueOnce(new ApiRequestError(401, undefined))
+  showPortal(client, true)
+  await waitFor(() => expect(client.getQueryData(currentUserKey)).toEqual(owner('Account A')))
+
+  act(() => window.dispatchEvent(new Event('focus')))
+
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login'))
+  expect(authApi.getMe).toHaveBeenCalledTimes(2)
+  expect(screen.queryByText('Protected screen')).toBeNull()
+})
+
 it('confirms an existing owner when the marker changed before subscription', async () => {
   const client = new QueryClient()
   client.setQueryData(currentUserKey, owner('Account A'))

@@ -9,7 +9,11 @@ import {
   type MfaBrowserSignInPending,
 } from '@amcore/shared'
 
-import { PendingBrowserFlowError } from '@/shared/api/auth-api'
+import {
+  ActiveBrowserSessionError,
+  BrowserPreparationChangedError,
+  PendingBrowserFlowError,
+} from '@/shared/api/auth-api'
 import { getErrorCode } from '@/shared/api/errors'
 import type { PasskeyAuthBase, passkeySignIn } from '@/shared/api/passkey-sign-in'
 import { useLocalizedForm } from '@/shared/hooks'
@@ -19,6 +23,7 @@ import {
   passkeyWasDismissed,
   supportsPasskeys,
 } from '@/shared/lib/passkey-browser'
+import { ActiveBrowserSession } from '@/shared/ui/active-browser-session'
 import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
 import { Button } from '@/shared/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/shared/ui/form'
@@ -118,14 +123,29 @@ export function LoginForm({
         noValidate
         className="space-y-4"
       >
-        {error instanceof PendingBrowserFlowError && !adapter ? (
+        {error instanceof ActiveBrowserSessionError ? (
+          <ActiveBrowserSession key={error.contextSession} session={error} />
+        ) : error instanceof PendingBrowserFlowError && (!adapter || adapter.onMfaRequired) ? (
           <div className="space-y-2">
             <p role="status">{t('existingSignInHelp')}</p>
-            <RouteProgressLink href={`/mfa?flow=${encodeURIComponent(error.flowBinding)}`}>
-              {t('existingSignInAction')}
-            </RouteProgressLink>
+            {adapter ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void adapter.onMfaRequired?.(error.flowBinding)}
+              >
+                {t('existingSignInAction')}
+              </Button>
+            ) : (
+              <RouteProgressLink href={`/mfa?flow=${encodeURIComponent(error.flowBinding)}`}>
+                {t('existingSignInAction')}
+              </RouteProgressLink>
+            )}
           </div>
-        ) : method === 'conditional' ? null : method === 'passkey' && passkeyWasDismissed(error) ? (
+        ) : method === 'conditional' ? null : error instanceof BrowserPreparationChangedError ||
+          getErrorCode(error) === AuthErrorCode.AUTH_CONTEXT_CHANGED ? (
+          <p role="alert">{t('retrySignInForm')}</p>
+        ) : method === 'passkey' && passkeyWasDismissed(error) ? (
           <p role="status">{t('passkeyTryAgain')}</p>
         ) : method === 'passkey' && getErrorCode(error) === AuthErrorCode.INVALID_CREDENTIALS ? (
           <p role="alert">{t('passkeyRejected')}</p>

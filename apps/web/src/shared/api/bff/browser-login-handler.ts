@@ -30,7 +30,11 @@ import {
 } from './invited-browser-login'
 import { readAccessTokenExpiry } from './issued-access-token'
 import type { ProductWebContext } from './product-web-context.server'
-import { publishedSessionCookieOptions } from './published-session-cookie'
+import {
+  deliverPublishedSession,
+  publishedBrowserDeadlines,
+  publishedSessionCookieOptions,
+} from './published-session-cookie'
 import { type VaultRecord } from './session-vault.types'
 
 import 'server-only'
@@ -46,6 +50,7 @@ export async function handleBrowserPassword(
   if (
     !attempt ||
     attempt.record.state !== 'ready' ||
+    attempt.record.intent !== (invitation ? 'invitation' : 'sign-in') ||
     attempt.record.invitation ||
     request.headers.get('x-amcore-login-attempt') !== attempt.record.id
   )
@@ -104,6 +109,7 @@ export async function handleBrowserPasskey(
   if (
     !attempt ||
     attempt.record.state !== 'ready' ||
+    !['sign-in', 'passive'].includes(attempt.record.intent ?? '') ||
     attempt.record.invitation ||
     request.headers.get('x-amcore-login-attempt') !== attempt.record.id
   )
@@ -142,7 +148,12 @@ export async function handleBrowserOAuth(
   callbackBinding: string
 ): Promise<NextResponse> {
   const attempt = await readBrowserAuthAttempt(request.headers, context)
-  if (!attempt || attempt.record.state !== 'ready') throw changedBrowserContext()
+  if (
+    !attempt ||
+    attempt.record.state !== 'ready' ||
+    !['sign-in', 'register', 'invitation'].includes(attempt.record.intent ?? '')
+  )
+    throw changedBrowserContext()
   const started = await updateBrowserAuthAttempt(
     attempt.handle,
     attempt.record,
@@ -201,6 +212,10 @@ async function retainBrowserLogin(
   const next: BrowserAuthFlow = {
     ...started,
     state: 'flow',
+    ...(!invitation &&
+      !started.invitation &&
+      !started.consoleEntry?.proof &&
+      flow.nextAction !== 'recovery_ticket' && { standaloneSignIn: true as const }),
     browser: flow.browser!,
     flow,
     completionId: randomUUID(),
@@ -332,14 +347,15 @@ export async function stageIssuedBrowserLogin(
     publication.browser!.audience !== context.audience
   )
     throw changedBrowserContext()
-  publishedSessionCookieOptions(context, publication.sidExpiresAt)
+  const deadlines = publishedBrowserDeadlines(publication)
+  publishedSessionCookieOptions(context, deadlines.sidExpiresAt)
   const accessTokenExpiresAt = readAccessTokenExpiry(credentials.accessToken)
   if (accessTokenExpiresAt === null) throw unavailableBrowserContext()
   const staged: BrowserAuthPublication = {
     ...issuing,
     state: 'staged',
     vaultId: randomBytes(32).toString('base64url'),
-    sidExpiresAt: publication.sidExpiresAt,
+    sidExpiresAt: deadlines.sidExpiresAt,
     receipt: publication.receipt,
     familyId: publication.familyId,
     securityVersion: publication.securityVersion,
@@ -350,6 +366,7 @@ export async function stageIssuedBrowserLogin(
     accessToken: credentials.accessToken,
     refreshToken: upstream.refreshToken,
     accessTokenExpiresAt,
+    idleExpiresAt: Date.parse(deadlines.idleExpiresAt),
     userSnapshot: credentials.user,
     ...(issuing.passwordSignIn && { passwordSignIn: true as const }),
     browser: {
@@ -371,7 +388,7 @@ export async function publishBrowserLogin(
   entry: VaultRecord
 ): Promise<NextResponse> {
   if (staged.invitation) return resumeInvitedBrowserPublication(request, context, handle, staged)
-  const cookieOptions = publishedSessionCookieOptions(context, staged.sidExpiresAt)
+  publishedSessionCookieOptions(context, staged.sidExpiresAt)
   const ack = await postBrowserAuth(
     request,
     context,
@@ -408,7 +425,7 @@ export async function publishBrowserLogin(
     user: entry.userSnapshot,
     contextSession: contextSessionBinding(staged.vaultId, { ...entry, version: 1 }),
   })
-  response.cookies.set(context.cookieName, staged.vaultId, cookieOptions)
+  deliverPublishedSession(response, request.headers, context, staged.vaultId, staged.sidExpiresAt)
   return response
 }
 

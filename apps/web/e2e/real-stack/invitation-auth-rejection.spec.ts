@@ -2,9 +2,9 @@ import { DEFAULT_LOCALE, localizedFrontendUrl } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
 import { messages } from '../shared/product-settings'
-import { activeTarget } from '../support/managed-target.mjs'
+import { activeTarget, guardedExec, guardedSql } from '../support/managed-target.mjs'
 
-import { TEST_PASSWORD, uniqueEmail } from './helpers'
+import { signInPreparedAccount, TEST_PASSWORD, uniqueEmail } from './helpers'
 import { inviteRecipient } from './invitation-recipient.helpers'
 
 test('recipient known429 synchronizes without replaying credentials', async ({ page }) => {
@@ -36,4 +36,44 @@ test('recipient known429 synchronizes without replaying credentials', async ({ p
     page.getByRole('heading', { name: messages.invitationRecipient.signInTitle, exact: true })
   ).toBeVisible()
   expect(submissions).toBe(1)
+})
+
+test('opens the original invitation after server revocation while its old session is still in Redis', async ({
+  page,
+}) => {
+  const product = activeTarget().origins.product
+  const email = uniqueEmail('invited-after-revocation')
+  const { token } = await inviteRecipient(email)
+  const link = localizedFrontendUrl(product, DEFAULT_LOCALE, `invite/accept?token=${token}`)
+  await signInPreparedAccount(page, email)
+  await page.goto(link)
+  const sid = (await page.context().cookies()).find(({ name }) => name === 'amcore_session')
+  expect(Boolean(sid)).toBe(true)
+  expect(
+    guardedSql(
+      `UPDATE core.auth_session_families AS family
+       SET "revokedAt" = clock_timestamp()
+       FROM core.users AS actor
+       WHERE family."userId" = actor.id AND actor."emailCanonical" = :'email'
+         AND family."publicationState" = 'published';`,
+      { email }
+    ).trim()
+  ).toBe('UPDATE 1')
+  expect(guardedExec('redis', 'redis-cli', 'EXISTS', `web:session:v1:${sid!.value}`).trim()).toBe(
+    '1'
+  )
+  await page.goto(link)
+  const panel = page.getByRole('tabpanel', { name: messages.auth.login, exact: true })
+  await expect(panel).toBeVisible()
+  expect(new URL(page.url()).pathname).toContain('/invite/flow/')
+  await panel.getByLabel(messages.auth.password, { exact: true }).fill(TEST_PASSWORD)
+  const login = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.endsWith('/login') && response.request().method() === 'POST'
+  )
+  await panel.getByRole('button', { name: messages.auth.login, exact: true }).click()
+  expect((await login).status()).toBe(200)
+  const profile = await page.request.get('/api/auth/me')
+  expect(profile.status()).toBe(200)
+  expect((await profile.json()).user.email).toBe(email)
 })

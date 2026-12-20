@@ -10,6 +10,7 @@ import { hashBrowserBinding } from '../src/core/auth/mfa/browser-binding.js'
 import { MfaEncryptionService } from '../src/core/auth/mfa/mfa-encryption.service.js'
 import { mfaCredential } from '../src/core/auth/mfa/mfa-secrets.js'
 import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
+import { SessionService } from '../src/core/auth/session.service.js'
 import { TokenService } from '../src/core/auth/token.service.js'
 import { InvitationAuthHandoffService } from '../src/core/invitations/invitation-auth-handoff.service.js'
 import { EnvService } from '../src/env/env.service.js'
@@ -213,59 +214,122 @@ describe('Actual private browser credential HTTP routes with dormant MFA', () =>
     expect(await context.prisma.browserAuthContext.count()).toBe(0)
   })
 
-  it('checks actual refresh/binding publication while retaining normal ordinary-user access', async () => {
-    const { prisma } = context
-    const registered = await request(context.app.getHttpServer())
-      .post('/auth/register')
-      .send({ email: 'probe.http@example.test', password: '<fake-valid-password-Long123!>' })
-      .expect(201)
-    const cookie = (registered.headers['set-cookie'] as unknown as string[]).find((value) =>
-      value.startsWith('refresh_token=')
-    )!
-    const raw = cookie.split(';')[0]!.slice('refresh_token='.length)
-    const userId = registered.body.user.id as string
-    const session = await prisma.session.findFirstOrThrow({ where: { userId } })
-    const anchor = await call('/bootstrap').send({}).expect(200)
-    const now = await mfaDatabaseClock(prisma)
-    await prisma.mfaAccount.create({ data: { userId } })
-    await prisma.authSessionFamily.create({
-      data: {
-        id: session.familyId,
-        userId,
-        securityVersion: 0,
-        primaryMethod: 'password',
-        primaryAt: now,
-        primaryProofId: randomUUID(),
-        publicationState: 'published',
-        browserContextId: anchor.body.view.contextId,
-        publicationGeneration: 0,
-        expiresAt: session.expiresAt,
-      },
-    })
-    await prisma.browserAuthContext.update({
-      where: { id: anchor.body.view.contextId },
-      data: {
-        state: 'published',
-        currentFamilyId: session.familyId,
-        expiresAt: session.expiresAt,
-      },
-    })
-    const probe = () =>
-      call('/probe')
+  it.each([
+    [45, 60],
+    [60, 45],
+  ])(
+    'keeps the earlier legacy session and family deadlines (%i/%i minutes)',
+    async (sessionMinutes, familyMinutes) => {
+      const { prisma } = context
+      const registered = await request(context.app.getHttpServer())
+        .post('/auth/register')
+        .send({ email: 'probe.http@example.test', password: '<fake-valid-password-Long123!>' })
+        .expect(201)
+      const cookie = (registered.headers['set-cookie'] as unknown as string[]).find((value) =>
+        value.startsWith('refresh_token=')
+      )!
+      let raw = cookie.split(';')[0]!.slice('refresh_token='.length)
+      const userId = registered.body.user.id as string
+      const original = await prisma.session.findFirstOrThrow({ where: { userId } })
+      const now = await mfaDatabaseClock(prisma)
+      const familyDeadline = new Date(now.getTime() + familyMinutes * 60_000)
+      const session = await prisma.session.update({
+        where: { id: original.id },
+        data: { expiresAt: new Date(now.getTime() + sessionMinutes * 60_000) },
+      })
+      const anchor = await call('/bootstrap').send({}).expect(200)
+      await prisma.mfaAccount.create({ data: { userId } })
+      await prisma.authSessionFamily.create({
+        data: {
+          id: session.familyId,
+          userId,
+          securityVersion: 0,
+          primaryMethod: 'password',
+          primaryAt: now,
+          primaryProofId: randomUUID(),
+          publicationState: 'published',
+          browserContextId: anchor.body.view.contextId,
+          publicationGeneration: 0,
+          expiresAt: familyDeadline,
+        },
+      })
+      await prisma.browserAuthContext.update({
+        where: { id: anchor.body.view.contextId },
+        data: {
+          state: 'published',
+          currentFamilyId: session.familyId,
+          expiresAt: session.expiresAt,
+        },
+      })
+      const probe = () =>
+        call('/probe')
+          .set(BROWSER_AUTH_HEADERS.binding, anchor.body.binding)
+          .set(BROWSER_AUTH_HEADERS.contextId, anchor.body.view.contextId)
+          .set(BROWSER_AUTH_HEADERS.generation, '0')
+          .send({ refreshToken: raw, familyId: session.familyId, securityVersion: 0 })
+      const current = await probe().expect(200)
+      expect(current.body).toMatchObject({ status: 'current', userId, familyId: session.familyId })
+      expect(current.body.accessToken).toBeUndefined()
+      expect(current.headers['set-cookie']).toBeUndefined()
+      const sessions = context.app.get(SessionService)
+      const binding = {
+        contextId: anchor.body.view.contextId,
+        audience: 'product' as const,
+        bindingHash: hashBrowserBinding(anchor.body.binding)!,
+        generation: 0,
+      }
+      const earlier = new Date(Math.min(session.expiresAt.getTime(), familyDeadline.getTime()))
+      const tokens = context.app.get(TokenService)
+      let sessionId = session.id
+      let accessToken: string | undefined
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const rotated = await sessions.rotateRefreshToken(
+          tokens.hashRefreshToken(raw),
+          { userId },
+          binding
+        )
+        expect(rotated.idleExpiresAt).toEqual(earlier)
+        expect(
+          await prisma.session.findUniqueOrThrow({ where: { id: rotated.sessionId } })
+        ).toMatchObject({
+          expiresAt: earlier,
+        })
+        expect(
+          await prisma.authSessionFamily.findUniqueOrThrow({ where: { id: session.familyId } })
+        ).toMatchObject({
+          expiresAt: earlier,
+        })
+        raw = rotated.refreshToken
+        sessionId = rotated.sessionId
+        accessToken = rotated.accessToken
+        await probe().expect(200)
+      }
+      expect(accessToken).toBeDefined()
+      expect(tokens.verifyAccessToken(accessToken!).exp).toBeGreaterThan(Date.now() / 1000)
+      const boundary = await mfaDatabaseClock(prisma)
+      await prisma.session.update({
+        where: { id: sessionId },
+        data: { expiresAt: boundary },
+      })
+      await prisma.authSessionFamily.update({
+        where: { id: session.familyId },
+        data: { expiresAt: boundary },
+      })
+      await expect(
+        sessions.rotateRefreshToken(tokens.hashRefreshToken(raw), { userId }, binding)
+      ).rejects.toMatchObject({ errorCode: 'TOKEN_INVALID' })
+      await request(context.app.getHttpServer())
+        .get('/auth/me')
+        .set(BROWSER_AUTH_HEADERS.key, key)
+        .set(BROWSER_AUTH_HEADERS.audience, 'product')
         .set(BROWSER_AUTH_HEADERS.binding, anchor.body.binding)
         .set(BROWSER_AUTH_HEADERS.contextId, anchor.body.view.contextId)
         .set(BROWSER_AUTH_HEADERS.generation, '0')
-        .send({ refreshToken: raw, familyId: session.familyId, securityVersion: 0 })
-    const current = await probe().expect(200)
-    expect(current.body).toMatchObject({ status: 'current', userId, familyId: session.familyId })
-    expect(current.body.accessToken).toBeUndefined()
-    expect(current.headers['set-cookie']).toBeUndefined()
-    await prisma.authSessionFamily.update({
-      where: { id: session.familyId },
-      data: { revokedAt: now },
-    })
-    const changed = await probe().expect(401)
-    expect(changed.body.errorCode).toBe('AUTH_CONTEXT_CHANGED')
-    expect(changed.headers['cache-control']).toBe('private, no-store')
-  })
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(401)
+      const changed = await probe().expect(401)
+      expect(changed.body.errorCode).toBe('AUTH_CONTEXT_CHANGED')
+      expect(changed.headers['cache-control']).toBe('private, no-store')
+    }
+  )
 })

@@ -33,6 +33,22 @@ versions they name. For current source-update instructions, see
   In chat, describe the product at once or answer one question at a time.
 - Use pnpm 12.30.1 for installs with `pnpm install --frozen-lockfile`.
 
+### Updating an existing fork
+
+- **Breaking for forks that deploy API and web separately.** Update both
+  services together for browser authentication. Drain both
+  services, apply the database migration, then start the matching versions.
+  Verify sign-in, refresh and expiry before restoring traffic. Existing browser
+  sessions keep their deadlines. After issuing sessions under the new policy,
+  recover using a compatible API and web pair that enforces those deadlines.
+  Custom sign-in components should use the current browser preparation helper
+  and supply one intent. Old in-progress callback attempts start again.
+  See [browser session lifetimes](docs/auth/sessions.md#browser-session-lifetimes).
+
+### Fixed
+
+- Align [browser session lifetimes](docs/auth/sessions.md#browser-session-lifetimes) across the API and web app. The sign-in form can recover an expired session in the same browser or installed app. An unfinished sign-in can be retired when the user chooses to register.
+
 ## [0.14.0] - 2026-12-13
 
 ### Updating an existing fork

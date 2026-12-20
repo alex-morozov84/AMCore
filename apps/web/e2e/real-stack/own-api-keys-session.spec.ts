@@ -13,6 +13,7 @@ import { directApi } from './credential-containment.helpers'
 import {
   browserCredentialRequest,
   ensureAdministrationSession,
+  logoutViaApi,
   productAdministrationOrigin,
   signInPreparedBrowserAccount,
   TEST_PASSWORD,
@@ -76,10 +77,16 @@ for (const change of ['same-user-login', 'other-user-login'] as const) {
     const separate = adminOrigin !== target.origins.product
     const replacement = change === 'same-user-login' ? email : uniqueEmail('new-owner')
     if (change === 'other-user-login') {
+      await logoutViaApi(context.request, target.origins.product)
       const prepared = await signInPreparedBrowserAccount(context.request, replacement)
       expect(prepared.status()).toBe(200)
     }
     if (separate || change === 'same-user-login') {
+      await logoutViaApi(
+        context.request,
+        adminOrigin,
+        separate ? '/api/product-admin/auth/logout' : '/api/auth/logout'
+      )
       const loginPath = separate ? '/api/product-admin/auth/login' : '/api/auth/login'
       const replaced = await browserCredentialRequest(context.request, loginPath, {
         headers: { origin: adminOrigin },

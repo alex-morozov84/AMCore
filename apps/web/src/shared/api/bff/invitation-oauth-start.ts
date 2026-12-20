@@ -76,10 +76,9 @@ export async function startInvitedOAuth(
             'x-invitation-handoff-key': flow.attempt.cleanupKey,
           })
           if (!context) throw invitationFlowChanged()
-          const bootstrap = await prepareBrowserAuthAttempt(
-            request,
-            context,
-            {
+          const bootstrap = await prepareBrowserAuthAttempt(request, context, {
+            intent: 'invitation',
+            invitation: {
               ownerHash: snapshot.ownerHash,
               ownerEpoch: snapshot.owner.epoch,
               flowId: carrier.flowId,
@@ -87,8 +86,7 @@ export async function startInvitedOAuth(
               fence: carrier.fence,
               cleanupKey: flow.attempt.cleanupKey,
             },
-            { oauthStart: true }
-          )
+          })
           const prepared = (await bootstrap.json()) as {
             attemptId: string
             browser: { contextId: string; generation: number }

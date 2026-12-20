@@ -12,7 +12,11 @@ import {
   TEST_PASSWORD,
   uniqueEmail,
 } from '../real-stack/helpers'
-import { inviteRecipient, membershipCount } from '../real-stack/invitation-recipient.helpers'
+import {
+  accountCount,
+  inviteRecipient,
+  membershipCount,
+} from '../real-stack/invitation-recipient.helpers'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
 import { prepareAdminOrganization } from '../support/organization-account'
 import { preparePasswordAccount } from '../support/password-account'
@@ -55,14 +59,16 @@ test('deployed closed signup: reject new email/OAuth, allow existing login and i
   const email = uniqueEmail('closed-existing')
   const owner = await preparePasswordAccount(email, TEST_PASSWORD)
   const org = prepareAdminOrganization(owner, 'Closed signup invitation')
+  const closedSignupEmail = uniqueEmail('closed-email')
   const register = await postBrowserCredentials(
     context.request,
     target.origins.product,
     '/api/auth/register',
-    { email: uniqueEmail('closed-email'), password: TEST_PASSWORD }
+    { email: closedSignupEmail, password: TEST_PASSWORD }
   )
   expect(register.status()).toBe(403)
   expect((await register.json()).errorCode).toBe('PUBLIC_SIGNUP_DISABLED')
+  expect(accountCount(closedSignupEmail)).toBe('0')
   expect(
     (
       await browserCredentialRequest(

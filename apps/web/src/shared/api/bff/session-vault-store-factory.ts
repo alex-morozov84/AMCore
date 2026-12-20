@@ -20,7 +20,15 @@ end
 if tostring(decoded.version) ~= ARGV[1] then
   return 0
 end
-redis.call("SET", KEYS[1], ARGV[2], "EX", ARGV[3])
+local next = cjson.decode(ARGV[2])
+if next.idleExpiresAt then
+  local clock = redis.call('TIME')
+  local now = tonumber(clock[1]) * 1000 + math.floor(tonumber(clock[2]) / 1000)
+  if next.idleExpiresAt <= now then return 0 end
+  redis.call("SET", KEYS[1], ARGV[2], "PXAT", next.idleExpiresAt)
+else
+  redis.call("SET", KEYS[1], ARGV[2], "EX", ARGV[3])
+end
 return 1
 `
 
@@ -73,7 +81,9 @@ export function createRedisVaultStore<TRecord extends VaultRecord = VaultRecord>
       await vaultCall(
         (client) =>
           client.set(entryKey(namespace, sessionId), JSON.stringify(versioned), {
-            expiration: { type: 'EX', value: VAULT_TTL_SECONDS },
+            expiration: entry.idleExpiresAt
+              ? { type: 'PXAT', value: entry.idleExpiresAt }
+              : { type: 'EX', value: VAULT_TTL_SECONDS },
           }),
         options?.deadlineMs
       )

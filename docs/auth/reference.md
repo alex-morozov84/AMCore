@@ -213,6 +213,10 @@ not the top-level field). See [API Keys](./api-keys.md) for the scope grammar.
 
 ## Environment variables
 
+The bundled web app uses six settings for its ordinary and platform
+[browser session profiles](./sessions.md#browser-session-lifetimes).
+Direct API token lifetimes use the JWT settings below.
+
 ### Required
 
 | Variable       | Description                                          |

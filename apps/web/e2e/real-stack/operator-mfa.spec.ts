@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import type { Messages } from 'next-intl'
 import { DEFAULT_LOCALE, localePathPrefix, type MfaBrowserResult } from '@amcore/shared'
-import { expect, type Locator, type Page, type Request, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { generate } from 'otplib'
 
 import { expectNoAxeViolations } from '../shared/axe'
@@ -52,26 +52,11 @@ async function backupSignIn(page: Page, email: string, code: string): Promise<vo
   await page.goto(`${prefix}/login`)
   await page.locator('input[type=email]').fill(email)
   await page.locator('input[type=password]').fill(TEST_PASSWORD)
-  const requests: string[] = []
-  const capture = (request: Request) => {
-    if (request.method() === 'POST') requests.push(new URL(request.url()).pathname)
-  }
-  page.on('request', capture)
-  const restart = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === '/api/auth/browser-context'
-  )
-  await page.locator('form:has(input[type=password]) button[type=submit]').click()
-  expect((await restart).status()).toBe(401)
-  expect(requests).not.toContain('/api/auth/login')
-  page.off('request', capture)
-  expect((await page.request.get('/api/auth/me')).status()).toBe(401)
   const passwordResponse = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === '/api/auth/login' &&
       response.request().method() === 'POST'
   )
-  await page.locator('input[type=email]').fill(email)
-  await page.locator('input[type=password]').fill(TEST_PASSWORD)
   await page.locator('form:has(input[type=password]) button[type=submit]').click()
   expect((await passwordResponse).status()).toBe(202)
   await page.waitForURL((url) => url.pathname === `${prefix}/mfa` && url.searchParams.has('flow'))
@@ -92,8 +77,8 @@ async function backupSignIn(page: Page, email: string, code: string): Promise<vo
   expect(Boolean(sid?.includes('; Expires='))).toBe(true)
   expect(Boolean(sid?.includes('; Max-Age='))).toBe(false)
   const expiresAt = Date.parse(/; Expires=([^;]+)/.exec(sid ?? '')?.[1] ?? '')
-  expect(expiresAt - Date.now()).toBeGreaterThan(7 * 86400_000 - 120_000)
-  expect(expiresAt - Date.now()).toBeLessThanOrEqual(7 * 86400_000)
+  expect(expiresAt - Date.now()).toBeGreaterThan(86400_000 - 120_000)
+  expect(expiresAt - Date.now()).toBeLessThanOrEqual(86400_000)
   const admitted = await page.request.get('/api/auth/me')
   expect(admitted.ok()).toBe(true)
   expect((await admitted.json()).user.email).toBe(email)
@@ -104,6 +89,13 @@ test('real operator enrollment, backup sign-in and code rotation retain browser 
 }) => {
   const email = uniqueEmail('mfa-browser')
   await signInPreparedAccount(page, email)
+  const ordinarySession = (await page.context().cookies()).find(
+    ({ name }) => name === 'amcore_session'
+  )
+  expect(ordinarySession).toBeDefined()
+  const secondsUntilMaximum = ordinarySession!.expires - Date.now() / 1000
+  expect(secondsUntilMaximum).toBeGreaterThan(180 * 86400 - 120)
+  expect(secondsUntilMaximum).toBeLessThanOrEqual(180 * 86400)
   // Generic account assurance also survives a fork without the Console frontend.
   expect(
     guardedSql(

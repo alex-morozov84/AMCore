@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl'
 
 import { ConsoleLoginForm } from '@/features/console-login'
+import { ClientMessages } from '@/i18n/client-message-boundary'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 
 export function ConsoleLoginPage() {
@@ -14,7 +15,9 @@ export function ConsoleLoginPage() {
           <CardDescription>{t('loginDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <ConsoleLoginForm />
+          <ClientMessages namespaces={['auth']}>
+            <ConsoleLoginForm />
+          </ClientMessages>
         </CardContent>
       </Card>
     </main>

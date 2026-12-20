@@ -382,6 +382,10 @@ export class AuthController {
     status: 200,
     headers: {
       'Set-Cookie': { schema: { type: 'string' }, description: 'Sets the rotated refresh_token.' },
+      'X-AMCore-Session-Idle-Expires-At': {
+        schema: { type: 'string', format: 'date-time' },
+        description: 'Server-side idle deadline for a browser-bound refresh.',
+      },
     },
   })
   @ApiResponse({
@@ -410,6 +414,7 @@ export class AuthController {
       refreshToken: newRefreshToken,
       accessClaims,
       accessToken: issuedAccessToken,
+      idleExpiresAt,
     } = await this.sessionService.rotateRefreshToken(
       refreshTokenHash,
       {
@@ -423,6 +428,7 @@ export class AuthController {
     // Issuance uses the current owner/family read under the rotation locks, never the earlier guard snapshot.
     const accessToken = issuedAccessToken ?? this.tokenService.generateAccessToken(accessClaims)
 
+    if (idleExpiresAt) res.header('x-amcore-session-idle-expires-at', idleExpiresAt.toISOString())
     res.cookie('refresh_token', newRefreshToken, this.cookieOptions(res))
 
     return { accessToken }

@@ -4,6 +4,11 @@ import { useSyncExternalStore } from 'react'
 import { useTranslations } from 'next-intl'
 import { AuthErrorCode, type LoginInput, loginSchema } from '@amcore/shared'
 
+import {
+  ActiveBrowserSessionError,
+  BrowserPreparationChangedError,
+  PendingBrowserFlowError,
+} from '@/shared/api/auth-api'
 import { getErrorCode } from '@/shared/api/errors'
 import { useLocalizedForm } from '@/shared/hooks'
 import {
@@ -12,17 +17,20 @@ import {
   supportsPasskeys,
 } from '@/shared/lib/passkey-browser'
 import { usePasskeyFeature } from '@/shared/lib/passkey-feature'
+import { ActiveBrowserSession } from '@/shared/ui/active-browser-session'
 import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
 import { Button } from '@/shared/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/shared/ui/form'
 import { Input } from '@/shared/ui/input'
 import { PasswordInput } from '@/shared/ui/password-input'
+import { RouteProgressLink } from '@/shared/ui/route-progress-link'
 
 import { useConsoleLogin } from '../model/use-console-login'
 
 export function ConsoleLoginForm() {
   const passwordT = useTranslations('common')
   const t = useTranslations('console')
+  const auth = useTranslations('auth')
   const passkeys = usePasskeyFeature()
   const ready = useSyncExternalStore(
     () => () => undefined,
@@ -45,7 +53,16 @@ export function ConsoleLoginForm() {
         noValidate
         className="space-y-4"
       >
-        {passkeyWasDismissed(error) ? (
+        {error instanceof ActiveBrowserSessionError ? (
+          <ActiveBrowserSession key={error.contextSession} session={error} />
+        ) : error instanceof PendingBrowserFlowError ? (
+          <RouteProgressLink href={`/mfa?flow=${encodeURIComponent(error.flowBinding)}`}>
+            {auth('existingSignInAction')}
+          </RouteProgressLink>
+        ) : error instanceof BrowserPreparationChangedError ||
+          getErrorCode(error) === AuthErrorCode.AUTH_CONTEXT_CHANGED ? (
+          <p role="alert">{auth('retrySignInForm')}</p>
+        ) : passkeyWasDismissed(error) ? (
           <p role="status">{t('passkeyTryAgain')}</p>
         ) : variables &&
           'passkey' in variables &&

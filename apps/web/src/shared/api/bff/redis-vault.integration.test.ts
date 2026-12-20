@@ -2,6 +2,7 @@ import type { UserResponse } from '@amcore/shared'
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { getWebRedisClient } from './redis-client'
 import { redisVaultLock } from './session-lock'
 import type { VaultEntry } from './session-vault.types'
 import { redisVaultStore } from './session-vault-store'
@@ -24,6 +25,7 @@ afterAll(async () => {
   // container runtime available) — stopping it unconditionally masked that
   // real failure behind a second, confusing "Cannot read properties of
   // undefined" error.
+  if (container) await (await getWebRedisClient()).close()
   await container?.stop()
 })
 
@@ -63,6 +65,24 @@ describe('redisVaultStore against real Redis', () => {
       accessToken: 'at-2',
       version: 2,
     })
+  })
+
+  it('uses the server idle deadline on both creation and rotation', async () => {
+    const id = `it-${crypto.randomUUID()}`
+    const redis = await getWebRedisClient()
+    const key = `web:session:v1:${id}`
+    const initial = Date.now() + 60_000
+    const renewed = initial + 30_000
+    await redisVaultStore.create(id, entry({ idleExpiresAt: initial }))
+    expect(await redis.pExpireTime(key)).toBe(initial)
+    expect(
+      await redisVaultStore.setIfVersionMatches(id, 1, entry({ idleExpiresAt: renewed }))
+    ).toBe(true)
+    expect(await redis.pExpireTime(key)).toBe(renewed)
+    expect(
+      await redisVaultStore.setIfVersionMatches(id, 2, entry({ idleExpiresAt: Date.now() - 1 }))
+    ).toBe(false)
+    expect(await redis.pExpireTime(key)).toBe(renewed)
   })
 
   it('setIfVersionMatches() rejects a stale version instead of overwriting', async () => {

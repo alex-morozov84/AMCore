@@ -10,6 +10,7 @@ import { handleBrowserBootstrap } from './browser-bootstrap-handler'
 import { productWebRoute } from './product-web-route'
 
 vi.mock('server-only', () => ({}))
+vi.mock('./signup-policy', () => ({ getPublicSignupPolicy: vi.fn() }))
 vi.mock('../backend-transport', () => ({
   fetchBackendResponse: vi.fn(),
   getBackendBaseUrl: () => 'http://api.test',
@@ -45,7 +46,7 @@ it.each([
         origin: 'https://app.example.test',
         'content-type': 'application/json',
       },
-      body: '{}',
+      body: JSON.stringify({ intent: 'sign-in' }),
     })
     const response = await productWebRoute(request, 'site-auth', (context) =>
       handleBrowserBootstrap(request, context)

@@ -20,6 +20,7 @@ const browser = vi.hoisted(() => ({
   cookies: {} as Record<string, string>,
   source: null as Headers | null,
 }))
+vi.mock('./signup-policy', () => ({ getPublicSignupPolicy: vi.fn(async () => true) }))
 vi.mock('server-only', () => ({}))
 // Provider linking DAL is outside this independent login composition.
 vi.mock('./dal', () => ({ getOptionalSessionEntry: vi.fn() }))
@@ -32,7 +33,7 @@ vi.mock('next/headers', () => ({
 
 import { proxyToBackend } from './authenticated-proxy'
 import { readBrowserAuthAttempt } from './browser-auth-attempt'
-import { handleBrowserBootstrap } from './browser-bootstrap-handler'
+import { handleBrowserBootstrap, prepareBrowserAuthAttempt } from './browser-bootstrap-handler'
 import { handleBrowserOAuth } from './browser-login-handler'
 import { handleCredentialAuth } from './credential-auth-handler'
 import { invitationAckHandler } from './invitation-ack-handler'
@@ -41,6 +42,7 @@ import { invitationCredentialHandler } from './invitation-credential-handler'
 import { admitInvitationFlow, newInvitationOwner } from './invitation-flow-authority'
 import { invitationOAuthReservation } from './invitation-oauth-reservation'
 import { invitationOwnerHash, invitationOwnerStore } from './invitation-owner-store'
+import { invitationIncomingSession } from './invitation-request-snapshot'
 import { handleLogout } from './logout-handler'
 import { commandPendingMfa, inspectPendingMfa } from './mfa-pending-handler'
 import { inspectMfaSettings } from './mfa-settings-handler'
@@ -228,7 +230,10 @@ function upstream(
             familyId: 'family-A',
             securityVersion: 1,
             ...(sidDeadlinePresent
-              ? { sidExpiresAt: new Date(Date.now() + 60_000).toISOString() }
+              ? {
+                  sidExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+                  idleExpiresAt: new Date(Date.now() + 30_000).toISOString(),
+                }
               : {}),
             browser: { contextId: 'context-A', generation, audience: 'product' },
           },
@@ -377,7 +382,10 @@ function upstream(
             familyId: 'family-A',
             securityVersion: 1,
             ...(sidDeadlinePresent
-              ? { sidExpiresAt: new Date(Date.now() + 60_000).toISOString() }
+              ? {
+                  sidExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+                  idleExpiresAt: new Date(Date.now() + 30_000).toISOString(),
+                }
               : {}),
             browser: { contextId: 'context-A', generation, audience: 'product' },
           },
@@ -467,7 +475,7 @@ function upstream(
 }
 async function signIn() {
   const bootstrap = await handleBrowserBootstrap(
-    request('/api/auth/browser-context', {}),
+    request('/api/auth/browser-context', { intent: 'sign-in' }),
     context()
   )
   expect(bootstrap.cookies.get('amcore_session')).toBeUndefined()
@@ -491,6 +499,9 @@ describe('Browser password/MFA publication with actual Redis', () => {
     expect(
       await (await inspectPendingMfa(request('/api/auth/mfa'), context())).json()
     ).toMatchObject({ kind: 'recovery_ticket' })
+    const pending = await readBrowserAuthAttempt(request('/').headers, context())
+    expect(pending?.record).toMatchObject({ state: 'flow' })
+    expect(pending?.record.standaloneSignIn).toBeUndefined()
     const execute = (ticket: string) =>
       commandPendingMfa(
         request('/api/auth/mfa', {
@@ -510,6 +521,9 @@ describe('Browser password/MFA publication with actual Redis', () => {
     expect(view).toMatchObject({
       view: { kind: 'flow', state: 'enrollment_required', flowBinding: input.flowBinding },
     })
+    const successor = await readBrowserAuthAttempt(request('/').headers, context())
+    expect(successor?.record).toMatchObject({ state: 'flow' })
+    expect(successor?.record.standaloneSignIn).toBeUndefined()
     expect(JSON.stringify(view)).not.toContain('continuation')
     expect(redeemed.cookies.get('amcore_session')).toBeUndefined()
     expect(backend.counts().acknowledgements).toBe(0)
@@ -605,7 +619,7 @@ describe('Browser password/MFA publication with actual Redis', () => {
       await redis.configSet('maxmemory', String(used))
     })
     const bootstrap = await handleBrowserBootstrap(
-      request('/api/auth/browser-context', {}),
+      request('/api/auth/browser-context', { intent: 'register' }),
       context()
     )
     const ready = (await bootstrap.json()) as { attemptId: string }
@@ -654,7 +668,7 @@ describe('Browser password/MFA publication with actual Redis', () => {
       )
       await invitationOwnerStore.create(ownerHash, admitted.owner, selected)
       const bootstrap = await handleBrowserBootstrap(
-        request('/api/auth/browser-context', {}),
+        request('/api/auth/browser-context', { intent: 'register' }),
         context()
       )
       const ready = (await bootstrap.json()) as { attemptId: string }
@@ -707,11 +721,24 @@ describe('Browser password/MFA publication with actual Redis', () => {
     expect(response.cookies.get('amcore_session')).toBeUndefined()
     expect(response.cookies.get('amcore_browser_context')).toBeUndefined()
   })
+  it('opens a fresh invitation anonymously after authoritative revocation with the old vault intact', async () => {
+    const backend = upstream()
+    acceptCookies(await signIn())
+    const sessionId = browser.cookies.amcore_session!
+    const deps = productContextDeps(request('/invite/accept').headers)
+    expect(await invitationIncomingSession(deps, 'fresh')).not.toBeNull()
+    backend.obsolete()
+    expect(await invitationIncomingSession(deps, 'fresh')).toBeNull()
+    await expect(invitationIncomingSession(deps)).rejects.toMatchObject({ status: 401 })
+    expect(await context().store.get(sessionId)).not.toBeNull()
+  })
+
   it('cannot use an old page logout intent to revoke a later winning cookie', async () => {
     const backend = upstream()
     const first = await signIn()
     const original = (await first.json()) as { contextSession: string }
     acceptCookies(first)
+    backend.obsolete()
     const second = await signIn()
     acceptCookies(second)
     const winner = browser.cookies.amcore_session!
@@ -781,9 +808,10 @@ describe('Browser password/MFA publication with actual Redis', () => {
           '2'.repeat(64)
         )
       } else {
-        const bootstrap = await handleBrowserBootstrap(
+        const bootstrap = await prepareBrowserAuthAttempt(
           request('/api/auth/browser-context', {}),
-          context()
+          context(),
+          { intent: 'invitation' }
         )
         const ready = (await bootstrap.json()) as { attemptId: string }
         acceptCookies(bootstrap)
@@ -913,7 +941,12 @@ describe('Browser password/MFA publication with actual Redis', () => {
 
   it('recovers only the same published OAuth cookie after response loss without another exchange or acknowledgement', async () => {
     const backend = upstream()
-    acceptCookies(await handleBrowserBootstrap(request('/api/auth/browser-context', {}), context()))
+    acceptCookies(
+      await handleBrowserBootstrap(
+        request('/api/auth/browser-context', { intent: 'sign-in' }),
+        context()
+      )
+    )
     const ticket = 't'.repeat(43)
     const lost = await handleBrowserOAuth(
       request('/api/auth/oauth/complete', {}),
@@ -934,6 +967,33 @@ describe('Browser password/MFA publication with actual Redis', () => {
     )
     expect(recovered.status).toBe(303)
     expect(recovered.cookies.get('amcore_session')?.value).toBe(publishedId)
+    acceptCookies(recovered)
+    const repeated = await handleOAuthExchange(
+      request('/api/auth/oauth/complete', {}),
+      { ticket, locale: DEFAULT_LOCALE },
+      context()
+    )
+    expect(repeated.status).toBe(303)
+    expect(repeated.headers.get('location')).toBe(recovered.headers.get('location'))
+    expect(repeated.cookies.get('amcore_session')).toBeUndefined()
+
+    const completed = await readBrowserAuthAttempt(request('/').headers, context())
+    expect(completed?.record.state).toBe('published')
+    const lateCancel = await commandPendingMfa(
+      request('/api/auth/mfa', {
+        action: 'cancel',
+        operationId: randomUUID(),
+        flowBinding: completed!.record.id,
+      }),
+      context()
+    )
+    expect(await lateCancel.json()).toMatchObject({ view: { state: 'completed' } })
+    expect(lateCancel.headers.has('set-cookie')).toBe(false)
+    expect(backend.logoutCalls()).toBe(0)
+    expect(
+      (await proxyToBackend(request('/api/auth/me'), ['auth', 'me'], [], context())).status
+    ).toBe(200)
+
     const wrong = await handleOAuthExchange(
       request('/api/auth/oauth/complete', {}),
       { ticket: 'u'.repeat(43), locale: DEFAULT_LOCALE },
@@ -977,7 +1037,7 @@ describe('Browser password/MFA publication with actual Redis', () => {
     async (protectedAccount) => {
       const backend = upstream(protectedAccount)
       const bootstrap = await handleBrowserBootstrap(
-        request('/api/auth/browser-context', {}),
+        request('/api/auth/browser-context', { intent: 'sign-in' }),
         context()
       )
       acceptCookies(bootstrap)
@@ -1056,10 +1116,77 @@ describe('Browser password/MFA publication with actual Redis', () => {
     expect(await response.json()).toMatchObject({
       view: { state: 'cancelled', flowBinding: pending.flowBinding },
     })
-    expect(backend.logoutCalls()).toBe(1)
+    expect(backend.logoutCalls()).toBe(0)
+    expect(backend.counts().retirements).toBe(1)
     expect(response.cookies.get('amcore_auth_pending')).toBeUndefined()
     expect(response.cookies.get('amcore_browser_context')).toBeUndefined()
   })
+  it('lets the user cancel MFA started by OAuth on the registration page', async () => {
+    const backend = upstream(true)
+    const bootstrap = await handleBrowserBootstrap(
+      request('/api/auth/browser-context', { intent: 'register' }),
+      context()
+    )
+    acceptCookies(bootstrap)
+    const login = await handleBrowserOAuth(
+      request('/api/auth/oauth/complete', {}),
+      context(),
+      '<fake-ticket>',
+      '2'.repeat(64)
+    )
+    expect(login.status).toBe(202)
+    const { flowBinding } = (await login.json()) as { flowBinding: string }
+    const response = await commandPendingMfa(
+      request('/api/auth/mfa', { action: 'cancel', flowBinding, operationId: randomUUID() }),
+      context()
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ view: { state: 'cancelled', flowBinding } })
+    expect(backend.counts().retirements).toBe(1)
+    expect(backend.logoutCalls()).toBe(0)
+    expect(response.headers.has('set-cookie')).toBe(false)
+  })
+
+  it('refreshes a neutral binding before login and ignores attempts from the old rollout namespace', async () => {
+    upstream()
+    const first = await handleBrowserBootstrap(request('/api/auth/browser-context', {}), context())
+    acceptCookies(first)
+    const redis = await getWebRedisClient()
+    const [key] = await redis.keys('web:session:v1:auth-attempt:v3:*')
+    expect(key).toBeDefined()
+    await redis.rename(key!, key!.replace(':auth-attempt:v3:', ':auth-attempt:'))
+    await expect(readBrowserAuthAttempt(request('/').headers, context())).rejects.toMatchObject({
+      errorCode: 'AUTH_CONTEXT_CHANGED',
+    })
+
+    const prepared = await handleBrowserBootstrap(
+      request('/api/auth/browser-context', { intent: 'sign-in' }),
+      context()
+    )
+    expect(prepared.status).toBe(200)
+    expect(prepared.cookies.get('amcore_browser_context')?.value).toBe(
+      browser.cookies.amcore_browser_context
+    )
+    expect(prepared.cookies.get('amcore_browser_context')?.maxAge).toBe(400 * 86400)
+    expect(prepared.cookies.get('amcore_session')).toBeUndefined()
+    expect(await redis.exists(key!)).toBe(0)
+  })
+
+  it('retires only the pending sign-in before preparing public registration', async () => {
+    const backend = upstream(true)
+    const pending = await signIn()
+    expect(pending.status).toBe(202)
+    const response = await handleBrowserBootstrap(
+      request('/api/auth/browser-context', { intent: 'register' }),
+      context()
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toHaveProperty('attemptId')
+    expect(backend.counts().retirements).toBe(1)
+    expect(backend.logoutCalls()).toBe(0)
+    expect(backend.counts().acknowledgements).toBe(0)
+  })
+
   it('refuses a stale MFA page intent after a newer pending cookie wins, before any proof/status call', async () => {
     const backend = upstream(true)
     const first = (await (await signIn()).json()) as { flowBinding: string }
@@ -1151,7 +1278,7 @@ describe('Browser password/MFA publication with actual Redis', () => {
     const backend = upstream()
     backend.omitSidDeadline()
 
-    await expect(signIn()).rejects.toMatchObject({ status: 401 })
+    await expect(signIn()).rejects.toMatchObject({ status: 503 })
     expect(browser.cookies.amcore_session).toBeUndefined()
     const record = await readBrowserAuthAttempt(request('/').headers, context())
     expect(record?.record.state).toBe('cleanup_needed')
@@ -1430,7 +1557,7 @@ describe('Signed-in settings keep the original published family', () => {
       expect(codes.backupCodes.codes).toHaveLength(10)
       const redis = await getWebRedisClient()
       const durable = JSON.stringify(
-        await redis.mGet(await redis.keys('web:session:v1:auth-attempt:*'))
+        await redis.mGet(await redis.keys('web:session:v1:auth-attempt:v3:*'))
       )
       for (const code of codes.backupCodes.codes) expect(durable).not.toContain(code)
       expect((await (await execute('acknowledge_codes', { generation })).json()).view.state).toBe(

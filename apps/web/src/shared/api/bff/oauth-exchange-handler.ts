@@ -3,30 +3,19 @@ import { createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { productAdminReturnPath } from '@amcore/shared'
-import {
-  AuthErrorCode,
-  coerceSupportedLocale,
-  localePathPrefix,
-  localizedFrontendUrl,
-  type OAuthExchangeResponse,
-} from '@amcore/shared'
+import { AuthErrorCode, coerceSupportedLocale, localizedFrontendUrl } from '@amcore/shared'
 import { frontendAuthPath, parseProductAdminReturn } from '@amcore/shared'
 
-import { revokeBackendSession } from './backend-session-revocation'
 import { readBrowserAuthAttempt } from './browser-auth-attempt'
 import { handleBrowserOAuth } from './browser-login-handler'
-import { assertOrdinaryOAuthAllowed, retireFlowsForOrdinaryAuth } from './invitation-auth-lifecycle'
-import { publishInvitedOAuth } from './invitation-oauth-exchange'
+import { ContextRequestError } from './context-errors'
 import { recoverPublishedInvitedOAuth } from './invitation-oauth-recovery'
 import { invitationCanonicalOrigin } from './invitation-render-request'
 import { invitationPagePath } from './invitation-surface'
 import { inspectPendingMfa } from './mfa-pending-handler'
-import { mintSession } from './mint-session'
 import type { OAuthCompletionInput } from './oauth-completion-input'
 import type { ProductWebContext } from './product-web-context.server'
-import { SESSION_COOKIE_NAME, sessionCookieOptions } from './session-cookie'
-import { redisVaultStore } from './session-vault-store'
-import { callUpstreamOAuthExchange, fetchCurrentUser, UpstreamOAuthError } from './upstream-oauth'
+import { UpstreamOAuthError } from './upstream-oauth'
 
 import 'server-only'
 
@@ -68,7 +57,12 @@ export async function handleOAuthExchange(
     return failureRedirect(request, locale, undefined, context)
   }
 
-  const pending = await readBrowserAuthAttempt(request.headers, context)
+  let pending: Awaited<ReturnType<typeof readBrowserAuthAttempt>>
+  try {
+    pending = await readBrowserAuthAttempt(request.headers, context)
+  } catch (error) {
+    return failureRedirect(request, locale, error, context)
+  }
   if (pending && 'oauthTicketHash' in pending.record) {
     // Match the random one-use ticket, never a human password or reusable login proof.
     if (pending.record.oauthTicketHash !== createHash('sha256').update(ticket).digest('hex'))
@@ -80,7 +74,8 @@ export async function handleOAuthExchange(
         const source = new Headers(request.headers)
         source.set('x-amcore-mfa-flow', pending.record.id)
         const recovered = await inspectPendingMfa(new Request(probe, { headers: source }), context)
-        if (!recovered.cookies.get(context.cookieName))
+        const result = (await recovered.json()) as { publication?: string }
+        if (!recovered.ok || result.publication !== 'confirmed')
           return failureRedirect(request, locale, undefined, context)
         const target = pending.record.flow.returnTo
         const response = NextResponse.redirect(
@@ -144,105 +139,9 @@ export async function handleOAuthExchange(
     }
   }
 
-  let exchange: OAuthExchangeResponse
-  try {
-    exchange = await callUpstreamOAuthExchange(
-      ticket,
-      refreshToken,
-      request.headers,
-      undefined,
-      context
-    )
-  } catch (error) {
-    return failureRedirect(request, locale, error, context)
-  }
-
-  let user
-  try {
-    user = await fetchCurrentUser(exchange.accessToken, request.headers, undefined, context)
-  } catch (error) {
-    if (!exchange.invitation) await revokeBackendSession(refreshToken, request.headers)
-    return failureRedirect(request, locale, error, context)
-  }
-  if (!user) {
-    if (!exchange.invitation) await revokeBackendSession(refreshToken, request.headers)
-    return failureRedirect(request, locale, undefined, context)
-  }
-
-  if (exchange.invitation) {
-    try {
-      const published = await publishInvitedOAuth(
-        request,
-        ticket,
-        exchange,
-        refreshToken,
-        user,
-        context
-      )
-      const response = NextResponse.redirect(
-        localizedFrontendUrl(
-          context?.origin ?? invitationCanonicalOrigin(request.headers, request.url),
-          coerceSupportedLocale(published.locale),
-          invitationPagePath(`invite/flow/${published.flowId}`, context)
-        ),
-        303
-      )
-      response.cookies.set(
-        context?.cookieName ?? SESSION_COOKIE_NAME,
-        published.sessionId,
-        context?.cookieOptions ?? sessionCookieOptions()
-      )
-      clearTransientCookie(response, context)
-      response.headers.set('cache-control', 'private, no-store')
-      response.headers.set('referrer-policy', 'no-referrer')
-      response.headers.set('x-robots-tag', 'noindex, nofollow')
-      return response
-    } catch (error) {
-      return failureRedirect(request, locale, error, context)
-    }
-  }
-
-  let sessionId: string
-  try {
-    await assertOrdinaryOAuthAllowed(request, context)
-    ;({ sessionId } = await mintSession(
-      { accessToken: exchange.accessToken, refreshToken, user },
-      context?.store
-    ))
-    try {
-      await retireFlowsForOrdinaryAuth(
-        request,
-        { sessionId, actorId: user.id },
-        { rejectPendingHandoff: true },
-        context
-      )
-    } catch (error) {
-      await (context?.store ?? redisVaultStore).delete(sessionId).catch(() => undefined)
-      throw error
-    }
-  } catch (error) {
-    await revokeBackendSession(refreshToken, request.headers)
-    return failureRedirect(request, locale, error, context)
-  }
-
-  const target = context
-    ? localizedFrontendUrl(
-        context.origin,
-        exchange.returnTo?.locale ?? coerceSupportedLocale(locale),
-        exchange.returnTo ? productAdminReturnPath(exchange.returnTo) : context.entryPath
-      )
-    : new URL(localePathPrefix(coerceSupportedLocale(locale)) || '/', request.url)
-  const response = NextResponse.redirect(target, 303)
-  response.cookies.set(
-    context?.cookieName ?? SESSION_COOKIE_NAME,
-    sessionId,
-    context?.cookieOptions ?? sessionCookieOptions()
-  )
-  clearTransientCookie(response, context)
-  response.headers.set('cache-control', 'private, no-store')
-  response.headers.set('referrer-policy', 'no-referrer')
-  response.headers.set('x-robots-tag', 'noindex, nofollow')
-  return response
+  // The retired browser exchange did not have a bound attempt. An old callback
+  // must start again. Current and recoverable publications were handled above.
+  return failureRedirect(request, locale, undefined, context)
 }
 
 function failureRedirect(
@@ -261,13 +160,17 @@ function failureRedirect(
         localizedFrontendUrl(context.origin, coerceSupportedLocale(locale), context.loginPath)
       )
     : new URL(`/${locale}/login`, request.url)
-  url.searchParams.set(OAUTH_ERROR_QUERY_PARAM, AuthErrorCode.OAUTH_TICKET_INVALID)
+  const temporary = error instanceof ContextRequestError && [429, 503].includes(error.status)
+  url.searchParams.set(
+    OAUTH_ERROR_QUERY_PARAM,
+    temporary ? AuthErrorCode.OAUTH_PROVIDER_ERROR : AuthErrorCode.OAUTH_TICKET_INVALID
+  )
 
   const response = NextResponse.redirect(url, 303)
   response.headers.set('cache-control', 'private, no-store')
   response.headers.set('referrer-policy', 'no-referrer')
   response.headers.set('x-robots-tag', 'noindex, nofollow')
-  clearTransientCookie(response, context)
+  if (!temporary) clearTransientCookie(response, context)
   return response
 }
 

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest'
 
+import { changedBrowserContext, unavailableBrowserContext } from './browser-binding.server'
 import type { ContextExecutorDeps } from './context-executor'
 import { invitationIncomingSession } from './invitation-request-snapshot'
 import { makeEntry } from './test-fakes.testkit'
@@ -40,4 +41,13 @@ it('rejects malformed handles before reading storage', async () => {
   deps.readSessionId = async () => 'malformed'
   await expect(invitationIncomingSession(deps)).rejects.toMatchObject({ status: 409 })
   expect(verifyBinding).not.toHaveBeenCalled()
+})
+
+it('treats a revoked Redis record as anonymous only when opening a fresh invitation', async () => {
+  const { deps, verifyBinding } = fixture(makeEntry())
+  verifyBinding.mockRejectedValue(changedBrowserContext())
+  await expect(invitationIncomingSession(deps, 'fresh')).resolves.toBeNull()
+  await expect(invitationIncomingSession(deps)).rejects.toMatchObject({ status: 401 })
+  verifyBinding.mockRejectedValue(unavailableBrowserContext())
+  await expect(invitationIncomingSession(deps, 'fresh')).rejects.toMatchObject({ status: 503 })
 })

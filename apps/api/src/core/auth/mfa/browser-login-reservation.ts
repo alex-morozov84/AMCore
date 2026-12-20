@@ -23,9 +23,8 @@ async function lockParticipants(
   if (!participants) return null
   const accountIds = [...new Set([targetUserId, ...participants.owners])].sort()
   const now = await lockMfaAccounts(tx, accountIds)
-  return matchesBrowserRevision(context, expected, now)
-    ? { context, targetUserId, accountIds }
-    : null
+  if (!matchesBrowserRevision(context, expected, now)) return null
+  return { context, targetUserId, accountIds }
 }
 
 /** Credential coordinator rechecks independent identity/password proof AFTER these locks. */
@@ -39,6 +38,27 @@ export async function lockBrowserLogin(
   const context = await lockBrowserContext(tx, binding, audience)
   if (!matchesBrowserRevision(context, expected, await mfaDatabaseClock(tx))) return null
   return lockParticipants(tx, context, expected, targetUserId)
+}
+
+/** Entry transitions must not retire a still-active family to start another sign-in. */
+export async function hasLiveBrowserLogin(
+  tx: Prisma.TransactionClient,
+  locked: LockedBrowserLogin
+): Promise<boolean> {
+  const { context } = locked
+  if (!context.currentFamilyId) return false
+  const now = await mfaDatabaseClock(tx)
+  return !!(await tx.authSessionFamily.findFirst({
+    where: {
+      id: context.currentFamilyId,
+      browserContextId: context.id,
+      publicationGeneration: context.generation,
+      publicationState: 'published',
+      revokedAt: null,
+      expiresAt: { gt: now },
+    },
+    select: { id: true },
+  }))
 }
 
 /** Uses only the actual normalized request capability from the trusted BFF verifier. */

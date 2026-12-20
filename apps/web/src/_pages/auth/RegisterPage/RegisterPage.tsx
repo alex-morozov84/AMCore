@@ -30,7 +30,7 @@ export function RegisterPage({
       <CardContent>
         {publicSignupEnabled === true ? (
           <>
-            <OAuthSection providers={oauthProviders} />
+            <OAuthSection providers={oauthProviders} registration />
             {passkeySignup ? <PasskeySignup /> : <RegisterForm />}
           </>
         ) : (

@@ -20,7 +20,10 @@ const withCookie = (init: Partial<{ ok: boolean; status: number; json: () => Pro
     ok: true,
     status: 200,
     json: async () => ({ accessToken: atNewToken }),
-    headers: { getSetCookie: () => ['refresh_token=rt-new; Path=/; HttpOnly'] },
+    headers: new Headers({
+      'set-cookie': 'refresh_token=rt-new; Path=/; HttpOnly',
+      'x-amcore-session-idle-expires-at': new Date(2_000_000_100_000).toISOString(),
+    }),
     ...init,
   }) as unknown as Response
 

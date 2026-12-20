@@ -1,21 +1,18 @@
 'use client'
 
-import { useContext, useEffect } from 'react'
+import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { useCurrentUser } from '@/entities/user'
-import { getErrorStatus, getRetryAfterMs } from '@/shared/api/errors'
-import { captureQuerySession, queryOwner } from '@/shared/api/query-session'
-import { readSessionChange } from '@/shared/api/session-change'
+import { getRetryAfterMs } from '@/shared/api/errors'
+import { queryOwner } from '@/shared/api/query-session'
 import { sessionReadLimited } from '@/shared/api/session-read'
-import { SessionReadScope } from '@/shared/api/session-read-scope'
 import { endSessionWait } from '@/shared/lib/session-wait'
 import { SessionWait } from '@/shared/ui/session-wait'
 
 export function SessionBanner() {
   const client = useQueryClient()
   const me = useCurrentUser()
-  const endSession = useContext(SessionReadScope)?.endSession
   useEffect(() => {
     if (queryOwner(me.data)) endSessionWait(client, true)
   }, [client, me.data])
@@ -27,11 +24,7 @@ export function SessionBanner() {
         seconds={(getRetryAfterMs(me.error) ?? 1000) / 1000}
         retry={async () => {
           if (!sessionReadLimited(client)) return
-          const { query } = captureQuerySession(client)
-          const marker = readSessionChange()
-          const { error, data } = await me.refetch({ cancelRefetch: false })
-          if (query !== captureQuerySession(client).query || marker !== readSessionChange()) return
-          if (getErrorStatus(error) === 401 || data?.user === null) endSession?.()
+          await me.refetch({ cancelRefetch: false })
         }}
       />
     </div>

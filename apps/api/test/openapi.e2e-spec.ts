@@ -323,7 +323,15 @@ describe('OpenAPI success surface (e2e)', () => {
 
   it('documents browser lifetime metadata on existing bootstrap and completion routes', () => {
     const bootstrap = document.paths['/auth/browser-publications/bootstrap']!.post!
-    expect(bootstrap.description).toContain('createdAt and sidLifetimeMs')
+    expect(bootstrap.description).toContain('retain the neutral binding')
+    const refresh = document.paths['/auth/refresh']!.post!.responses['200']
+    expect(refresh).toMatchObject({
+      headers: {
+        'X-AMCore-Session-Idle-Expires-At': {
+          schema: { type: 'string', format: 'date-time' },
+        },
+      },
+    })
     const completed = document.paths['/auth/mfa/complete']!.post!.responses['200']
     expect(completed).toMatchObject({
       description: expect.stringContaining('sidExpiresAt'),

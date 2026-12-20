@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { testAccessToken } from './access-token.testkit'
 import { createUpstreamRefresh as createBoundRefresh } from './upstream-refresh'
 
+const idleExpiresAt = 2_000_000_100_000
 const atNewToken = testAccessToken('at-new', 2_000_000_000_000)
 
 const atToken = testAccessToken('at', 2_000_000_000_000)
@@ -31,11 +32,15 @@ function fakeResponse(options: {
   body: unknown
   setCookieHeaders?: string[]
 }) {
+  const headers = new Headers()
+  for (const cookie of options.setCookieHeaders ?? []) headers.append('set-cookie', cookie)
+  if (options.ok)
+    headers.set('x-amcore-session-idle-expires-at', new Date(idleExpiresAt).toISOString())
   return {
     ok: options.ok,
     status: options.status,
     json: async () => options.body,
-    headers: { getSetCookie: () => options.setCookieHeaders ?? [] },
+    headers,
   } as unknown as Response
 }
 
@@ -88,6 +93,7 @@ describe('upstreamRefresh', () => {
 
     expect(result.accessToken).toBe(atNewToken)
     expect(result.refreshToken).toBe('rt-new')
+    expect(result.idleExpiresAt).toBe(idleExpiresAt)
     expect(result.accessTokenExpiresAt).toBe(2_000_000_000_000)
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     const headers = new Headers(init.headers)

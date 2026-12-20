@@ -97,6 +97,24 @@ describe('email ingress and current-cookie bootstrap', () => {
     expect(invitationOwnerStore.create).not.toHaveBeenCalled()
     expect(invitationOwnerStore.compareAndSet).toHaveBeenCalled()
   })
+  it('admits a new invitation without attaching it to an owner bound to a lost session', async () => {
+    const owner = { ...recipientFixture().snapshot.owner, sessionBinding: 'expired-owner' }
+    vi.mocked(invitationOwnerStore.get).mockResolvedValue(owner)
+    const response = await invitationIngress(
+      request(`__Host-amcore_invite_browser=${proof}`),
+      DEFAULT_LOCALE,
+      deps
+    )
+    expect(invitationIncomingSession).toHaveBeenCalledWith(deps, 'fresh')
+    expect(response.headers.get('location')).toContain('/invite/bootstrap/')
+    expect(invitationOwnerStore.create).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ sessionBinding: null }),
+      undefined
+    )
+    expect(invitationOwnerStore.compareAndSet).not.toHaveBeenCalled()
+  })
+
   it('does not establish a cookie or serialize the email token on an unknown backend outcome', async () => {
     vi.mocked(invitationBackend).mockRejectedValue(new InvitationBackendError(503, false))
     const response = await invitationIngress(request(), DEFAULT_LOCALE, deps)

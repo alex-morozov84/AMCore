@@ -27,7 +27,9 @@ old-signature access tokens at each updated API process.
 
 ### What actually breaks, verified against the real request path
 
-Access JWTs expire after `JWT_ACCESS_EXPIRATION` (default `15m`). Refresh tokens
+Direct API access tokens use `JWT_ACCESS_EXPIRATION` (default `15m`).
+The [browser profiles](../auth/sessions.md#browser-session-lifetimes) specify
+separate access-token lifetimes. Refresh tokens
 are random opaque values stored by hash in PostgreSQL; they do not use `JWT_SECRET`.
 Rotation alone does not revoke them or their session families.
 
@@ -51,8 +53,7 @@ uses the new secret. Avoid a rolling mixed-key fleet.
    `JWT_SECRET` requires at least 32 characters. Distribute the replacement
    without exposing its value in arguments or logs.
 2. Plan the access-token error window with the actual clients. With the default
-   TTL, retained old tokens can fail until normal refresh. Changing
-   `JWT_ACCESS_EXPIRATION` affects tokens issued after that change. Use the
+   TTL, retained old tokens can fail until normal refresh. Changing a profile affects newly issued access tokens. Use the
    existing tokens' deadlines to estimate the error window. Verify client behavior
    before using a shorter lifetime for new tokens.
 3. Switch the entire serving API fleet together. Use a verified blue-green

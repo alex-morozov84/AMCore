@@ -163,7 +163,7 @@ async function login(f: ReturnType<typeof setup>, mode: 'path' | 'host', operato
           destination: '/admin',
           entryKind: 'console',
         }}
-        entryId={crypto.randomUUID()}
+
         locale={DEFAULT_LOCALE}
       />
     ),

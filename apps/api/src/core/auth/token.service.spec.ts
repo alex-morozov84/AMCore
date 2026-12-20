@@ -24,6 +24,12 @@ describe('TokenService', () => {
           JWT_SECRET: 'test-secret-key-minimum-32-characters',
           JWT_ACCESS_EXPIRATION: '15m',
           JWT_REFRESH_DAYS: 7,
+          BROWSER_SESSION_ACCESS_SECONDS: 900,
+          BROWSER_SESSION_IDLE_MINUTES: 43200,
+          BROWSER_SESSION_MAX_DAYS: 180,
+          PLATFORM_SESSION_ACCESS_SECONDS: 600,
+          PLATFORM_SESSION_IDLE_MINUTES: 60,
+          PLATFORM_SESSION_MAX_DAYS: 1,
         }
         return config[key]
       }),
@@ -80,6 +86,39 @@ describe('TokenService', () => {
 
       expect(jwtService.sign).toHaveBeenCalledWith(expect.objectContaining({ sid: 'session-abc' }))
     })
+  })
+
+  it.each([
+    [SystemRole.User, 900, 30, 180],
+    [SystemRole.SuperAdmin, 600, 1 / 24, 1],
+  ])('uses the browser profile for %s', (systemRole, accessSeconds, idleDays, maximumDays) => {
+    const payload = {
+      sub: 'user-123',
+      email: 'test@example.com',
+      systemRole,
+      browserBound: true as const,
+    }
+    expect(tokenService.browserSessionPolicy(systemRole)).toEqual({
+      accessSeconds,
+      idleMs: idleDays * 86_400_000,
+      maxMs: maximumDays * 86_400_000,
+    })
+    tokenService.generateAccessToken(payload)
+    expect(jwtService.sign).toHaveBeenCalledWith(payload, { expiresIn: accessSeconds })
+  })
+
+  it('renews an active browser session without moving the fixed maximum', () => {
+    const day = 86_400_000
+    const initial = tokenService.browserSessionDeadlines(SystemRole.User, new Date(0))
+    let state = initial
+    for (const days of [14, 28, 56, 84, 112, 140, 168, 179]) {
+      const now = new Date(days * day)
+      expect(now.getTime()).toBeLessThan(state.expiresAt.getTime())
+      state = tokenService.browserSessionDeadlines(SystemRole.User, now, initial.absoluteUntil)
+    }
+    expect(initial.expiresAt).toEqual(new Date(30 * day))
+    expect(state.absoluteUntil).toEqual(new Date(180 * day))
+    expect(state.expiresAt).toEqual(state.absoluteUntil)
   })
 
   describe('verifyAccessToken', () => {

@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server'
 import {
+  BROWSER_BINDING_COOKIE_LIFETIME_MS,
   browserBootstrapResultSchema,
   DEFAULT_LOCALE,
-  PRODUCT_BROWSER_BINDING_LIFETIME_MS,
-  PRODUCT_BROWSER_SESSION_LIFETIME_MS,
   SERVED_LOCALES,
 } from '@amcore/shared'
 import { z } from 'zod'
@@ -21,6 +20,7 @@ import {
 } from './browser-auth-attempt'
 import {
   browserAnchorCookie,
+  browserSessionIsCurrent,
   changedBrowserContext,
   createBrowserBindingVerifier,
   privateBrowserHeaders,
@@ -31,20 +31,26 @@ import {
 import { claimConsoleReturn } from './console-return-claim'
 import { readContextJson } from './context-body-budget'
 import { ContextRequestError } from './context-errors'
+import { contextSessionBinding } from './context-session'
 import { currentFlowView } from './mfa-flow-view'
 import { isProductMutationTrusted, type ProductWebContext } from './product-web-context.server'
 import { withRedisRequestDeadline } from './redis-deadline'
+import { retirePendingSignIn } from './retire-pending-sign-in'
 import { sessionMetadataHeaders } from './session-metadata-headers'
+import { getPublicSignupPolicy } from './signup-policy'
 
 import 'server-only'
 
 /** A no-credentials round trip must finish and echo its new anchor before any password submission. */
 export async function handleBrowserBootstrap(
   request: Request,
-  context: ProductWebContext
+  context: ProductWebContext,
+  routeIntent?: 'invitation'
 ): Promise<NextResponse> {
   try {
-    return await withRedisRequestDeadline(request.signal, 10000, () => bootstrap(request, context))
+    return await withRedisRequestDeadline(request.signal, 10000, () =>
+      bootstrap(request, context, routeIntent)
+    )
   } catch (error) {
     if (!(error instanceof ContextRequestError) || error.errorCode !== 'AUTH_CONTEXT_CHANGED')
       throw error
@@ -58,7 +64,11 @@ export async function handleBrowserBootstrap(
   }
 }
 
-async function bootstrap(request: Request, context: ProductWebContext): Promise<NextResponse> {
+async function bootstrap(
+  request: Request,
+  context: ProductWebContext,
+  routeIntent?: 'invitation'
+): Promise<NextResponse> {
   if (!isProductMutationTrusted(request, context))
     throw new ContextRequestError(403, 'AUTH_ORIGIN_REJECTED')
   if (
@@ -68,8 +78,7 @@ async function bootstrap(request: Request, context: ProductWebContext): Promise<
     throw new ContextRequestError(400, 'BAD_REQUEST')
   const input = z
     .object({
-      entryId: z.string().uuid().optional(),
-      passwordStart: z.literal(true).optional(),
+      intent: z.enum(['sign-in', 'register', 'recover', 'passive']).default('passive'),
       returnEntryId: z.string().uuid().optional(),
       entryKind: z.literal('console').optional(),
       locale: z.enum(SERVED_LOCALES).optional(),
@@ -79,46 +88,63 @@ async function bootstrap(request: Request, context: ProductWebContext): Promise<
   if (!input.success) throw new ContextRequestError(400, 'BAD_REQUEST')
   if (input.data.returnEntryId && !input.data.entryKind)
     throw new ContextRequestError(400, 'BAD_REQUEST')
-  return prepareBrowserAuthAttempt(request, context, undefined, input.data)
+  return prepareBrowserAuthAttempt(request, context, {
+    ...input.data,
+    intent: routeIntent ?? input.data.intent,
+  })
 }
 
 /** OAuth initiation also creates only neutral state; its provider redirect must round-trip these cookies. */
 export async function prepareBrowserAuthAttempt(
   request: Request,
   context: ProductWebContext,
-  invitation?: InvitedBrowserAttempt,
-  entry?: {
-    entryId?: string
-    passwordStart?: true
-    oauthStart?: true
+  entry: {
+    intent: 'sign-in' | 'register' | 'recover' | 'invitation' | 'passive'
+    invitation?: InvitedBrowserAttempt
     returnEntryId?: string
     entryKind?: 'console'
     locale?: (typeof SERVED_LOCALES)[number]
   }
 ): Promise<NextResponse> {
-  let anchor = readBrowserAnchor(request.headers, context.audience)
-  const ordinaryPassword =
-    context.audience === 'product' &&
-    context.frontend === 'site' &&
-    entry?.passwordStart === true &&
-    !invitation &&
-    !entry.entryKind
-  const productOAuth = context.audience === 'product' && entry?.oauthStart === true
+  const { intent, invitation } = entry
+  if (intent === 'register') {
+    if (context.audience !== 'product' || context.frontend !== 'site') throw changedBrowserContext()
+    const signup = await getPublicSignupPolicy()
+    if (signup === null) throw unavailableBrowserContext()
+    if (!signup) throw new ContextRequestError(403, 'PUBLIC_SIGNUP_DISABLED')
+  }
+  const anchor = readBrowserAnchor(request.headers, context.audience)
+  const canRestart = intent !== 'passive'
+  const registration = intent === 'register'
   const sessionId = readBrowserCapability(request.headers, context.cookieName)
   const pendingId = readBrowserCapability(request.headers, pendingAuthCookie(context).name)
-  let restart = !anchor && !!(sessionId || pendingId)
-  if (restart && !ordinaryPassword) throw changedBrowserContext()
+  if (!anchor && (sessionId || pendingId) && !canRestart) throw changedBrowserContext()
+  if (anchor && sessionId) {
+    const current = await context.store.get(sessionId)
+    if (current) {
+      const live = await browserSessionIsCurrent(
+        current,
+        createBrowserBindingVerifier(request.headers, context.audience)
+      )
+      if (live) {
+        if (intent === 'invitation') throw changedBrowserContext()
+        return NextResponse.json(
+          { kind: 'session_active', contextSession: contextSessionBinding(sessionId, current) },
+          { headers: { 'cache-control': 'private, no-store' } }
+        )
+      }
+    }
+  }
   if (anchor) {
     const pending = await readBrowserAuthAttempt(request.headers, context, {
       allowExpired: true,
     }).catch((error: unknown) => {
       if (
-        !ordinaryPassword ||
+        !canRestart ||
         !(error instanceof ContextRequestError) ||
         error.errorCode !== 'AUTH_CONTEXT_CHANGED'
       )
         throw error
-      restart = true
       return null
     })
     if (
@@ -141,9 +167,16 @@ export async function prepareBrowserAuthAttempt(
         live = false
       }
       if (live) {
-        if (entry?.entryId && !invitation)
+        if (
+          registration &&
+          request.method === 'POST' &&
+          pending.record.intent === 'sign-in' &&
+          pending.record.standaloneSignIn
+        ) {
+          await retirePendingSignIn(request, context, pending.record, true)
+        } else if (canRestart && intent !== 'invitation')
           return NextResponse.json({ kind: 'resume_required', flowBinding: pending.record.id })
-        throw changedBrowserContext()
+        else throw changedBrowserContext()
       }
     }
   }
@@ -178,52 +211,32 @@ export async function prepareBrowserAuthAttempt(
     return parsed.data
   }
   let result = await bootstrapContext(anchor)
-  const browserDeadline = (createdAt: string) =>
-    Date.parse(createdAt) + PRODUCT_BROWSER_BINDING_LIFETIME_MS
-  const sidLifetime = result.view.sidLifetimeMs ?? PRODUCT_BROWSER_SESSION_LIFETIME_MS
-  if (
-    (ordinaryPassword || productOAuth) &&
-    result.kind === 'existing' &&
-    (!result.view.createdAt ||
-      browserDeadline(result.view.createdAt) < Date.now() + sidLifetime + 900000)
-  ) {
-    const current = sessionId ? await context.store.get(sessionId) : null
-    let live = !!current
-    if (current) {
-      try {
-        await createBrowserBindingVerifier(request.headers, context.audience)(current)
-      } catch (error) {
-        if (!(error instanceof ContextRequestError) || error.status !== 401) throw error
-        live = false
-      }
-    }
-    if (live && ordinaryPassword) throw changedBrowserContext()
-    if (!live) {
-      result = await bootstrapContext(null)
-      anchor = null
-      restart = ordinaryPassword
-    }
+  if (result.kind === 'existing' && canRestart && result.view.state === 'published') {
+    // The old context can still own a family even when this browser lost its SID.
+    // Start independently instead of retiring that family's authority.
+    result = await bootstrapContext(null)
   }
-  if (ordinaryPassword && anchor && result.kind === 'created') {
-    anchor = null
-    restart = true
-  }
-  // An expired anchor with a visible flow/session cannot be silently replaced by a fresh context.
-  if (
-    anchor &&
-    result.kind === 'created' &&
-    (readBrowserCapability(request.headers, context.cookieName) ||
-      readBrowserCapability(request.headers, pendingAuthCookie(context).name))
-  )
-    throw changedBrowserContext()
+  if (anchor && result.kind === 'created' && !canRestart) throw changedBrowserContext()
   const actual = result.kind === 'created' ? result.binding : anchor
   if (!actual) throw changedBrowserContext()
   let returnIdentity: { id: string; handle: string } | undefined
   let navigation: BrowserAuthAttempt['consoleEntry']
   if (entry?.entryKind === 'console') {
     const returned =
-      entry.returnEntryId && !invitation
-        ? await claimConsoleReturn(request, context, entry.returnEntryId, result.view)
+      entry.returnEntryId &&
+      !invitation &&
+      result.kind === 'existing' &&
+      result.view.state === 'logged_out'
+        ? await claimConsoleReturn(request, context, entry.returnEntryId, result.view).catch(
+            (error: unknown) => {
+              if (
+                !(error instanceof ContextRequestError) ||
+                error.errorCode !== 'AUTH_CONTEXT_CHANGED'
+              )
+                throw error
+              return undefined
+            }
+          )
         : undefined
     if (returned)
       returnIdentity = { id: returned.record.attemptId, handle: returned.record.pendingHandle }
@@ -232,31 +245,39 @@ export async function prepareBrowserAuthAttempt(
       ...(returned ? { proof: returned.proof } : {}),
     }
   }
-  const attempt = await createBrowserAuthAttempt(
+  let attempt = await createBrowserAuthAttempt(
     context,
     actual,
     result.view,
     invitation,
     returnIdentity,
     navigation,
-    ordinaryPassword ? sessionId : undefined
+    canRestart ? sessionId : undefined,
+    intent
   )
-  const response = restart
-    ? apiErrorResponse(request, {
-        statusCode: 401,
-        errorCode: 'AUTH_CONTEXT_CHANGED',
-        message: 'Browser context changed; sign in again',
-      })
-    : NextResponse.json({ attemptId: attempt.record.id, browser: result.view })
+  if (returnIdentity && navigation && attempt.record.state !== 'ready') {
+    // A consumed claim cannot authorize another credential submission or carry its target.
+    attempt = await createBrowserAuthAttempt(
+      context,
+      actual,
+      result.view,
+      undefined,
+      undefined,
+      { locale: navigation.locale },
+      sessionId,
+      'sign-in'
+    )
+  }
+  const response = NextResponse.json({ attemptId: attempt.record.id, browser: result.view })
   response.headers.set('cache-control', 'private, no-store')
   response.headers.set('referrer-policy', 'no-referrer')
-  if (result.kind === 'created') {
+  // The browser does not tell us when an older binding cookie will actually expire.
+  // Align it at the neutral round trip, never in the response that also carries a SID.
+  if (result.kind === 'created' || result.view.state !== 'published') {
     const cookie = browserAnchorCookie(context.audience)
-    response.cookies.set(cookie.name, result.binding, {
+    response.cookies.set(cookie.name, actual, {
       ...cookie.options,
-      ...(context.audience === 'product' && result.view.createdAt
-        ? { expires: new Date(browserDeadline(result.view.createdAt)) }
-        : {}),
+      maxAge: BROWSER_BINDING_COOKIE_LIFETIME_MS / 1000,
     })
   }
   const pending = pendingAuthCookie(context)

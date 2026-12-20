@@ -10,7 +10,11 @@ import { lockInvitationAuthAttempt } from '../../invitations/invitation-auth-han
 import type { VerifiedPasskeyLogin } from '../passkeys/passkey-login-proof.js'
 
 import type { BrowserRequestBinding } from './browser-binding.js'
-import { lockBrowserLoginBinding, reserveBrowserLogin } from './browser-login-reservation.js'
+import {
+  hasLiveBrowserLogin,
+  lockBrowserLoginBinding,
+  reserveBrowserLogin,
+} from './browser-login-reservation.js'
 import { linkReturnReservation } from './browser-return-transition.js'
 import { chargeFlowStart } from './mfa-account-budgets.js'
 import { accountRequiresMfa } from './mfa-account-policy.js'
@@ -183,6 +187,7 @@ export class MfaLoginStartService {
             ? await lockBrowserLoginBinding(tx, browser, identity.userId)
             : null
           if (browser && !locked) return { kind: 'restart_required' }
+          if (locked && (await hasLiveBrowserLogin(tx, locked))) return { kind: 'restart_required' }
           if (!browser) await lockMfaAccounts(tx, [identity.userId])
           const users = await tx.$queryRaw<
             { id: string }[]
@@ -280,6 +285,10 @@ export class MfaLoginStartService {
               primaryAt:
                 method === 'password' || (passkey && !setupRequired) ? identity.verifiedAt : null,
               data: {
+                ...(context &&
+                  !invitation &&
+                  !returnEntry &&
+                  !stored?.emergencyRequired && { standaloneSignIn: true }),
                 ...(returnEntry ? { returnEntry } : {}),
                 ...(invitation ? { invitation } : {}),
                 ...(passkey && { passkeyLogin: { ...passkey.proof } }),

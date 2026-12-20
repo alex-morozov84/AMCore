@@ -1,6 +1,7 @@
 import type { Prisma } from '../../../generated/prisma/client.js'
 
-import type { FlowRequest } from './mfa-flow-lock.js'
+import { type FlowRequest, lockMfaFlow } from './mfa-flow-lock.js'
+import { flowData } from './mfa-flow-state.js'
 import {
   lockPublicationContinuation,
   type PublicationContinuation,
@@ -87,4 +88,32 @@ export async function retirePublication(
       },
     })
   return { state: 'retired', familyId: session.familyId }
+}
+
+/** Abandon one exact open sign-in without issuing or revoking a published family. */
+export async function retireOpenBrowserSignIn(
+  tx: Prisma.TransactionClient,
+  request: FlowRequest,
+  forRegistration = false
+): Promise<PublicationStatus> {
+  const locked = await lockMfaFlow(tx, request)
+  if (!locked?.context) return { state: 'changed' }
+  const { flow, context } = locked
+  const data = flowData(flow.data)
+  const eligible = data.standaloneSignIn === true || (!forRegistration && !!data.returnEntry)
+  if (
+    flow.state !== 'open' ||
+    flow.authorityKind !== 'identity' ||
+    !eligible ||
+    context.reservedFlowId !== flow.id ||
+    context.currentFamilyId ||
+    context.stagedBindingHash
+  )
+    return { state: 'changed' }
+  await tx.mfaFlow.update({ where: { id: flow.id }, data: { state: 'retired' } })
+  await tx.browserAuthContext.update({
+    where: { id: context.id },
+    data: { state: 'logged_out', reservedFlowId: null },
+  })
+  return { state: 'retired' }
 }

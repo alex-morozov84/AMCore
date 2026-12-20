@@ -1,4 +1,4 @@
-import { BROWSER_AUTH_HEADERS } from '@amcore/shared'
+import { BROWSER_AUTH_HEADERS, frontendAuthPath, localizedFrontendUrl } from '@amcore/shared'
 
 import { fetchBackendResponse, getBackendBaseUrl } from '../backend-transport'
 
@@ -13,8 +13,9 @@ import { ContextRequestError } from './context-errors'
 import { getOptionalSessionEntry } from './dal'
 import { cancelInvitedOAuthForOrdinaryStart } from './invitation-auth-lifecycle'
 import { startInvitedOAuth } from './invitation-oauth-start'
+import { invitationPagePath } from './invitation-surface'
 import { isFormPostProvider, relayOAuthCookies } from './oauth-cookie-relay'
-import { oauthLoginFailure } from './oauth-login-failure'
+import { oauthEntryLocale, oauthLoginFailure } from './oauth-login-failure'
 import type { ProductWebContext } from './product-web-context.server'
 import { isProductMutationTrusted } from './product-web-context.server'
 import { sessionMetadataHeaders } from './session-metadata-headers'
@@ -51,6 +52,7 @@ async function fetchUpstream(
   const upstream = new URL(`${API_URL}/api/v1${upstreamPath}`)
   upstream.search = new URL(request.url).search
   upstream.searchParams.delete('invitationAttempt')
+  upstream.searchParams.delete('intent')
 
   const hasBody = request.method === 'POST' && request.body !== null
   const headers = new Headers({
@@ -99,6 +101,8 @@ function relayResponse(
   headers.set('x-robots-tag', 'noindex, nofollow')
   const location = upstream.headers.get('location')
   if (location) headers.set('location', location)
+  const retryAfter = upstream.headers.get('retry-after')
+  if (retryAfter) headers.set('retry-after', retryAfter)
   const contentType = upstream.headers.get('content-type')
   if (contentType) headers.set('content-type', contentType)
   relayOAuthCookies(upstream, provider, headers, context)
@@ -132,9 +136,20 @@ async function authorize(
       )
       return upstream
     } catch (error) {
+      if (!context) throw error
+      const temporary = !(error instanceof ContextRequestError) || [429, 503].includes(error.status)
+      const location = new URL(
+        localizedFrontendUrl(
+          context.origin,
+          oauthEntryLocale(request),
+          invitationPagePath('invite/unusable', context)
+        )
+      )
+      if (temporary) location.searchParams.set('reason', 'unavailable')
       return new Response(null, {
-        status: error instanceof ContextRequestError ? error.status : 503,
+        status: 303,
         headers: {
+          location: location.toString(),
           'cache-control': 'private, no-store',
           'referrer-policy': 'no-referrer',
           'x-robots-tag': 'noindex, nofollow',
@@ -144,12 +159,28 @@ async function authorize(
   }
   await cancelInvitedOAuthForOrdinaryStart(request, context)
   if (!context) throw new ContextRequestError(503, 'SERVICE_UNAVAILABLE')
-  const bootstrap = await prepareBrowserAuthAttempt(request, context, undefined, {
-    oauthStart: true,
-  })
-  const prepared = (await bootstrap.json()) as {
-    attemptId: string
-    browser: { contextId: string; generation: number }
+  const intent = query.get('intent') === 'register' ? 'register' : 'sign-in'
+  const bootstrap = await prepareBrowserAuthAttempt(request, context, { intent })
+  const prepared = (await bootstrap.json()) as
+    | { attemptId: string; browser: { contextId: string; generation: number } }
+    | { kind: 'session_active' }
+    | { kind: 'resume_required'; flowBinding: string }
+  if ('kind' in prepared) {
+    const resume = prepared.kind === 'resume_required'
+    const destination = resume ? frontendAuthPath(context.frontend, '/mfa') : context.entryPath
+    const location = new URL(
+      localizedFrontendUrl(context.origin, oauthEntryLocale(request), destination)
+    )
+    if (resume) location.searchParams.set('flow', prepared.flowBinding)
+    return new Response(null, {
+      status: 303,
+      headers: {
+        location: location.toString(),
+        'cache-control': 'private, no-store',
+        'referrer-policy': 'no-referrer',
+        'x-robots-tag': 'noindex, nofollow',
+      },
+    })
   }
   const anchor =
     bootstrap.cookies.get(browserAnchorCookie(context.audience).name)?.value ??
@@ -197,11 +228,17 @@ export async function proxyOAuthAuthorize(
   }
   try {
     const response = await authorize(request, provider, context)
-    if (context?.frontend === 'admin' && ![302, 303].includes(response.status))
+    if (context && ![302, 303].includes(response.status))
       return oauthLoginFailure(request, provider, context, response)
     return response
   } catch (error) {
-    if (context?.frontend === 'admin') return oauthLoginFailure(request, provider, context)
+    if (context)
+      return oauthLoginFailure(
+        request,
+        provider,
+        context,
+        error instanceof ContextRequestError ? error : undefined
+      )
     throw error
   }
 }
@@ -228,11 +265,17 @@ export async function proxyOAuthCallback(
       undefined,
       context
     )
-    if (context?.frontend === 'admin' && ![302, 303].includes(upstream.status))
+    if (context && ![302, 303].includes(upstream.status))
       return oauthLoginFailure(request, provider, context, upstream)
     return relayResponse(upstream, provider, context)
   } catch (error) {
-    if (context?.frontend === 'admin') return oauthLoginFailure(request, provider, context)
+    if (context)
+      return oauthLoginFailure(
+        request,
+        provider,
+        context,
+        error instanceof ContextRequestError ? error : undefined
+      )
     throw error
   }
 }

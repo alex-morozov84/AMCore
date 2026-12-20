@@ -139,6 +139,7 @@ export class PasswordLoginService {
             operationId,
             receipt: issued.receipt,
             ...(issued.sidExpiresAt ? { sidExpiresAt: issued.sidExpiresAt } : {}),
+            ...(issued.idleExpiresAt ? { idleExpiresAt: issued.idleExpiresAt } : {}),
             familyId: issued.publication.familyId,
             securityVersion: issued.publication.securityVersion,
             browser: browser

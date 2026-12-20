@@ -15,6 +15,7 @@ import type { Request } from 'express'
 import { z } from 'zod'
 
 import {
+  AuthErrorCode,
   AuthType,
   mfaOperationInputSchema,
   publicationAcknowledgedSchema,
@@ -22,8 +23,10 @@ import {
   publicationStatusSchema,
 } from '@amcore/shared'
 
+import { AppException } from '../../common/exceptions/index.js'
 import { createSchemaDto } from '../../common/schemas/schema-dto.js'
 import { SchemaResponse } from '../../common/schemas/schema-response.js'
+import { EnvService } from '../../env/env.service.js'
 import { RateLimit } from '../../infrastructure/throttling/index.js'
 import { PrismaService } from '../../prisma/index.js'
 
@@ -33,6 +36,7 @@ import { MfaPublicationAcknowledgementService } from './mfa/mfa-publication-ackn
 import {
   type PublicationStatus,
   publicationStatus,
+  retireOpenBrowserSignIn,
   retirePublication,
 } from './mfa/mfa-publication-recovery.js'
 import {
@@ -41,6 +45,12 @@ import {
 } from './organization-context/request-context-policy.js'
 
 class OperationInput extends createSchemaDto(mfaOperationInputSchema) {}
+class RetireInput extends createSchemaDto(
+  mfaOperationInputSchema.extend({
+    openSignIn: z.literal(true).optional(),
+    forRegistration: z.literal(true).optional(),
+  })
+) {}
 class AcknowledgeInput extends createSchemaDto(publicationAcknowledgeInputSchema) {}
 class PublicationStatusDto extends createSchemaDto(publicationStatusSchema) {}
 class AcknowledgedDto extends createSchemaDto(publicationAcknowledgedSchema) {}
@@ -63,7 +73,8 @@ class AcknowledgedDto extends createSchemaDto(publicationAcknowledgedSchema) {}
 export class MfaPublicationController {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly acknowledgements: MfaPublicationAcknowledgementService
+    private readonly acknowledgements: MfaPublicationAcknowledgementService,
+    private readonly env: EnvService
   ) {}
 
   @Post('acknowledge')
@@ -104,10 +115,13 @@ export class MfaPublicationController {
   }
 
   @Post('retire')
+  @ApiForbiddenResponse({
+    description: 'Public signup disabled or invalid trusted browser transport',
+  })
   @RequestContextPolicy({ kind: 'personal' })
   @ApiOperation({
     summary:
-      'Retire only this still-current unpublished candidate; never revoke a newer or published family',
+      'Retire the exact open browser sign-in or its unpublished candidate; preserve published families',
   })
   @SchemaResponse({
     type: PublicationStatusDto,
@@ -115,11 +129,18 @@ export class MfaPublicationController {
     description: 'Publication state, including changed; no credentials',
   })
   retire(
-    @Body({ schema: OperationInput.schema }) body: OperationInput,
+    @Body({ schema: RetireInput.schema }) body: RetireInput,
     @Req() req: Request
   ): Promise<PublicationStatus> {
+    if (body.forRegistration && !this.env.get('AUTH_PUBLIC_SIGNUP_ENABLED'))
+      throw new AppException('Public signup is disabled', 403, AuthErrorCode.PUBLIC_SIGNUP_DISABLED)
     return this.prisma.$transaction(
-      (tx) => retirePublication(tx, continuationRequest(req, body.purpose), body.operationId),
+      (tx) => {
+        const request = continuationRequest(req, body.purpose)
+        return body.openSignIn
+          ? retireOpenBrowserSignIn(tx, request, body.forRegistration)
+          : retirePublication(tx, request, body.operationId)
+      },
       { maxWait: 2000, timeout: 4000 }
     )
   }

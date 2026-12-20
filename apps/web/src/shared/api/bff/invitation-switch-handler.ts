@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server'
 import { invitationFlowExpectedSchema, invitationFlowSwitchResponseSchema } from '@amcore/shared'
 
 import { readContextJson } from './context-body-budget'
@@ -13,7 +12,6 @@ import { invitationOwnerStore } from './invitation-owner-store'
 import { captureInvitationRequest } from './invitation-request-snapshot'
 import { invitationRoute } from './invitation-route'
 import { invitationBackendNoContent } from './invitation-upstream'
-import { SESSION_COOKIE_NAME, sessionCookieOptions } from './session-cookie'
 
 import 'server-only'
 
@@ -136,14 +134,5 @@ export async function invitationSwitchHandler(
       15000
     )
   )
-  if (!response.ok) return response
-  const result = new NextResponse(response.body, {
-    status: response.status,
-    headers: response.headers,
-  })
-  result.cookies.set(deps.webContext?.cookieName ?? SESSION_COOKIE_NAME, '', {
-    ...(deps.webContext?.cookieOptions ?? sessionCookieOptions()),
-    maxAge: 0,
-  })
-  return result
+  return response
 }

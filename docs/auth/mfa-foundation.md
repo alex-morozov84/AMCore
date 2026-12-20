@@ -264,11 +264,12 @@ accepts only a previously issued server-administrator ticket with the local pass
 Responses use `Cache-Control: private, no-store`. The generic authenticated proxy
 denies all `/auth/mfa` upstream paths.
 
-Before password submission, `/api/auth/browser-context` creates a neutral browser
-anchor and a separate pending attempt. Product administration uses its own BFF
+Before submitting credentials, the web app checks the existing browser session.
+Preparation can preserve a live session, resume an unfinished sign-in, or
+create a neutral browser binding and a pending attempt. Product administration uses its own BFF
 entry and selected audience. Browser JSON contains an attempt identifier and
 nonsecret context status. The browser keeps the binding in an HttpOnly cookie.
-See [session lifetime](sessions.md#how-sessions-work) for the product binding
+See [browser session lifetimes](sessions.md#browser-session-lifetimes) for the binding
 and session deadlines. The pending-attempt cookie remains session-only and
 `SameSite=Strict`. A protected account receives
 no ordinary session until its required proofs and publication complete.
@@ -283,13 +284,11 @@ or credentials and restores no old MFA, invitation or return proof. Fresh creden
 and publication remain separate.
 
 The ordinary product sign-in form can prepare a new neutral binding after an
-authoritative refusal, including when an old session cookie remains. A live
-attempt keeps its existing continuation. On a clean first sign-in, the form
-prepares the binding and sends the password in the first submission. During
-recovery from a lost or insufficient binding, the first submission may stop
-after preparing the binding. Submit the password again when the form asks,
-and follow the normal MFA requirements. A missing record grants no identity.
-A temporary `503` leaves the check unconfirmed.
+authoritative refusal, including when an old session cookie remains. The form
+prepares the binding and sends the password in one submission when it can
+start a fresh sign-in. A live session stays active. An unfinished sign-in can
+resume from its existing continuation. Follow the normal MFA requirements.
+A missing record grants no identity. A temporary `503` leaves the check unconfirmed.
 
 The **Sign in again** screen uses its explicit entry and preserves a live binding.
 It can publish a session only through the usual proof and admission checks.

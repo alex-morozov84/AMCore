@@ -119,6 +119,10 @@ on the sign-in or repeat sign-in page. When the policy is off, choose
 Use the link sent to the confirmed email address. If an account is open in this browser,
 follow the sign-out prompt before choosing a new key or password. The sign-out applies
 to the open browser session. Keep the original session open for a first-password email.
+The recovery link can prepare a new sign-in after the previous session expires.
+You can use the same browser without clearing its site data. A first password
+for a signed-in account still requires the source session.
+
 When the policy is off, set a password. Successful recovery revokes all old keys and ends
 active sessions. Previously issued access tokens for never-protected independent clients may
 still work until their ordinary expiry.

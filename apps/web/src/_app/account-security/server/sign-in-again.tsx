@@ -49,7 +49,6 @@ export async function SignInAgainMount({
         <SignInAgainClient
           key={`${placement.apiBase}:${id}`}
           placement={placement}
-          entryId={id}
           locale={locale}
           passkeys={passkeys?.enabled}
           passkeyRecovery={passkeyRecovery}

@@ -12,6 +12,7 @@ import { directApi, proveOwnedRefresh } from './credential-containment.helpers'
 import {
   browserCredentialRequest,
   ensureAdministrationSession,
+  logoutViaApi,
   productAdministrationOrigin,
   signInPreparedBrowserAccount,
   TEST_PASSWORD,
@@ -188,30 +189,50 @@ test('organization foundation: ordered lifecycle, targets, session fence and res
   ).toBeEnabled()
 
   phase = 'credential-attempt'
-  expect(
-    (
-      await browserCredentialRequest(
-        context.request,
-        separate ? '/api/product-admin/auth/login' : '/api/auth/login',
-        {
-          headers: { origin: adminOrigin },
-          data: { email, password: TEST_PASSWORD },
-        }
-      )
-    ).status()
-  ).toBe(200)
+  const profileUrl = new URL('/api/auth/me', adminOrigin).href
+  const oldIdentity = await context.request.get(profileUrl)
+  expect(oldIdentity.status()).toBe(200)
+  const oldBinding = oldIdentity.headers()['x-amcore-context-session']
+  expect(oldBinding).toBeTruthy()
+  await logoutViaApi(
+    context.request,
+    adminOrigin,
+    separate ? '/api/product-admin/auth/logout' : '/api/auth/logout'
+  )
+  // Exercise the real signed-out interval before publishing the replacement.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(
+    page.getByText(lastUi.text('missingTitle'), { exact: true }).or(
+      page.getByRole('button', {
+        name: messagesForLocale(lastLocale).auth.login,
+        exact: true,
+      })
+    )
+  ).toBeVisible()
+  await expect(page.getByText(second.name, { exact: true })).toHaveCount(0)
+
+  const replacement = await browserCredentialRequest(
+    context.request,
+    separate ? '/api/product-admin/auth/login' : '/api/auth/login',
+    {
+      headers: { origin: adminOrigin },
+      data: { email, password: TEST_PASSWORD },
+    }
+  )
+  expect(replacement.status()).toBe(200)
   phase = 'new-identity'
-  const newIdentity = await context.request.get(new URL('/api/auth/me', adminOrigin).href)
+  const newIdentity = await context.request.get(profileUrl)
   expect(newIdentity.status()).toBe(200)
   expect((await newIdentity.json()).user.id).toBe(actor.id)
-  phase = 'focus-after-publication'
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  try {
-    await expect(page.getByText(lastUi.text('changedTitle'), { exact: true })).toBeVisible()
-  } catch {
-    throw new Error(`Session fence outcome: ${JSON.stringify(await diagnostic())}`)
-  }
-  // Exact request counts belong to the controlled session-fence scenarios, not prior navigation timing.
+  expect(newIdentity.headers()['x-amcore-context-session']).not.toBe(oldBinding)
+
+  // Keep the stale-binding proof independent of the page's already terminal 401.
+  const stale = await context.request.get(
+    new URL(`/api/product-access/organizations/${second.id}/context`, adminOrigin).href,
+    { headers: { 'x-amcore-context-session': oldBinding! } }
+  )
+  expect(stale.status()).toBe(409)
+  expect((await stale.json()).errorCode).toBe('CONTEXT_SESSION_CHANGED')
   await expect(page.getByText(second.name, { exact: true })).toHaveCount(0)
   expect(errors).toEqual([])
   // Vault capability checks above mutate only this cookie; never reset shared counters or limits.

@@ -24,6 +24,7 @@ export async function prepareBrowserRegistration(
     !previous ||
     previous.record.state !== 'ready' ||
     previous.record.invitation ||
+    previous.record.intent !== (invitation ? 'invitation' : 'register') ||
     request.headers.get('x-amcore-login-attempt') !== previous.record.id
   )
     throw changedBrowserContext()

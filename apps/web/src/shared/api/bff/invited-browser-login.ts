@@ -26,7 +26,11 @@ import { invitationOwnerStore } from './invitation-owner-store'
 import { invitationRequestAuthority } from './invitation-request-authority'
 import { captureInvitationRequest } from './invitation-request-snapshot'
 import type { ProductWebContext } from './product-web-context.server'
-import { publishedSessionCookieOptions } from './published-session-cookie'
+import {
+  deliverPublishedSession,
+  publishedBrowserDeadlines,
+  publishedSessionCookieOptions,
+} from './published-session-cookie'
 import type { VaultEntry } from './session-vault.types'
 
 import 'server-only'
@@ -198,7 +202,8 @@ export async function stageInvitedBrowserCredentials(
     publication.browser!.audience !== context.audience
   )
     throw changedBrowserContext()
-  publishedSessionCookieOptions(context, publication.sidExpiresAt)
+  const deadlines = publishedBrowserDeadlines(publication)
+  publishedSessionCookieOptions(context, deadlines.sidExpiresAt)
   const browser = {
     ...publication.browser!,
     familyId: publication.familyId,
@@ -206,6 +211,7 @@ export async function stageInvitedBrowserCredentials(
   }
   const metadata = {
     ...publication,
+    ...deadlines,
     purpose: flow.flow.purpose,
     vaultBinding: flow.vaultBinding,
     flowBinding: flow.id,
@@ -229,7 +235,7 @@ export async function stageInvitedBrowserCredentials(
     ...issuing,
     state: 'staged',
     vaultId: retained.sessionId,
-    sidExpiresAt: publication.sidExpiresAt,
+    sidExpiresAt: deadlines.sidExpiresAt,
     receipt: publication.receipt,
     familyId: publication.familyId,
     securityVersion: publication.securityVersion,
@@ -271,7 +277,7 @@ async function settleRetainedInvitation(
   entry: VaultEntry,
   publicationConfirmed = false
 ): Promise<NextResponse> {
-  const cookieOptions = publishedSessionCookieOptions(context, staged.sidExpiresAt)
+  publishedSessionCookieOptions(context, staged.sidExpiresAt)
   const invitation = staged.invitation!
   const authority = invitationRequestAuthority(request, true, context)
   if (authority.ownerHash !== invitation.ownerHash) throw invitationFlowChanged()
@@ -340,6 +346,6 @@ async function settleRetainedInvitation(
       handoff: { attemptId: invitation.attemptId },
     })
   )
-  response.cookies.set(context.cookieName, staged.vaultId, cookieOptions)
+  deliverPublishedSession(response, request.headers, context, staged.vaultId, staged.sidExpiresAt)
   return response
 }

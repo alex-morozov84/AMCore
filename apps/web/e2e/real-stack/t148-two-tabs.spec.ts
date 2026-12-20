@@ -52,7 +52,7 @@ test('two tabs switch accounts and never restore the signed-out identity', async
   expect((await identity.json()).user.email).toBe(accountB)
 })
 
-test('sign-in-again can renew credentials with a live session near the binding deadline', async ({
+test('sign-in-again preserves an existing browser session without sending the password', async ({
   page,
 }) => {
   const account = `t148-explicit-reentry-${randomUUID()}@e2e.amcore.test`
@@ -77,14 +77,20 @@ test('sign-in-again can renew credentials with a live session near the binding d
   await page.goto(productPath('/sign-in-again'))
   await page.getByRole('textbox', { name: messages.auth.email, exact: true }).fill(account)
   await page.getByLabel(messages.auth.password, { exact: true }).fill(TEST_PASSWORD)
-  const passwordResponse = page.waitForResponse(
+  let passwordSubmissions = 0
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/auth/login' && request.method() === 'POST')
+      passwordSubmissions++
+  })
+  const preparation = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === '/api/auth/login' &&
+      new URL(response.url()).pathname === '/api/auth/browser-context' &&
       response.request().method() === 'POST'
   )
   await page.getByRole('button', { name: messages.auth.login, exact: true }).click()
-  expect((await passwordResponse).status()).toBe(200)
-  await page.waitForURL((url) => isProductHome(url))
+  expect(await (await preparation).json()).toMatchObject({ kind: 'session_active' })
+  await expect(page.getByRole('link', { name: messages.auth.activeSessionContinue })).toBeVisible()
+  expect(passwordSubmissions).toBe(0)
   const admitted = await page.request.get('/api/auth/me')
   expect(admitted.status()).toBe(200)
   expect((await admitted.json()).user.email).toBe(account)
@@ -92,4 +98,38 @@ test('sign-in-again can renew credentials with a live session near the binding d
     (cookie) => cookie.name === 'amcore_browser_context'
   )
   expect(Boolean(previous && current && previous.value === current.value)).toBe(true)
+})
+
+test('one password submission restores access after the server deadline with both cookies retained', async ({
+  page,
+}) => {
+  const account = `t182-expired-${randomUUID()}@e2e.amcore.test`
+  await preparePasswordAccount(account, TEST_PASSWORD)
+  await loginViaUi(page, account)
+  await page.waitForURL(isProductHome)
+  expect(
+    guardedSql(
+      `UPDATE core.auth_session_families AS family
+       SET "expiresAt" = clock_timestamp() - interval '1 second'
+       FROM core.users AS actor
+       WHERE family."userId" = actor.id AND actor."emailCanonical" = :'email'
+         AND family."publicationState" = 'published';`,
+      { email: account }
+    ).trim()
+  ).toBe('UPDATE 1')
+  expect((await page.request.get('/api/auth/me')).status()).toBe(401)
+  const cookies = await page.context().cookies()
+  expect(cookies.some(({ name }) => name === 'amcore_session')).toBe(true)
+  expect(cookies.some(({ name }) => name === 'amcore_browser_context')).toBe(true)
+  let submissions = 0
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/auth/login' && request.method() === 'POST')
+      submissions++
+  })
+  await loginViaUi(page, account)
+  await page.waitForURL(isProductHome)
+  const admitted = await page.request.get('/api/auth/me')
+  expect(admitted.status()).toBe(200)
+  expect((await admitted.json()).user.email).toBe(account)
+  expect(submissions).toBe(1)
 })

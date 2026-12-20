@@ -42,6 +42,10 @@ approval; the default prepared protocol does not enable MFA or operator grants.
 
 ## The 30-second mental model
 
+The bundled web app and installed PWA share the
+[browser session policy](./sessions.md#browser-session-lifetimes).
+Direct API consumers use the API token settings.
+
 For direct API consumers (mobile apps, scripts, or a custom frontend that talks
 to `apps/api` itself), AMCore is a bearer-token API:
 

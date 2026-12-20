@@ -187,7 +187,7 @@ export async function signInPreparedBrowserAccount(request: APIRequestContext, e
   })
 }
 
-/** Retain request options while upgrading legacy positive browser fixtures to attempt-bound auth. */
+/** Prepare ordinary credentials only. Invitation flows own a separate preparation route. */
 export async function browserCredentialRequest(
   request: APIRequestContext,
   url: string,
@@ -195,25 +195,30 @@ export async function browserCredentialRequest(
 ) {
   const origin = options.headers?.origin ?? options.headers?.Origin
   if (!origin) throw new Error('Browser credential fixture requires its same-origin header')
-  // Direct fixture setup has the same isolation as registerViaUi.
-  if (new URL(url, origin).pathname.endsWith('/register')) {
+  const target = new URL(url, origin)
+  const route = /^\/api\/(auth|product-admin\/auth)\/(login|register)$/.exec(target.pathname)
+  if (target.origin !== origin || !route || target.search)
+    throw new Error('Expected an ordinary same-origin login or registration route')
+  const registering = route[2] === 'register'
+  if (registering) {
     resetMfaDomainSourceBudgets()
     resetBrowserProbeDomainBudget()
   }
-  const staffAuth = new URL(url, origin).pathname.startsWith('/api/product-admin/auth/')
-  const bootstrapPath = staffAuth
-    ? '/api/product-admin/auth/browser-context'
-    : '/api/auth/browser-context'
-  const bootstrap = await request.post(new URL(bootstrapPath, origin).href, {
+  const bootstrap = await request.post(new URL(`/api/${route[1]}/browser-context`, origin).href, {
     headers: { Origin: origin },
-    data: {},
+    data: { intent: registering ? 'register' : 'sign-in' },
   })
-  expect(bootstrap.status()).toBe(200)
-  const { attemptId } = await bootstrap.json()
-  expect(typeof attemptId).toBe('string')
-  return request.post(new URL(url, origin).href, {
+  // Closed signup can be refused before credentials reach the registration route.
+  if (!bootstrap.ok()) return bootstrap
+  const preparation = await bootstrap.json()
+  expect(
+    preparation.kind,
+    'Fixture must resolve active sessions and continuations explicitly'
+  ).toBeUndefined()
+  expect(preparation.attemptId).toEqual(expect.any(String))
+  return request.post(target.href, {
     ...options,
-    headers: { ...options.headers, 'x-amcore-login-attempt': attemptId },
+    headers: { ...options.headers, 'x-amcore-login-attempt': preparation.attemptId },
   })
 }
 

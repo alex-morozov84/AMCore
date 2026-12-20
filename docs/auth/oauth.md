@@ -86,6 +86,11 @@ and [identity verification](https://developer.apple.com/documentation/signinwith
 
 ## How OAuth login works
 
+The browser checks for an active session or unfinished sign-in before contacting
+the provider. If the callback attempt expired, return to sign-in and start a
+new provider confirmation. The browser does not exchange an expired or missing
+attempt's ticket again.
+
 The flow involves three parties: your app, the user's browser, and the OAuth provider.
 
 ```
@@ -174,6 +179,9 @@ The completed session uses the selected opaque app cookie instead.
 - Web start/callback routes proxy the API with redirects held server-side and
   relay its navigation/browser-binding cookies. Apple is POST-only; its separate
   SameSite=None/Secure nonce remains scoped to the exact frontend callback path.
+- If an OAuth start or callback fails, the site and admin routes return to the
+  login form for that area. A temporary refusal keeps the current browser
+  state. The user can retry from the form without replaying the callback.
 - The localized final `/auth/callback?ticket=...` is a public completion document,
   at `/ru/manage/auth/callback` for path admin or `/ru/auth/callback` on staff.
   It validates the selected frontend and bounded ticket syntax without reading
@@ -192,8 +200,9 @@ The completed session uses the selected opaque app cookie instead.
   continuation before requesting credentials and stages the selected vault before
   publication. Protected accounts continue on the MFA page with local password
   and second-factor requirements. A provider identity never proves local MFA.
-  Every post-completion navigation is303. It clears the exact temporary cookie;
-  persistent sessions on other hosts remain intact.
+  Every post-completion navigation uses 303. Completion or a final refusal
+  clears the exact temporary cookie. A temporary refusal retains it.
+  Persistent sessions on other hosts remain intact.
 
 ```text
 Provider -> BFF callback -> public completion document (no auth effects)

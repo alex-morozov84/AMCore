@@ -99,7 +99,7 @@ it.each(['fixture', 'key'])(
                 label: 'Start a new sign-in',
               },
             }}
-            entryId={crypto.randomUUID()}
+
             returnEntryId={crypto.randomUUID()}
             locale={DEFAULT_LOCALE}
           />
@@ -125,7 +125,6 @@ it.each([
   async (placement) => {
     vi.clearAllMocks()
     mocks.passkey.mockResolvedValue({ flowBinding: 'fixture-flow' })
-    const entryId = crypto.randomUUID()
     render(
       <NextIntlClientProvider locale={DEFAULT_LOCALE} messages={{ auth: {} }}>
         <PasskeyFeature enabled>
@@ -133,7 +132,7 @@ it.each([
             placement={{ ...placement, destination: '/' }}
             passkeys
             passkeyRecovery
-            entryId={entryId}
+
             returnEntryId={'returnEntryId' in placement ? placement.returnEntryId : undefined}
             locale={DEFAULT_LOCALE}
           />
@@ -156,7 +155,6 @@ it.each([
       false,
       expect.any(AbortSignal),
       {
-        entryId,
         locale: DEFAULT_LOCALE,
         entryKind: 'entryKind' in placement ? placement.entryKind : undefined,
         returnEntryId: 'returnEntryId' in placement ? placement.returnEntryId : undefined,
