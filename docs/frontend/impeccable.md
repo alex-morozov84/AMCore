@@ -50,7 +50,8 @@ run_product_design verify
    fresh tools under the session directory and checks the executable version.
    Use `run_product_design instructions` to locate the verified skill.
    Read SKILL.md once. For its engine commands use `run_product_design`
-   with the same arguments. Avoid the auto-updating launcher, installers,
+   only for supported operations below. Stop on an unsupported operation.
+   Record the gap and request a decision before changing scope. Avoid the auto-updating launcher, installers,
    hooks, account features, cloud generation and remote resources.
 
 5. Keep telemetry, catalogue access and update checks off. The helper supplies
@@ -83,7 +84,23 @@ Load only the reference for the current stage from the verified directory.
 2. Follow shape through the new-work direction choice. When an agreed example
    fixes the actions and both widths, record it and the goal and constraints.
    Skip the interview and new sketches. A similar screen alone is insufficient.
-   Check a supplied visual design for fidelity with new-work-comp.
+   Identify the approved source. When it is working HTML, use its code
+   and compare with its screenshots. When the source is a graphic mockup,
+   follow new-work-comp, including any required component approval.
+   Never confirm a new decision on the owner's behalf.
+   Use comp-spec on the approved local image and inspect the regions. For
+   leading text run `run_product_design font-match --measure ID` then
+   `run_product_design font-match --rank ID --text 'Sample'` with the actual
+   region ID and permitted text. The renderer requests Google Fonts even in
+   offline mode. The helper disables browser discovery for font-match and
+   denies its network access. Check the bundled catalogue result, recorded
+   choice and spec gate. A browser-unavailable message is expected only
+   with a catalogue ranking, a USE line and a stamped catalogue choice in
+   the spec (type.chosen.source = catalog and a nonempty stamp).
+   Verify normal build-phase advance without forcing it. Compare
+   the rendered text with an approved local font at both widths. Stop on
+   missing rank, unavailable face or mismatch.
+   Catalogue distance alone cannot establish visual fidelity.
 3. For an open layout in an existing style derive five to seven structures and
    run concept-seed with `--scope surface` and the applicable mode. For a new
    or replacement style follow new-work-world with `--scope direction` first.
@@ -106,7 +123,10 @@ Load only the reference for the current stage from the verified directory.
    reread surface-brief. Verify THESIS, OWN-WORLD, STORY, FIRST VIEWPORT,
    FORM and FINISH including the actual seed reference or reason for absence.
    Keep the brief outside served files. Build one solution. Compare the first
-   build with the chosen views and actions before refinement.
+   build with the chosen views and actions before refinement. Freeze its
+   file hashes. Complete step 1 below on that first version before any
+   polish, review fixes or further edits. Keep the two captures and the
+   actual click outcome with its revision. Recheck changes on the final version.
 
 ## Verify the result
 
@@ -114,9 +134,26 @@ Load only the reference for the current stage from the verified directory.
    and click. Choose a safe reversible action. Inspect both captures, visibility,
    response and actual outcome. Confirm Chromium sandboxing before and during
    launch. CI, dangerous flags or an outer macOS sandbox can cause the engine
-   to disable browser protection. Stop if that could happen. Never bypass
+   to disable browser protection. In the exact launch context check that
+   macOS `sandbox_check(getpid(), NULL, 0)` returns 0 before starting.
+   The helper supplies a clean environment. Check the actual child arguments
+   for sandbox-disabling flags and confirm the protected renderer. Stop on
+   uncertainty or conflict. Request a permitted launch context or record
+   the gap and use separate Playwright checks without claiming this step. Never bypass
    existing policy. A reviewed local fictional example with local assets and
    no login may run without an extra network filter only with explicit approval.
+   For example, with Python 3 on macOS, check the launch context below.
+   Require sandbox_check to return 0 for the launcher and 1 for the renderer
+   (use the renderer PID in a separate check). Reject --no-sandbox and
+   --disable-setuid-sandbox.
+   Substitute your checked URL, selectors and private output path.
+
+   ```sh
+   python3 -c 'import ctypes,os,sys; sys.exit(ctypes.CDLL(None).sandbox_check(os.getpid(),None,0) != 0)' &&
+     run_product_design first-viewport "$url" --thesis 'h1' --action '#details' \
+     --viewport 1440x900 --viewport 390x844 --capture "$session/proof"
+   ```
+
 2. For a protected screen use the managed HTTPS stand. Sign in normally with
    a test role. Check the final route, distinct screen content, visibility,
    action, result and return on both widths in Playwright. Keep native
@@ -139,12 +176,20 @@ Load only the reference for the current stage from the verified directory.
 6. Run two isolated critique passes in parallel on the same revision. A evaluates
    the design without detector results. B uses its own browser and detector.
    On an allowed example verify detect.js signals, visible highlighting, console,
-   response headers and shutdown. Mark blocked overlays as partial. Preserve
+   response headers and shutdown. Use a separate fictional control with a
+   known finding and a policy designed for the exact loopback helper origin.
+   The detector needs WebAssembly as well as script access. Plan for both
+   when creating a disposable control. Check its script-src for the exact
+   helper origin and wasm-unsafe-eval. A script load alone proves neither.
+   Verify the visible highlight against the flagged element. Preserve a blocked
+   attempt as partial. Never relax a page policy or proxy its headers. Preserve
    both observations before combining. The author also runs audit on this version
    for accessibility, performance, themes, responsive behavior and implementation.
    Where relevant check filter changes on failure and earlier rows after a failed page load.
 7. Confirm and combine findings, fix causes and pass both reports to polish.
-   Recheck affected stages and the final design verdict. Follow the
+   After changes to appearance or interaction rerun both independent critiques
+   in parallel on the same updated version, repeat affected audit checks and
+   obtain current finish and documenter verdicts. Follow the
    [independent preview](ui-design.md#check-for-missing-work) on the final version.
    Keep the team's reviewer separate from the four tool roles.
 
@@ -166,6 +211,19 @@ Keep live-poll active. The owner selects the element, describes the change,
 starts generation and switches variants. The active agent creates variants
 from the actual event. Reply and poll again. Recover with live-status or
 live-resume. Confirm cancellation leaves the original intact.
+
+Poll normally applies acceptance. Keep the same session, source, page URL,
+event and choice. For source_locked wait for the writer to finish. For
+markers_share_line move only the marker comments onto individual lines.
+Read `_acceptResult` even on exit 0. Require `handled: true` for a completed
+merge. For an accept event use --id from id and --variant from variantId.
+Preserve --page-url from pageUrl and --param-values from nonempty paramValues
+as JSON when supplied. Check `_completionAck.ok` and the source diff.
+For either recoverable error retry the exact arguments through
+`run_product_design live-accept` before polling further. For receipt conflicts,
+other errors or a missing completion acknowledgement, inspect live-status
+and live-resume. Reconcile the receipt and source before completing the
+event. Stop if the accepted variant cannot be established. Never force a write.
 
 Put multiline style tags on their own lines. For carbonize, move accepted
 CSS into the owning stylesheet, remove temporary wrappers and call live-complete.

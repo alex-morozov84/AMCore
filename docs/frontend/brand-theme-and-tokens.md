@@ -280,7 +280,9 @@ with their own `AGENTS.md`.
    answers only when their questions appear. At the [UI design choice](ui-design.md)
    use the wizard explanation in the selected language. Explain that choosing
    Impeccable commits the team to the applicable steps. Saving does not install
-   or run anything. Include the effective choice in the approval summary.
+   or run Impeccable. Direct Node startup avoids pnpm recovery at launch.
+   Before applying, check that dependencies and permission for the subsequent
+   pnpm typecheck and lint commands are available. Include the effective choice in the approval summary.
    Keep the design question separate from access. The agent explains defaults before
    accepting them. When it needs an answer, it leaves the wizard open and
    ends its chat turn so you can reply. Choose English or Russian for setup

@@ -16,7 +16,7 @@ const pins = {
 function verifyChoice(root) {
   const context = readFileSync(join(root, 'PROJECT_CONTEXT.md'), 'utf8')
   if (
-    context.match(/^[-*+] +\*\*Mode:\*\*/gim)?.length !== 1 ||
+    context.match(/^[ \t]*[-*+][ \t]+\*\*Mode:\*\*/gim)?.length !== 1 ||
     readMarkdownField(context, 'Mode') !== '`downstream-product`' ||
     readUiDesign(context, (en) => en) !== 'impeccable'
   )
@@ -115,7 +115,7 @@ function main([kit, session, work, command, ...args]) {
   )
     throw new Error('Keep kit, session, work and checkout separate.')
   if (
-    !/^(instructions|context|audit-storage|critique-storage|measure|shot|comp-spec|comp-diff|component-review|world|embed-prompt|build-phase|design-compact|signals|motion-capture|surface-brief|concept-seed|serve-question|detect|detect-csp|first-viewport|live|live-(poll|insert|status|resume|wrap|complete|server|generate))$/.test(
+    !/^(instructions|context|audit-storage|critique-storage|measure|font-match|shot|comp-spec|comp-diff|component-review|world|embed-prompt|build-phase|design-compact|signals|motion-capture|surface-brief|concept-seed|serve-question|detect|detect-csp|first-viewport|live|live-(accept|poll|insert|status|resume|wrap|complete|server|generate))$/.test(
       command
     )
   )
@@ -140,7 +140,12 @@ function execute({ engine, env, skill }, cwd, command, args) {
     console.log(skill)
     return
   }
-  const local = command.startsWith('live') || command === 'serve-question'
+  // 0.1.51 loads Google Fonts when a browser is found. An explicit non-executable
+  // selects its bundled catalogue ranking. Deny network even if discovery changes.
+  const fonts = command === 'font-match'
+  if (fonts) env.IMPECCABLE_BROWSER = '/dev/null'
+  const policy = fonts ? '(version 1)(allow default)(deny network*)' : loopback
+  const local = fonts || command.startsWith('live') || command === 'serve-question'
   if (command.startsWith('live') && process.env.AMCORE_DESIGN_PORT) {
     const port = process.env.AMCORE_DESIGN_PORT
     if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535)
@@ -148,7 +153,7 @@ function execute({ engine, env, skill }, cwd, command, args) {
     env.IMPECCABLE_DEV_URL_CANDIDATES = 'http://127.0.0.1:' + port
   }
   const result = local
-    ? spawnSync('/usr/bin/sandbox-exec', ['-p', loopback, engine, command, ...args], {
+    ? spawnSync('/usr/bin/sandbox-exec', ['-p', policy, engine, command, ...args], {
         cwd,
         env,
         stdio: 'inherit',

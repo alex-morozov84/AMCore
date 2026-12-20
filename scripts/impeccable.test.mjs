@@ -35,9 +35,13 @@ const fork = '- **Mode:** `downstream-product`\n'
 const enabled = '- **UI design:** impeccable\n'
 
 test('only an unambiguous product choice permits reading the kit', (t) => {
-  const { reject } = fixture(t)
+  const { kit, reject } = fixture(t)
   reject('- **Mode:** `upstream-starter`\n' + enabled, /Select impeccable/)
   reject(fork + fork + enabled, /Select impeccable/)
+  rmSync(kit, { recursive: true })
+  for (const prefix of ['  - ', '\t* ', '+\t']) {
+    reject(fork + prefix + '**Mode:** `upstream-starter`\n' + enabled, /Select impeccable/)
+  }
   reject(fork, /Select impeccable/)
   reject(fork + '- **UI design:** amcore', /Select impeccable/)
   reject(fork + enabled + enabled, /Check UI design/)
