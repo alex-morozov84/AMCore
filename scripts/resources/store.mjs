@@ -24,15 +24,29 @@ export function settings() {
   return { enabled, limit, limitSource: Object.hasOwn(config, 'limit') ? 'configured' : 'default' }
 }
 
-export function exists(pid) {
+export function processPresence(pid) {
   try {
     process.kill(pid, 0)
-    return true
+    return 'present'
   } catch (error) {
-    if (error.code === 'ESRCH') return false
-    if (error.code === 'EPERM') return true
+    if (error.code === 'ESRCH') return 'absent'
+    if (error.code === 'EPERM') return 'access denied'
     throw error
   }
+}
+
+export function exists(pid) {
+  return processPresence(pid) !== 'absent'
+}
+
+export function remainingGroups(groups) {
+  return [...new Set(groups)].filter((pid) => exists(-pid))
+}
+
+export function markDockerRecovery(db, id) {
+  db.prepare(
+    "UPDATE operations SET state = 'recovering', pid = -1, groups = '[]' WHERE id = ?"
+  ).run(id)
 }
 
 export function busy(row) {
@@ -94,7 +108,7 @@ export function prune(db) {
   for (const row of rows(db)) {
     if (busy(row)) continue
     if (row.docker === 0) discard(db, row.id)
-    else db.prepare("UPDATE operations SET state = 'recovering' WHERE id = ?").run(row.id)
+    else markDockerRecovery(db, row.id)
   }
 }
 
