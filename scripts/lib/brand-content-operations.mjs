@@ -1,5 +1,5 @@
 import { LOCALE_CATALOGUES } from './settings-files.mjs'
-import { setMarkdownField } from './actions.mjs'
+import { removeMarkdownFields, setMarkdownField } from './actions.mjs'
 import { jsonPatchTransform } from './content-transforms.mjs'
 
 const field = (name, value) => ({ location: `markdown:field:${name}`, value })
@@ -10,7 +10,13 @@ function contextClaims(params) {
 }
 
 function applyContext(content, params) {
-  return params.fields.reduce((current, operation) => setMarkdownField(current, operation), content)
+  return params.fields.reduce(
+    (current, operation) =>
+      operation.value === null
+        ? removeMarkdownFields(current, [operation.label])
+        : setMarkdownField(current, operation),
+    content
+  )
 }
 
 const jsonDefinition = (prefix) => ({

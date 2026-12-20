@@ -10,7 +10,7 @@ import {
   contextKey,
   directory,
   discard,
-  exists,
+  remainingGroups,
   prune,
   rows,
   settings,
@@ -162,9 +162,13 @@ export async function withResources(label, execute) {
 function retireOwner(db, id) {
   const row = rows(db).find((item) => item.id === id)
   if (!row) return
-  if (row.docker || JSON.parse(row.groups).some((pid) => exists(-pid))) {
+  const groups = remainingGroups(JSON.parse(row.groups))
+  if (row.docker || groups.length) {
     // Negative one is a sentinel, never used to query a process.
-    db.prepare('UPDATE operations SET pid = -1 WHERE id = ?').run(id)
+    db.prepare('UPDATE operations SET pid = -1, groups = ? WHERE id = ?').run(
+      JSON.stringify(groups),
+      id
+    )
   } else discard(db, id)
 }
 
@@ -174,9 +178,14 @@ export async function registerGroup() {
   const db = await connect()
   try {
     transaction(db, () => {
-      const groups = JSON.parse(active(db, id).groups)
+      const recorded = JSON.parse(active(db, id).groups)
+      const groups = recorded.length >= 32 ? remainingGroups(recorded) : recorded
       groups.push(process.pid)
-      db.prepare('UPDATE operations SET groups = ? WHERE id = ?').run(JSON.stringify(groups), id)
+      // A packet cleanup can rebuild the same list. Invalidate recovery previews on every launch.
+      db.prepare(
+        `UPDATE operations SET groups = ?,
+        decision = json_set(COALESCE(decision, '{}'), '$.registration', ?) WHERE id = ?`
+      ).run(JSON.stringify(groups), randomUUID(), id)
     })
   } finally {
     db.close()
@@ -196,7 +205,9 @@ export async function waitForResourcePhase(phase, signal) {
     const gate = createPressureGate()
     gate.reset()
     const update = db.prepare(
-      "UPDATE operations SET decision = ? WHERE id = ? AND state = 'running'"
+      `UPDATE operations SET decision = NULLIF(json_patch(
+        json_remove(COALESCE(decision, '{}'), '$.phase', '$.reason', '$.time'), COALESCE(?, '{}')
+      ), '{}') WHERE id = ? AND state = 'running'`
     )
     let reported = false
     let previous,

@@ -54,7 +54,7 @@ After merging and regenerating instructions, verify team choices and report chan
    [Update to a selected release](../../../docs/operations/updating-a-fork.md#update-to-a-selected-release)
    step by step. Read every intervening release note first.
 2. Resolve conflicts with [the conflict table](../../../docs/operations/updating-a-fork.md#resolve-common-conflicts).
-   Preserve the product’s team process and queue references. Never take a whole
+   Preserve the product’s team process, queue references, [UI design choice](../../../docs/frontend/ui-design.md) and DESIGN.md. Never take a whole
    side for identity, permission, data or the lockfile.
 3. For any migration change, follow
    [Preserve database history](../../../docs/operations/updating-a-fork.md#preserve-database-history-and-rehearse-data-changes)

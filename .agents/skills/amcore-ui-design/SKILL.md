@@ -1,6 +1,6 @@
 ---
 name: amcore-ui-design
-description: Design or review a new or substantially changed screen or user journey, including composition, navigation and form recovery. Use before development and before showing it to the owner.
+description: Design, repair or review a screen or user journey, including composition, navigation and form recovery. Use before development and before showing it to the owner.
 ---
 
 # AMCore UI design
@@ -9,6 +9,15 @@ Read the [UX checklist](../../../docs/frontend/ux-checklist.md) and
 `PROJECT_CONTEXT.md`. Follow the selected team process. Use
 `amcore-frontend-page` for implementation boundaries and runtime verification.
 A label-only correction follows the ordinary focused check.
+
+## Product workflow
+
+For downstream products, [resolve UI design](../../../docs/frontend/ui-design.md)
+before planning or reviewing. Ask about an absent choice only for substantial work.
+With `impeccable`, follow the [required workflow](../../../docs/frontend/impeccable.md)
+by task type. Offer Live or Generate when an element needs visual alternatives.
+For other modes skip the kit. Reviewers derive required steps independently
+before opening the author's plan. Compare that list again before preview.
 
 ## Before development
 

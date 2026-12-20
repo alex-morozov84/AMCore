@@ -117,6 +117,9 @@ For a separate session, give the owner a neutral brief ready to forward.
    documentation. After fixes,
    review the affected behavior and interactions on the new revision.
 
+For product UI work, [derive the required steps independently](../frontend/ui-design.md#check-for-missing-work)
+before reading the author's plan. Check the original list again on the preview build.
+
 See the [plan and review example](examples/plan-and-review.md).
 
 ### Prepare the owner preview

@@ -340,7 +340,9 @@ before rollout. Do not change API/worker role defaults to satisfy image checks.
   universal.** Both marker packages are installed in `apps/web`; use them when
   the capability boundary applies, and do not add marker imports to ordinary
   universal modules.
-- **Frontend usability:** before designing or materially changing a user journey,
+- **Frontend usability:** for product UI work, follow the
+  [design workflow](docs/frontend/ui-design.md) selected in PROJECT_CONTEXT.md.
+  Before designing or materially changing a user journey,
   apply [amcore-ui-design](.agents/skills/amcore-ui-design/SKILL.md) before
   development and before owner preview. Its [UX checklist](docs/frontend/ux-checklist.md)
   defines the design checks and evidence.

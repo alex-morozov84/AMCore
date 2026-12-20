@@ -36,7 +36,7 @@ test('direct verifier without managed lease refuses before Docker or test startu
       run(process.execPath, ['scripts/stand/active.mjs'], {
         cwd: new URL('../..', import.meta.url).pathname,
         capture: true,
-        env: { PATH: process.env.PATH },
+        env: { PATH: process.env.PATH, HOME: process.env.HOME },
       }),
     /Use pnpm stand e2e/
   )
