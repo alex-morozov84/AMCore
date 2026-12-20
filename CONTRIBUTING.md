@@ -63,6 +63,7 @@ on AMD64 and ARM64.
 
 Single app: `pnpm --filter api dev`, `pnpm --filter web test`, etc.
 
+In a product, check the [UI design choice](docs/frontend/ui-design.md).
 For a new or substantially changed screen, apply the
 [UI/UX checklist](docs/frontend/ux-checklist.md) before development and preview.
 

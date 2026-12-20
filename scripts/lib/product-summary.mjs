@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { readProductAdminPlacement, readAdminConsoleSettings } from './settings-files.mjs'
 import { proposedLocales } from './product-settings-plan.mjs'
+import { printUiDesign } from './ui-design.mjs'
 import { readMarkdownField } from './actions.mjs'
 import { DEFAULT_TEAM_PROCESS, TEAM_PROCESS_FIELD, validTeamProcess } from './team-process.mjs'
 
@@ -20,10 +21,17 @@ export function printProductSummary(root, answers, plan) {
   const read = (file) =>
     plan.displaySteps.find((step) => relative(root, step.target) === file)?.after ??
     readFileSync(join(root, file), 'utf8')
-  const process =
-    readMarkdownField(read('PROJECT_CONTEXT.md'), TEAM_PROCESS_FIELD) ?? DEFAULT_TEAM_PROCESS
+  const context = read('PROJECT_CONTEXT.md')
+  const printWorkflow = () => {
+    printTeamProcess(
+      root,
+      readMarkdownField(context, TEAM_PROCESS_FIELD) ?? DEFAULT_TEAM_PROCESS,
+      tr
+    )
+    printUiDesign(context, tr)
+  }
   if (!answers.interactive && !answers.locales && !answers.defaultLocale) {
-    printTeamProcess(root, process, tr)
+    printWorkflow()
     return
   }
   const locales = proposedLocales(root, answers)
@@ -82,7 +90,7 @@ export function printProductSummary(root, answers, plan) {
     )
   if (answers.purpose) console.log(tr('Purpose:', 'Назначение:'), answers.purpose)
   if (answers.packageName) console.log(tr('Package name:', 'Имя пакета:'), answers.packageName)
-  printTeamProcess(root, process, tr)
+  printWorkflow()
   if (answers.interactive)
     console.log(
       tr(

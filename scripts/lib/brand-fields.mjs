@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { EngineError, readMarkdownField } from './actions.mjs'
 import { DEFAULT_TEAM_PROCESS, teamProcessError } from './team-process.mjs'
+import { readUiDesign } from './ui-design.mjs'
 import { clack } from './init-engine.mjs'
 import { validateAnswers } from './brand-validate.mjs'
 import { productQuestions } from './product-questions.mjs'
@@ -25,6 +26,7 @@ const FLAG_TO_ANSWER = {
   'console-mode': 'consoleMode',
   'ci-mode': 'ciMode',
   'workflow-reference': 'workflowReference',
+  'ui-design': 'uiDesign',
   'team-process': 'teamProcess',
   'product-name': 'productName',
   purpose: 'purpose',
@@ -91,8 +93,9 @@ export async function collectAnswers({ root, flags }) {
     const error = teamProcessError(root, answers.teamProcess, tr)
     if (error) throw new EngineError(`--team-process: ${error}`)
   }
-  if (interactive) await productQuestions(root, answers, language ?? 'en')
   const context = readFileSync(join(root, 'PROJECT_CONTEXT.md'), 'utf8')
+  readUiDesign(context, tr)
+  if (interactive) await productQuestions(root, answers, language ?? 'en')
   if (readMarkdownField(context, 'Mode')?.includes('upstream-starter'))
     answers.teamProcess ??= DEFAULT_TEAM_PROCESS
   validateAnswers(answers, language)

@@ -1,8 +1,10 @@
 import path from 'node:path'
 import { readPngDimensions, EngineError } from './actions.mjs'
 import { WORKFLOW_MODES, THEME_MODES, THEME_PERSISTENCE_MODES } from './brand-config.mjs'
+import { uiDesignModes } from './ui-design.mjs'
 
 const ENUM_ANSWERS = [
+  { key: 'uiDesign', allowed: uiDesignModes, flag: '--ui-design' },
   { key: 'themeAvailability', allowed: ['both', 'light', 'dark'], flag: '--theme-availability' },
   { key: 'routeProgress', allowed: ['on', 'off'], flag: '--route-progress' },
   { key: 'consoleMode', allowed: ['path', 'disabled'], flag: '--console-mode' },

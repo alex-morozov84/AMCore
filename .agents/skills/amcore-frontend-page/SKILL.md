@@ -5,8 +5,8 @@ description: Add or redesign an AMCore page, product card or user journey, or ch
 
 # AMCore frontend pages
 
-Read PROJECT_CONTEXT.md and applicable checkout instructions. For a new or
-substantially changed screen or journey, apply [amcore-ui-design](../amcore-ui-design/SKILL.md)
+Read PROJECT_CONTEXT.md and applicable checkout instructions. For screen changes beyond a
+label or isolated spacing fix, apply [amcore-ui-design](../amcore-ui-design/SKILL.md)
 before development and before showing the result.
 
 When replacing a fork's portal home page, check the [passkey setup suggestion](../../../docs/auth/passkeys.md#keep-the-setup-suggestion-on-your-home-page).
