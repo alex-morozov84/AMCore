@@ -4,6 +4,7 @@ import path from 'node:path'
 import { readMarkdownField } from './actions.mjs'
 import { buildBrandAssetFacts } from './brand-asset-facts.mjs'
 import { productMetadata } from './product-metadata.mjs'
+import { uiDesignField } from './ui-design.mjs'
 import { TEAM_PROCESS_FIELD } from './team-process.mjs'
 import { LOCALE_CATALOGUES, readLocaleSettings } from './settings-files.mjs'
 import { BRAND_PATHS, brandMessagePath } from './brand-ownership.mjs'
@@ -57,6 +58,8 @@ function contextFields(root, answers) {
     upstreamSyncPolicy:
       answers.upstreamSyncPolicy ?? (initial && answers.productSetup ? 'Decide later.' : undefined),
   })
+  const design = uiDesignField(before, answers)
+  if (design) fields.push(design)
   if (initial) {
     fields.unshift({ label: 'Mode', value: '`downstream-product`' })
   }

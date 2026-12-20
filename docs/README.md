@@ -129,6 +129,7 @@ It covers repository choice, release support, merge delivery and recovery.
 - [Frontend architecture & conventions](frontend/architecture-and-conventions.md).
 - [Frontend search](frontend/search/README.md).
 - [Boundaries & guardrails](frontend/fsd-boundaries-and-guardrails.md).
+- [Choose standard AMCore or Impeccable for screen design](frontend/ui-design.md).
 - [Brand, theme, and design tokens](frontend/brand-theme-and-tokens.md).
 - [Shared UI & shadcn](frontend/shared-ui-and-shadcn.md).
 - [i18n & error localization](frontend/i18n-and-errors.md).

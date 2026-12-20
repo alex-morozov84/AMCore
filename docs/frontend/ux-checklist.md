@@ -3,6 +3,8 @@
 Design for a person who has not read the source or discussed the task with you.
 A working API and passing tests do not prove that the interface is understandable.
 
+In a product, check the [selected workflow](ui-design.md) and required steps first.
+
 For a new or materially changed journey, apply these checks before implementation
 and again before the owner preview:
 
