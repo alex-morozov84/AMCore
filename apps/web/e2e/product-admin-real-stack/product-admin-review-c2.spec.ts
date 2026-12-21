@@ -37,10 +37,7 @@ for (const surface of ['site', 'admin'] as const) {
         const errorReads: Promise<void>[] = []
         const captureError = (request: Request) => {
           const previous = request.redirectedFrom()
-          if (
-            (previous && new URL(previous.url()).pathname === callback) ||
-            (surface === 'site' && new URL(request.url()).pathname === productPath('/login'))
-          )
+          if (previous && new URL(previous.url()).pathname === callback)
             errorReads.push(
               request.allHeaders().then((headers) => {
                 errorReferrers.push(headers.referer)
@@ -48,12 +45,33 @@ for (const surface of ['site', 'admin'] as const) {
             )
         }
         page.on('request', captureError)
-        // A controlled callback error is a real browser navigation, without a real grant.
-        await page.goto(`${origin}${callback}?code=review-invalid&state=review-invalid`)
-        if (surface === 'site') {
-          await page.evaluate((login) => location.assign(login), productPath('/login'))
-          await page.waitForURL(productPath('/login'))
+        // Exercise the real callback method without any provider grant.
+        if (provider === 'apple') {
+          await page.goto(`${origin}${productPath('/login')}`)
+          await page.evaluate((action) => {
+            const form = document.createElement('form')
+            form.method = 'POST'
+            form.action = action
+            for (const name of ['code', 'state']) {
+              const input = document.createElement('input')
+              input.type = 'hidden'
+              input.name = name
+              input.value = 'review-invalid'
+              form.append(input)
+            }
+            document.body.append(form)
+            form.submit()
+          }, callback)
+        } else {
+          await page.goto(`${origin}${callback}?code=review-invalid&state=review-invalid`)
         }
+        await page.waitForURL(
+          (url) =>
+            url.origin === origin &&
+            url.pathname === productPath('/login') &&
+            url.searchParams.get('oauthError') === 'OAUTH_STATE_INVALID',
+          { timeout: 15000 }
+        )
         await Promise.all(errorReads)
         expect(errorReferrers).toEqual([undefined])
         page.off('request', captureError)

@@ -25,7 +25,7 @@ export async function passkeySignIn(
   try {
     const attemptId = await startBrowserSignIn(
       base,
-      conditional ? undefined : (entry ?? { entryId: crypto.randomUUID() }),
+      { ...entry, intent: conditional ? 'passive' : 'sign-in' },
       signal
     )
     const headers = { 'x-amcore-login-attempt': attemptId }

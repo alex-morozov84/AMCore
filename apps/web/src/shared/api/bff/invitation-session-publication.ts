@@ -49,7 +49,8 @@ for _, flow in ipairs(next.flows) do
       and handoff.confirmed == false then matched = true end
   end
 end
-if not matched then return 0 end
+if not matched or (session.entry.browser and not session.entry.idleExpiresAt)
+  or (session.entry.idleExpiresAt and session.entry.idleExpiresAt <= now) then return 0 end
 if session.oauth then
   local carrierRaw = redis.call('GET', KEYS[4])
   if not carrierRaw then return 0 end
@@ -76,7 +77,11 @@ if session.oauth then
   carrier.backendSessionId = session.oauth.backendSessionId
   redis.call('SET', KEYS[4], cjson.encode(carrier), 'PXAT', carrier.expiresAt)
 end
-redis.call('SET', KEYS[3], cjson.encode(session.entry), 'EX', ARGV[4])
+if session.entry.idleExpiresAt then
+  redis.call('SET', KEYS[3], cjson.encode(session.entry), 'PXAT', session.entry.idleExpiresAt)
+else
+  redis.call('SET', KEYS[3], cjson.encode(session.entry), 'EX', ARGV[4])
+end
 redis.call('SET', KEYS[1], ARGV[2], 'PXAT', current.expiresAt)
 redis.call('DEL', KEYS[2])
 return 1

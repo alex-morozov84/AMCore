@@ -203,6 +203,10 @@ invitation endpoints. Repeating the same auth attempt never issues another sessi
 
 ## Browser BFF contract
 
+Open the original invitation again when the previous browser session has ended.
+A new invitation can start without the previous account. An already started
+invitation still requires its own recipient and session checks.
+
 Browser paths use `/api`, not the direct API `/api/v1`. Use the public typed
 clients rather than manually duplicating schemas. A flow binding is
 `{flowId,flowRevision,sessionBinding}`; IDs/revisions select state but are not

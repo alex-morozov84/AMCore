@@ -11,4 +11,20 @@ export { injectWebhookSecrets } from './webhook-secrets.js'
 export function crossFieldRules(env: EnvResolved, ctx: RefinementCtx): void {
   providerRules(env, ctx)
   resourceRules(env, ctx)
+  for (const prefix of ['BROWSER_SESSION', 'PLATFORM_SESSION'] as const) {
+    const idle = `${prefix}_IDLE_MINUTES` as const
+    const access = `${prefix}_ACCESS_SECONDS` as const
+    if (env[access] >= env[idle] * 60)
+      ctx.addIssue({
+        code: 'custom',
+        path: [access],
+        message: 'Access token lifetime must be shorter than the session idle window',
+      })
+    if (env[idle] > env[`${prefix}_MAX_DAYS`] * 1440)
+      ctx.addIssue({
+        code: 'custom',
+        path: [idle],
+        message: 'Session idle window must fit within the maximum lifetime',
+      })
+  }
 }

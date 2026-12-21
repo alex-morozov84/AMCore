@@ -92,6 +92,11 @@ path shares the website session; website logout also logs out that Console.
 
 The same person can use the same account or different accounts across hosts.
 This does not create a second password or duplicate organization membership.
+Both placement modes use the server's
+[browser session policy](../auth/sessions.md#browser-session-lifetimes).
+An organization administrator uses the ordinary profile. A platform
+super administrator uses the platform profile on every surface.
+
 Password reset revokes every backend session of that account. **Revoke other
 sessions** keeps only the current backend session and revokes that account's
 other sessions, including website, staff and Console sessions. Sessions belonging

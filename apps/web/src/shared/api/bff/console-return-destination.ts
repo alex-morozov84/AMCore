@@ -1,7 +1,6 @@
 import { getConsoleOverviewHref } from '@/shared/lib/console-public-href'
 
 import type { BrowserAuthPublication } from './browser-auth-attempt'
-import { changedBrowserContext } from './browser-binding.server'
 import { callLogoutReceipt, canonicalConsoleReturn, loadReturnEntry } from './console-return-entry'
 import type { ProductWebContext } from './product-web-context.server'
 import type { VaultEntry } from './session-vault.types'
@@ -25,7 +24,6 @@ export async function confirmedConsoleReturn(
   const outcome = await callLogoutReceipt(request, context, retained, 'logout-result').catch(
     () => null
   )
-  if (outcome?.state === 'superseded') throw changedBrowserContext()
   if (
     !outcome ||
     outcome.state !== 'published' ||

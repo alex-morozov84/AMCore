@@ -5,13 +5,16 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { authApi } from '@/shared/api/auth-api'
+import * as authModule from '@/shared/api/auth-api'
 import { ApiNetworkError, ApiRequestError } from '@/shared/api/http-client'
 
 import { registerFormMessages as enMessages } from './register-form-test-messages'
 import { RegisterForm } from './RegisterForm'
 
-vi.mock('@/shared/api/auth-api', () => ({ authApi: { register: vi.fn() } }))
+vi.mock('@/shared/api/auth-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof authModule>()),
+  authApi: { register: vi.fn() },
+}))
 vi.mock('@/shared/lib/route-progress/use-route-progress-router', () => ({
   useRouteProgressRouter: () => ({ push: vi.fn() }),
 }))
@@ -30,6 +33,8 @@ vi.mock('@/shared/ui/route-progress-link', () => ({
     </a>
   ),
 }))
+
+const { authApi } = authModule
 
 const failure = (status: number, errorCode?: string) =>
   new ApiRequestError(status, {

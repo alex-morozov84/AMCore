@@ -15,6 +15,7 @@ export interface VaultRecord {
   accessToken: string
   /** Epoch milliseconds. */
   accessTokenExpiresAt: number
+  idleExpiresAt?: number
   userSnapshot: UserResponse
   /** Presentation hint from the originating portal flow. Carries no authority. */
   passwordSignIn?: true
@@ -78,6 +79,7 @@ export interface VaultLock {
 export interface UpstreamRefreshResult {
   accessToken: string
   accessTokenExpiresAt: number
+  idleExpiresAt?: number
   refreshToken: string
 }
 

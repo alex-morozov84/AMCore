@@ -122,6 +122,10 @@ export async function runRefreshOwner<TRecord extends VaultRecord>(
       return deps.upstreamRefresh(current.refreshToken, controller.signal, current.browser)
     })
     rotated = true
+    if (current.idleExpiresAt !== undefined && result.idleExpiresAt === undefined)
+      throw new UpstreamRotationUnprovenError(
+        new TypeError('Session rotation lost its idle deadline')
+      )
     const next = { ...current, ...result } as TRecord
     await step(() => deps.verifyBinding(next, probe()))
     return await publish(sessionId, current, next, deps, {

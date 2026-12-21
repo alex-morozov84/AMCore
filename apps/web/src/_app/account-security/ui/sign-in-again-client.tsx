@@ -5,7 +5,12 @@ import { useTranslations } from 'next-intl'
 import { type CatalogueLocale, productAdminPath } from '@amcore/shared'
 
 import { LoginForm } from '@/features/auth-login'
-import { type AuthActionBase, authActions, PendingBrowserFlowError } from '@/shared/api/auth-api'
+import {
+  type AuthActionBase,
+  authActions,
+  BrowserPreparationChangedError,
+  PendingBrowserFlowError,
+} from '@/shared/api/auth-api'
 import { getErrorCode, getErrorStatus } from '@/shared/api/errors'
 import { usePasskeyFeature } from '@/shared/lib/passkey-feature'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
@@ -21,14 +26,12 @@ export interface SignInAgainPlacement {
 }
 export function SignInAgainClient({
   placement,
-  entryId,
   returnEntryId,
   locale,
   passkeys = false,
   passkeyRecovery = false,
 }: {
   placement: SignInAgainPlacement
-  entryId: string
   returnEntryId?: string
   locale: CatalogueLocale
   passkeys?: boolean
@@ -55,7 +58,6 @@ export function SignInAgainClient({
     }
   }, [])
   const entry = {
-    entryId,
     locale,
     entryKind: placement.entryKind,
     returnEntryId,
@@ -68,7 +70,9 @@ export function SignInAgainClient({
       if (
         returnEntryId &&
         active.current &&
-        (getErrorCode(error) === 'AUTH_CONTEXT_CHANGED' || getErrorStatus(error) === 503)
+        (error instanceof BrowserPreparationChangedError ||
+          getErrorCode(error) === 'AUTH_CONTEXT_CHANGED' ||
+          getErrorStatus(error) === 503)
       )
         setReturnFailed(true)
       if (error instanceof PendingBrowserFlowError && active.current)

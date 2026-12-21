@@ -3,9 +3,10 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { registerSchema } from '@amcore/shared'
 
+import { startBrowserSignIn } from '@/shared/api/auth-api'
 import { apiClient } from '@/shared/api/http-client'
 import { useFormMutation, useLocalizedForm } from '@/shared/hooks'
-import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
+import { BrowserPreparationNotice } from '@/shared/ui/active-browser-session'
 import { Button } from '@/shared/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/shared/ui/form'
 import { Input } from '@/shared/ui/input'
@@ -19,8 +20,13 @@ export function PasskeySignup() {
   const request = useFormMutation({
     setError: form.setError,
     retry: false,
-    mutationFn: (input: { email: string; name?: string }) =>
-      apiClient.post('/auth/passkeys', { action: 'requestSignup', input: { ...input, locale } }),
+    mutationFn: async (input: { email: string; name?: string }) => {
+      await startBrowserSignIn('/auth', { intent: 'register' })
+      return apiClient.post('/auth/passkeys', {
+        action: 'requestSignup',
+        input: { ...input, locale },
+      })
+    },
   })
 
   if (request.isSuccess) return <p role="status">{t('checkEmail')}</p>
@@ -34,7 +40,7 @@ export function PasskeySignup() {
           if (!request.isPending) request.mutate(data)
         })}
       >
-        <ApiErrorAlert error={request.error} />
+        <BrowserPreparationNotice error={request.error} registration />
         <p className="text-sm text-muted-foreground">{t('signupEmailNext')}</p>
         <FormField
           control={form.control}

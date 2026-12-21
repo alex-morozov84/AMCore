@@ -22,7 +22,6 @@ import { SessionVaultUnavailableError } from './errors'
 import type { ProductWebContext } from './product-web-context.server'
 import type { VaultRecord } from './session-vault.types'
 import { sharedRedis } from './shared-redis'
-import { VAULT_TTL_SECONDS } from './vault-constants'
 
 import 'server-only'
 
@@ -43,6 +42,8 @@ const base = z
     expiresAt: z.number().int().positive(),
     cancelled: z.boolean().optional(),
     passwordSignIn: z.literal(true).optional(),
+    intent: z.enum(['sign-in', 'register', 'recover', 'invitation', 'passive']).optional(),
+    standaloneSignIn: z.literal(true).optional(),
     consoleEntry: z
       .object({ locale: z.enum(SERVED_LOCALES), proof: browserReturnProofSchema.optional() })
       .strict()
@@ -89,7 +90,7 @@ const staged = flow
   .extend({
     state: z.enum(['staged', 'published']),
     vaultId: credential,
-    sidExpiresAt: z.iso.datetime().optional(),
+    sidExpiresAt: z.iso.datetime(),
     receipt: credential.nullable(),
     familyId: z.string().min(1).max(128),
     securityVersion: z.number().int().nonnegative(),
@@ -127,7 +128,7 @@ function anchorHash(anchor: string): string {
 }
 function attemptKey(handle: string, context: ProductWebContext): string {
   if (!/^[A-Za-z0-9_-]{43}$/.test(handle)) throw changedBrowserContext()
-  return `${context.namespace}:auth-attempt:${createHash('sha256').update(handle).digest('hex')}`
+  return `${context.namespace}:auth-attempt:v3:${createHash('sha256').update(handle).digest('hex')}`
 }
 async function storage<T>(work: () => Promise<T>): Promise<T> {
   try {
@@ -145,7 +146,8 @@ export async function createBrowserAuthAttempt(
   invitation?: InvitedBrowserAttempt,
   identity?: { handle: string; id: string },
   consoleEntry?: BrowserAuthAttempt['consoleEntry'],
-  initialSession?: string | null
+  initialSession?: string | null,
+  intent?: BrowserAuthAttempt['intent']
 ) {
   const handle = identity
     ? credential.parse(identity.handle)
@@ -155,6 +157,7 @@ export async function createBrowserAuthAttempt(
     version: 1,
     state: 'ready',
     ...(invitation ? { invitation } : {}),
+    ...(intent ? { intent } : {}),
     origin: context.origin,
     audience: context.audience,
     anchorHash: anchorHash(anchor),
@@ -302,7 +305,8 @@ if #KEYS == 2 then
   if entry.audience ~= next.audience or entry.browser.contextId ~= next.browser.contextId
     or entry.browser.generation ~= next.browser.generation or entry.browser.familyId ~= next.familyId
     or entry.browser.securityVersion ~= next.securityVersion then return 0 end
-  redis.call('SET', KEYS[2], ARGV[3], 'EX', ARGV[4])
+  if not entry.idleExpiresAt or entry.idleExpiresAt <= now then return 0 end
+  redis.call('SET', KEYS[2], ARGV[3], 'PXAT', entry.idleExpiresAt)
 end
 redis.call('SET', KEYS[1], ARGV[2], 'PXAT', next.expiresAt)
 return 1
@@ -368,6 +372,7 @@ export async function retainSetupSuccessor(
   const next: BrowserAuthFlow = {
     ...current,
     sourceFingerprint: undefined,
+    standaloneSignIn: undefined,
     expiresAt,
     browser: successor.browser,
     completionId: randomUUID(),
@@ -411,7 +416,6 @@ async function writeBrowserAuthAttempt(
         String(current.version),
         JSON.stringify(parsed),
         entry ? JSON.stringify({ ...entry, version: 1 }) : '',
-        String(VAULT_TTL_SECONDS),
       ],
     })
   )

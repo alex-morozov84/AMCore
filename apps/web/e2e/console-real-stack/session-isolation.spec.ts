@@ -124,10 +124,13 @@ test('host MFA reentry retires target reads across browser history and a confirm
     ignoreHTTPSErrors: true,
   })
   const page = await operator.newPage()
-  const signIn = async () => {
+  const submitCredentials = async () => {
     await page.getByLabel(messages.console.loginEmail, { exact: true }).fill(email)
     await page.getByLabel(messages.console.loginPassword, { exact: true }).fill('Test1234Secure')
     await page.getByRole('button', { name: messages.console.signIn, exact: true }).click()
+  }
+  const signIn = async () => {
+    await submitCredentials()
     await completeMfaSignIn(page, email)
     await expect(page).toHaveURL(
       (url) => url.origin === standTarget.origins.console && isProductHome(url)
@@ -186,6 +189,15 @@ test('host MFA reentry retires target reads across browser history and a confirm
     expect(
       await page.evaluate(() => (window as unknown as Record<string, unknown>).__t093Document)
     ).toBe('retained')
+    await submitCredentials()
+    await expect(
+      page.getByRole('link', { name: messages.auth.activeSessionContinue, exact: true })
+    ).toBeVisible()
+    expect((await sessionFamily()) === firstFamily).toBe(true)
+    await page
+      .getByRole('button', { name: messages.auth.activeSessionSignOut, exact: true })
+      .click()
+    await expect(page.getByRole('status')).toHaveText(messages.auth.activeSessionSignedOut)
     await signIn()
     const secondFamily = await sessionFamily()
     // Never expose the cookie or family identities in assertion output.

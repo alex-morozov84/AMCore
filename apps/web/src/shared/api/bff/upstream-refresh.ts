@@ -93,8 +93,14 @@ export function createUpstreamRefresh(
       })
     }
 
+    const idleHeader = response.headers.get('x-amcore-session-idle-expires-at')
+    const idleExpiresAt = idleHeader === null ? undefined : Date.parse(idleHeader)
+    if (idleExpiresAt !== undefined && !Number.isSafeInteger(idleExpiresAt))
+      throw new UpstreamRotationUnprovenError(new TypeError('Invalid session idle deadline'))
+
     return {
       accessToken,
+      ...(idleExpiresAt !== undefined && { idleExpiresAt }),
       accessTokenExpiresAt,
       refreshToken: rotatedRefreshToken,
     }

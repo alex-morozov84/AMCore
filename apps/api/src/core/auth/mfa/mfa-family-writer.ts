@@ -1,10 +1,6 @@
 import { randomBytes } from 'node:crypto'
 
-import {
-  type BrowserAudience,
-  PRODUCT_BROWSER_BINDING_LIFETIME_MS,
-  PRODUCT_BROWSER_SESSION_LIFETIME_MS,
-} from '@amcore/shared'
+import type { BrowserAudience } from '@amcore/shared'
 
 import type { BrowserAuthContext, MfaFlow, Prisma, User } from '../../../generated/prisma/client.js'
 import type { PasskeyProofReference } from '../passkeys/passkey-policy.js'
@@ -45,6 +41,7 @@ export interface IssuedFamilyCredentials {
   receipt: string | null
   publication: PublicationRecord
   sidExpiresAt?: string
+  idleExpiresAt?: string
 }
 
 /** Caller has checked current authority/proofs and holds ordered locks. No plaintext enters durable results. */
@@ -54,6 +51,11 @@ export async function writeFamily(
   tokens: TokenService
 ): Promise<IssuedFamilyCredentials> {
   const { flow, user, context, mfa } = plan
+  const deadlines = context
+    ? tokens.browserSessionDeadlines(user.systemRole, await mfaDatabaseClock(tx))
+    : null
+  const absoluteUntil = deadlines?.absoluteUntil ?? null
+  const expiresAt = deadlines?.expiresAt ?? plan.expiresAt
   const refreshToken = tokens.generateRefreshToken()
   const receipt = mfa ? mfaCredential() : null
   const pending = !!context || !!mfa
@@ -82,7 +84,8 @@ export async function writeFamily(
       receiptHash: publicationSecretHash('receipt', receipt),
       browserContextId: context?.id ?? null,
       publicationGeneration: context?.generation ?? null,
-      expiresAt: plan.expiresAt,
+      absoluteUntil,
+      expiresAt,
     },
   })
   const session = await tx.session.create({
@@ -90,7 +93,7 @@ export async function writeFamily(
       userId: user.id,
       familyId: family.id,
       refreshToken: tokens.hashRefreshToken(refreshToken),
-      expiresAt: plan.expiresAt,
+      expiresAt,
       lastAuthAt: plan.primaryAt,
       userAgent: plan.userAgent,
       ipAddress: plan.ipAddress,
@@ -146,7 +149,7 @@ export async function writeFamily(
       where: { id: context.id },
       data: {
         stagedBindingHash: plan.vaultHash,
-        expiresAt: new Date(Math.max(context.expiresAt.getTime(), plan.expiresAt.getTime())),
+        expiresAt: new Date(Math.max(context.expiresAt.getTime(), absoluteUntil!.getTime())),
       },
     })
   const accessToken = await issueFamilyAccessToken(tx, tokens, {
@@ -158,15 +161,15 @@ export async function writeFamily(
     securityVersion: plan.securityVersion,
     ...(context && { browserBound: true as const }),
   })
-  const sidExpiresAt =
-    context && plan.audience === 'product'
-      ? new Date(
-          Math.min(
-            plan.expiresAt.getTime(),
-            family.createdAt.getTime() + PRODUCT_BROWSER_SESSION_LIFETIME_MS,
-            context.createdAt.getTime() + PRODUCT_BROWSER_BINDING_LIFETIME_MS
-          )
-        ).toISOString()
-      : undefined
-  return { kind: 'credentials', accessToken, refreshToken, receipt, publication, sidExpiresAt }
+  return {
+    kind: 'credentials',
+    accessToken,
+    refreshToken,
+    receipt,
+    publication,
+    ...(absoluteUntil && {
+      sidExpiresAt: absoluteUntil.toISOString(),
+      idleExpiresAt: expiresAt.toISOString(),
+    }),
+  }
 }

@@ -44,7 +44,7 @@ export const invitationHandlers = {
     flowRequest(request, id, async (deps) => {
       const snapshot = await captureInvitationRequest(request, id, deps, true)
       if (snapshot.flow.state !== 'active' || !deps.webContext) throw invitationFlowChanged()
-      return handleBrowserBootstrap(request, deps.webContext)
+      return handleBrowserBootstrap(request, deps.webContext, 'invitation')
     }),
   context: (request: Request, id: string) =>
     flowRequest(request, id, (deps) => invitationReadHandler(request, id, 'context', deps)),

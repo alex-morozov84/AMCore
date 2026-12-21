@@ -10,10 +10,15 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslations } from 'next-intl'
-import { useQueryClient } from '@tanstack/react-query'
+import { CancelledError, useQueryClient } from '@tanstack/react-query'
 
 import { ApiRequestError, authApi } from '@/shared/api'
-import { currentUserKey, publishCurrentUser, queryOwner } from '@/shared/api/query-session'
+import {
+  captureQuerySession,
+  currentUserKey,
+  publishCurrentUser,
+  queryOwner,
+} from '@/shared/api/query-session'
 import { readSessionChange, subscribeToSessionChange } from '@/shared/api/session-change'
 import { readSession, sessionReadLimited } from '@/shared/api/session-read'
 import { SessionReadScope } from '@/shared/api/session-read-scope'
@@ -57,8 +62,8 @@ export function PortalSessionBoundary({
       pending = controller
       const current = () => !controller.signal.aborted && marker === readSessionChange()
 
-      if (!(await publishCurrentUser(client, { user: null }, current))) return
       try {
+        if (!(await publishCurrentUser(client, { user: null }, current))) return
         const envelope = await readSession(controller.signal, authApi.getMe)
         if (!current()) return
         if (!queryOwner(envelope)) return endSession()
@@ -80,6 +85,8 @@ export function PortalSessionBoundary({
           setLimited(getSessionConfirmation(client))
           setState('failed')
         }
+      } finally {
+        if (pending === controller) pending = undefined
       }
     }
 
@@ -111,7 +118,18 @@ export function PortalSessionBoundary({
     }
 
     retry.current = () => check(true)
-    const unsubscribe = subscribeToSessionChange(check)
+    const unsubscribe = subscribeToSessionChange((returning) => {
+      if (returning && observed !== undefined && readSessionChange() === observed) {
+        if (!pending && !getSessionConfirmation(client)) {
+          void client.refetchQueries(
+            { queryKey: currentUserKey, exact: true, type: 'active' },
+            { cancelRefetch: false }
+          )
+        }
+        return
+      }
+      check()
+    })
     const cached = client.getQueryState(currentUserKey)
     const refusal = getSessionConfirmation(client)
     if (refusal) {
@@ -133,11 +151,28 @@ export function PortalSessionBoundary({
 
   if (state === 'ready') {
     const scope = {
-      endSession,
-      read: (signal: AbortSignal) =>
-        client.getQueryData(currentUserKey) === undefined
-          ? readSession(signal, authApi.getMe)
-          : authApi.getMe(signal),
+      read: async (signal: AbortSignal) => {
+        const marker = readSessionChange()
+        const previous = client.getQueryData(currentUserKey)
+        const query = captureQuerySession(client).query
+        const current = () =>
+          !signal.aborted &&
+          marker === readSessionChange() &&
+          query === captureQuerySession(client).query &&
+          previous === client.getQueryData(currentUserKey)
+        try {
+          const result = await (previous === undefined
+            ? readSession(signal, authApi.getMe)
+            : authApi.getMe(signal))
+          if (!current()) throw new CancelledError({ silent: true })
+          if (!queryOwner(result)) endSession()
+          return result
+        } catch (error) {
+          if (!current()) throw new CancelledError({ silent: true })
+          if (error instanceof ApiRequestError && error.status === 401) endSession()
+          throw error
+        }
+      },
       canRead: () => !sessionReadLimited(client),
     }
     return <SessionReadScope value={scope}>{children}</SessionReadScope>

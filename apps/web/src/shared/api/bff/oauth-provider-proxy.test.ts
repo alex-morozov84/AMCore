@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE, localizedFrontendUrl, productAdminPath } from '@amcore/
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { prepareBrowserAuthAttempt } from './browser-bootstrap-handler'
+import { ContextRequestError } from './context-errors'
 import { SessionVaultUnavailableError } from './errors'
 import { cancelInvitedOAuthForOrdinaryStart } from './invitation-auth-lifecycle'
 import { proxyOAuthAuthorize, proxyOAuthCallback } from './oauth-provider-proxy'
@@ -107,6 +108,35 @@ describe('proxyOAuthAuthorize', () => {
     )
   })
 
+  it.each([
+    [{ kind: 'session_active' }, '/dashboard', null],
+    [{ kind: 'resume_required', flowBinding: 'pending' }, '/mfa', 'pending'],
+  ] as const)(
+    'uses the existing browser entry for %j before contacting the provider',
+    async (outcome, path, flow) => {
+      vi.mocked(prepareBrowserAuthAttempt).mockResolvedValueOnce(NextResponse.json(outcome))
+      const provider = vi.fn()
+      vi.stubGlobal('fetch', provider)
+      const request = new Request(
+        `${context.origin}/api/auth/oauth/google?locale=${DEFAULT_LOCALE}`,
+        {
+          headers: { 'sec-fetch-site': 'same-origin' },
+        }
+      )
+      const response = await proxyOAuthAuthorize(request, 'google', {
+        ...context,
+        entryPath: '/dashboard',
+      })
+
+      const expected = new URL(localizedFrontendUrl(context.origin, DEFAULT_LOCALE, path))
+      if (flow) expected.searchParams.set('flow', flow)
+      expect(response.status).toBe(303)
+      expect(response.headers.get('location')).toBe(expected.href)
+      expect(response.headers.has('set-cookie')).toBe(false)
+      expect(provider).not.toHaveBeenCalled()
+    }
+  )
+
   it('redirects an admin OAuth start to login if Redis is unavailable', async () => {
     vi.mocked(prepareBrowserAuthAttempt).mockRejectedValueOnce(
       new SessionVaultUnavailableError(undefined)
@@ -130,6 +160,69 @@ describe('proxyOAuthAuthorize', () => {
     expect(response.status).toBe(303)
     expect(response.headers.get('location')).toBe(expected.href)
     expect(provider).not.toHaveBeenCalled()
+  })
+
+  it.each(['site', 'admin'] as const)(
+    'returns to the %s login form after OAuth start throttling or a callback outage',
+    async (frontend) => {
+      const current = {
+        ...context,
+        frontend,
+        loginPath: frontend === 'site' ? '/login' : productAdminPath('/login'),
+      }
+      const root = frontend === 'site' ? '/api/auth' : '/api/product-admin/auth'
+      const authorize = new Request(`${current.origin}${root}/oauth/google?locale=ru`, {
+        headers: { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'document' },
+      })
+      const callback = new Request(`${current.origin}${root}/oauth/google/callback`, {
+        headers: { cookie: 'NEXT_LOCALE=ru' },
+      })
+      vi.mocked(prepareBrowserAuthAttempt).mockRejectedValueOnce(
+        new ContextRequestError(429, 'RATE_LIMIT_EXCEEDED', 30)
+      )
+      const backend = vi
+        .fn()
+        .mockResolvedValue(Response.json({ errorCode: 'SERVICE_UNAVAILABLE' }, { status: 503 }))
+      vi.stubGlobal('fetch', backend)
+      const started = await proxyOAuthAuthorize(authorize, 'google', current)
+      expect(backend).not.toHaveBeenCalled()
+      expect(started.headers.get('retry-after')).toBe('30')
+      const returned = await proxyOAuthCallback(callback, 'google', current)
+      expect(backend).toHaveBeenCalledOnce()
+      const expected = new URL(localizedFrontendUrl(current.origin, 'ru', current.loginPath))
+      expected.searchParams.set('oauthError', 'OAUTH_PROVIDER_ERROR')
+      for (const response of [started, returned]) {
+        expect(response.status).toBe(303)
+        expect(response.headers.get('location')).toBe(expected.href)
+        expect(response.headers.has('set-cookie')).toBe(false)
+        expect(await response.text()).toBe('')
+      }
+    }
+  )
+
+  it('keeps an invalid admin callback distinct from a temporary provider outage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(Response.json({ errorCode: 'OAUTH_STATE_INVALID' }, { status: 401 }))
+    )
+    const request = new Request(`${context.origin}/api/product-admin/auth/oauth/apple/callback`, {
+      method: 'POST',
+    })
+    const response = await proxyOAuthCallback(request, 'apple', {
+      ...context,
+      frontend: 'admin',
+      loginPath: productAdminPath('/login'),
+    })
+    expect(response.status).toBe(303)
+    expect(new URL(response.headers.get('location')!).searchParams.get('oauthError')).toBe(
+      'OAUTH_STATE_INVALID'
+    )
+    expect(response.headers.getSetCookie()).toEqual([
+      expect.stringContaining('amcore_admin_oauth_state_apple=;'),
+      expect.stringContaining('__Host-amcore_admin_oauth_refresh=;'),
+    ])
   })
 
   it('preserves the query string on the upstream URL', async () => {

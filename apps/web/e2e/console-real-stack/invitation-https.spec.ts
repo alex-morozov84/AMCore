@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createInvitationOperationId, DEFAULT_LOCALE, localizedFrontendUrl } from '@amcore/shared'
 import { type APIResponse, expect, request, test } from '@playwright/test'
 
-import { signInPreparedBrowserAccount, uniqueEmail } from '../real-stack/helpers'
+import { logoutViaApi, signInPreparedBrowserAccount, uniqueEmail } from '../real-stack/helpers'
 import { inviteRecipient, membershipCount } from '../real-stack/invitation-recipient.helpers'
 import { activeTarget } from '../support/managed-target.mjs'
 
@@ -174,6 +174,7 @@ test('HTTPS: established-owner independent tabs and replacement session cannot u
       )
     ).ok()
   ).toBe(true)
+  await logoutViaApi(context.request, target.origins.product)
   expect(
     (await signInPreparedBrowserAccount(context.request, uniqueEmail('https-replacement'))).status()
   ).toBe(200)

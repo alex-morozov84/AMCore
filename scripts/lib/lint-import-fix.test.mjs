@@ -36,6 +36,7 @@ test('paired fixes preserve mixed import kinds and DI, are byte-idempotent and t
     path.join(web, `${id}-support.ts`),
     path.join(web, `${id}-effect.ts`),
     path.join(api, `${id}.ts`),
+    path.join(api, `${id}-dependency.ts`),
   ]
   const config = path.join(ROOT, 'apps/api', `.lint-import-${randomUUID()}.json`)
   try {
@@ -49,9 +50,10 @@ test('paired fixes preserve mixed import kinds and DI, are byte-idempotent and t
       files[0],
       `import { Shape, runtime, type Mixed } from './${id}-support'\nimport type { Explicit } from './${id}-support'\nimport './${id}-effect'\nexport const mixed: Mixed = { value: runtime }; export const result: Shape = { value: runtime }; export const explicit: Explicit = result\n`
     )
+    writeFileSync(files[4], 'export class FixtureDependency { readonly value = 1 }\n')
     writeFileSync(
       files[3],
-      "import { EnvService } from './env/env.service'\nimport { Injectable } from '@nestjs/common'\n@Injectable()\nexport class Example { constructor(readonly env: EnvService) {} }\n"
+      `import { FixtureDependency } from './${id}-dependency'\nimport { Injectable } from '@nestjs/common'\n@Injectable()\nexport class Example { constructor(readonly dependency: FixtureDependency) {} }\n`
     )
     const originals = [files[0], files[3]].map((file) => readFileSync(file))
     for (const [scope, file] of [
@@ -80,7 +82,7 @@ test('paired fixes preserve mixed import kinds and DI, are byte-idempotent and t
     assert.ok(kinds.some((item) => item.module === `./${id}-effect` && item.kind === 'side-effect'))
     assert.ok(
       importKinds(first[1].toString(), files[3]).some(
-        (item) => item.name === 'EnvService' && item.kind === 'value'
+        (item) => item.name === 'FixtureDependency' && item.kind === 'value'
       )
     )
     for (const [index, scope] of ['web', 'api'].entries()) {

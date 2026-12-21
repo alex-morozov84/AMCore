@@ -54,9 +54,8 @@ export const test = proxyTest.extend<{
       await page.route('**/api/auth/browser-context', (route) => {
         expect(route.request().method()).toBe('POST')
         const payload = route.request().postDataJSON()
-        if (payload.passwordStart === true)
-          expect(payload).toEqual({ passwordStart: true, entryId: expect.any(String) })
-        else expect(payload).toEqual({})
+        expect(['sign-in', 'register', 'passive']).toContain(payload.intent)
+        expect(payload).toEqual({ intent: payload.intent })
         return route.fulfill({
           status: 200,
           contentType: 'application/json',

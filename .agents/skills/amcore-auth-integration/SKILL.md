@@ -13,6 +13,7 @@ JWT/OAuth example or fetch upstream main as the product's rules.
 ## Select the protocol owner
 
 - Sign-in, refresh, logout or session ownership: [sessions](../../../docs/auth/sessions.md).
+- Session configuration for web and installed PWA: [browser session lifetimes](../../../docs/auth/sessions.md#browser-session-lifetimes). Use the direct API token settings for clients that call the API directly.
 - Passkey sign-in, signup, settings or account recovery: [passkeys](../../../docs/auth/passkeys.md).
 - Portal setup suggestion after password sign-in: [mount and verify it](../../../docs/auth/passkeys.md#keep-the-setup-suggestion-on-your-home-page).
 - Provider, callback or account linking: [OAuth](../../../docs/auth/oauth.md).
@@ -26,20 +27,29 @@ Read the relevant current section before implementing or revising that flow.
 A successful identity callback, partial response or prepared credential is not
 necessarily a published session or consent to organization membership.
 
+For a new browser sign-in method, follow the
+[passkey integration example](../../../docs/auth/sessions.md#add-a-browser-sign-in-method).
+Use the common browser preparation and publication for every new method. Keep
+session recovery, token storage, deadlines, refresh and exact cancellation in
+their existing owners.
+
 ## Preserve the important boundaries
 
-1. Distinguish browser, native client, operator and recipient responsibilities.
+1. Use the common browser preparation and publication for each sign-in method.
+   Supply one explicit intent. Keep method-specific proof and recipient checks
+   in their existing owners. Preserve live sessions when preparing new entries.
+2. Distinguish browser, native client, operator and recipient responsibilities.
    Preserve server-selected context, Origin/cookie/nonce binding and the current
    session family; a user ID alone is not a session boundary.
-2. Distinguish complete authentication, restricted continuation and unknown result.
+3. Distinguish complete authentication, restricted continuation and unknown result.
    Use the current flow's observation/continuation/acknowledgment rules. Do not
    repeat a credential mutation blindly or turn a lost reply into rollback.
-3. Keep required primary and second-factor proofs independent. Follow each
+4. Keep required primary and second-factor proofs independent. Follow each
    operation's accepted primary method in MFA foundation. Use the existing MFA
    flow for every operation that requires two proofs.
-4. Keep session publication, recipient consent and resource authorization separate.
+5. Keep session publication, recipient consent and resource authorization separate.
    Permission-policy changes use authorization-extension, not a login rewrite.
-5. For a provider, verify the existing interface, callback/profile mapping and
+6. For a provider, verify the existing interface, callback/profile mapping and
    security requirements in the owner. Do not assume every provider supports the
    same identity proof or use provider profile data as an authorization grant.
 

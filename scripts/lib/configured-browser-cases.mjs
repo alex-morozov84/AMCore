@@ -23,6 +23,12 @@ function knownInapplicability(reason, settings, existingFixtureCase = false) {
 
 // Recognize the pre-annotation listings on older PR bases during migration.
 const legacyStableIds = {
+  'e2e/real-stack/t148-two-tabs.spec.ts': new Map([
+    [
+      'sign-in-again can renew credentials with a live session near the binding deadline',
+      'sign-in-again-live-session',
+    ],
+  ]),
   'e2e/mocked/login-validation.spec.ts': new Map([
     ['registration hint is localized in Russian', 'registration-password-hint'],
     ['reset hint is localized in Russian and absent without a token', 'reset-password-hint'],

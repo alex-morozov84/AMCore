@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslations } from 'next-intl'
-import { AuthErrorCode, resetPasswordSchema } from '@amcore/shared'
+import { AuthErrorCode, productAdminPath, resetPasswordSchema } from '@amcore/shared'
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser'
 
+import { startBrowserSignIn } from '@/shared/api/auth-api'
 import { getErrorCode } from '@/shared/api/errors'
 import { apiClient } from '@/shared/api/http-client'
 import { useFormMutation, useLocalizedForm } from '@/shared/hooks'
@@ -14,6 +15,7 @@ import {
   supportsPasskeys,
 } from '@/shared/lib/passkey-browser'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
+import { BrowserPreparationNotice } from '@/shared/ui/active-browser-session'
 import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
@@ -80,8 +82,10 @@ export function PasskeyMailCompletion({
           }
         )
       }
-      const bootstrap = await apiClient.post<{ attemptId: string }>(`${base}/browser-context`, {})
-      const headers = { 'x-amcore-login-attempt': bootstrap.attemptId }
+      const attemptId = await startBrowserSignIn(base, {
+        intent: purpose === 'signup' ? 'register' : 'recover',
+      })
+      const headers = { 'x-amcore-login-attempt': attemptId }
       const post = <Response,>(action: string, input: unknown) =>
         apiClient.post<Response>(`${base}/passkeys`, { action, input }, { headers })
       if (command.method === 'password')
@@ -149,7 +153,11 @@ export function PasskeyMailCompletion({
         {cancelled ? (
           <p role="status">{t('tryCreationAgain')}</p>
         ) : (
-          <ApiErrorAlert error={needsSource ? undefined : completion.error} />
+          <BrowserPreparationNotice
+            error={needsSource ? undefined : completion.error}
+            mfaHref={base === '/product-admin/auth' ? productAdminPath('/mfa') : '/mfa'}
+            registration={purpose === 'signup'}
+          />
         )}
         {!token && <p role="alert">{t('invalidLink')}</p>}
         {needsSource && <p role="status">{t('firstPasswordSource')}</p>}

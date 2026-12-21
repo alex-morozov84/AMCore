@@ -14,6 +14,7 @@ import type {
   VerifyEmailInput,
 } from '@amcore/shared'
 
+import { getErrorCode } from './errors'
 import { apiClient } from './http-client'
 
 interface UserEnvelope {
@@ -42,8 +43,23 @@ export class PendingBrowserFlowError extends Error {
   }
 }
 
+export class ActiveBrowserSessionError extends Error {
+  constructor(
+    public readonly base: AuthActionBase | '/console/auth',
+    public readonly contextSession: string
+  ) {
+    super('BROWSER_SESSION_ACTIVE')
+  }
+}
+
+/** The server rejected the neutral preparation before receiving form credentials. */
+export class BrowserPreparationChangedError extends Error {
+  constructor(cause: unknown) {
+    super('BROWSER_PREPARATION_CHANGED', { cause })
+  }
+}
+
 export interface BrowserSignInEntry {
-  entryId: string
   returnEntryId?: string
   entryKind?: 'console'
   locale?: CatalogueLocale
@@ -51,22 +67,34 @@ export interface BrowserSignInEntry {
 
 export async function startBrowserSignIn(
   base: AuthActionBase | '/console/auth',
-  entry?: BrowserSignInEntry & { passwordStart?: true },
+  entry: BrowserSignInEntry & { intent: 'sign-in' | 'register' | 'recover' | 'passive' },
   signal?: AbortSignal
 ): Promise<string> {
-  const bootstrap = await apiClient.post<
-    { attemptId: string } | { kind: 'resume_required'; flowBinding: string }
-  >(`${base}/browser-context`, entry ?? {}, { signal })
-  if ('kind' in bootstrap) throw new PendingBrowserFlowError(bootstrap.flowBinding)
+  const bootstrap = await apiClient
+    .post<
+      | { attemptId: string }
+      | { kind: 'resume_required'; flowBinding: string }
+      | { kind: 'session_active'; contextSession: string }
+    >(`${base}/browser-context`, entry, { signal })
+    .catch((error: unknown) => {
+      if (getErrorCode(error) === 'AUTH_CONTEXT_CHANGED')
+        throw new BrowserPreparationChangedError(error)
+      throw error
+    })
+  if ('kind' in bootstrap) {
+    if (bootstrap.kind === 'session_active')
+      throw new ActiveBrowserSessionError(base, bootstrap.contextSession)
+    throw new PendingBrowserFlowError(bootstrap.flowBinding)
+  }
   return bootstrap.attemptId
 }
 
 async function passwordSignIn(
   base: AuthActionBase,
   data: LoginInput,
-  entry?: BrowserSignInEntry & { passwordStart?: true }
+  entry?: BrowserSignInEntry
 ): Promise<BrowserLoginResponse> {
-  const attemptId = await startBrowserSignIn(base, entry)
+  const attemptId = await startBrowserSignIn(base, { ...entry, intent: 'sign-in' })
   return apiClient.post<BrowserLoginResponse>(`${base}/login`, data, {
     headers: { 'x-amcore-login-attempt': attemptId },
   })
@@ -101,14 +129,13 @@ export function authActions(base: AuthActionBase, entry?: BrowserSignInEntry) {
  */
 export const authApi = {
   register: async (data: RegisterInput): Promise<UserEnvelope> => {
-    const bootstrap = await apiClient.post<{ attemptId: string }>('/auth/browser-context', {})
+    const attemptId = await startBrowserSignIn('/auth', { intent: 'register' })
     return apiClient.post<UserEnvelope>('/auth/register', data, {
-      headers: { 'x-amcore-login-attempt': bootstrap.attemptId },
+      headers: { 'x-amcore-login-attempt': attemptId },
     })
   },
 
-  login: (data: LoginInput): Promise<BrowserLoginResponse> =>
-    passwordSignIn('/auth', data, { entryId: crypto.randomUUID(), passwordStart: true }),
+  login: (data: LoginInput): Promise<BrowserLoginResponse> => passwordSignIn('/auth', data),
 
   logout: (contextSession?: string): Promise<MessageResponse> =>
     apiClient.post<MessageResponse>('/auth/logout', undefined, {

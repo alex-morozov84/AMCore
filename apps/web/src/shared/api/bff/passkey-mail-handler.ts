@@ -76,6 +76,14 @@ export async function handlePasskeyMail(
   if (
     !attempt ||
     attempt.record.state !== 'ready' ||
+    attempt.record.intent !==
+      (action === 'mailOptions' &&
+      typeof input === 'object' &&
+      input &&
+      'purpose' in input &&
+      input.purpose === 'signup'
+        ? 'register'
+        : 'recover') ||
     attempt.record.invitation ||
     request.headers.get('x-amcore-login-attempt') !== attempt.record.id
   )

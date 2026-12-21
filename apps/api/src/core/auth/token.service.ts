@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import { randomBytes } from 'crypto'
 
-import { type SessionAuthorityClaims, type SystemRole } from '@amcore/shared'
+import { type SessionAuthorityClaims, SystemRole } from '@amcore/shared'
 
 import { UnauthorizedException } from '../../common/exceptions/index.js'
 import { EnvService } from '../../env/env.service.js'
@@ -29,7 +29,33 @@ export class TokenService {
 
   /** Generate access token (15 min) */
   generateAccessToken(payload: AccessTokenPayload): string {
-    return this.jwtService.sign(payload)
+    return payload.browserBound
+      ? this.jwtService.sign(payload, {
+          expiresIn: this.browserSessionPolicy(payload.systemRole).accessSeconds,
+        })
+      : this.jwtService.sign(payload)
+  }
+
+  browserSessionPolicy(role: SystemRole): { accessSeconds: number; idleMs: number; maxMs: number } {
+    const prefix = role === SystemRole.SuperAdmin ? 'PLATFORM_SESSION' : 'BROWSER_SESSION'
+    return {
+      accessSeconds: this.env.get(`${prefix}_ACCESS_SECONDS`),
+      idleMs: this.env.get(`${prefix}_IDLE_MINUTES`) * 60_000,
+      maxMs: this.env.get(`${prefix}_MAX_DAYS`) * 86_400_000,
+    }
+  }
+
+  browserSessionDeadlines(
+    role: SystemRole,
+    now: Date,
+    maximum?: Date
+  ): { absoluteUntil: Date; expiresAt: Date } {
+    const policy = this.browserSessionPolicy(role)
+    const absoluteUntil = maximum ?? new Date(now.getTime() + policy.maxMs)
+    return {
+      absoluteUntil,
+      expiresAt: new Date(Math.min(now.getTime() + policy.idleMs, absoluteUntil.getTime())),
+    }
   }
 
   /** Exchange cannot extend the authenticated parent's residual access window. */

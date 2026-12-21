@@ -45,6 +45,9 @@ export async function publishInvitedCredentials(input: {
     accessToken: credentials.data.accessToken,
     refreshToken: credentials.refreshToken,
     accessTokenExpiresAt,
+    ...(input.publication?.idleExpiresAt && {
+      idleExpiresAt: Date.parse(input.publication.idleExpiresAt),
+    }),
     userSnapshot: credentials.data.user,
     version: 1,
   }

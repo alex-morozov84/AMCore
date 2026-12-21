@@ -88,8 +88,10 @@ test('site Apple completion creates one verified identity and preserves first fo
     const cookies = await context.cookies(product)
     const anchor = cookies.find((cookie) => cookie.name === 'amcore_browser_context')
     const sid = cookies.find((cookie) => cookie.name === 'amcore_session')
-    expect(Boolean(anchor && anchor.value !== previousAnchor)).toBe(true)
-    expect((sid?.expires ?? 0) - Date.now() / 1000).toBeGreaterThan(7 * 86400 - 120)
+    expect(Boolean(anchor && anchor.value === previousAnchor)).toBe(true)
+    const sidLifetime = (sid?.expires ?? 0) - Date.now() / 1000
+    expect(sidLifetime).toBeGreaterThan(180 * 86400 - 120)
+    expect(sidLifetime).toBeLessThanOrEqual(180 * 86400)
     expect(accountCounts(email)).toBe('1|1|1')
     expect((await context.cookies(product)).some((cookie) => cookie.name === 'refresh_token')).toBe(
       false
@@ -130,20 +132,30 @@ for (const scenario of [
         surface: 'site',
         scenario,
       })
-      // Preserve the site's existing pre-ticket API-error contract. Admin errors use login redirects.
       const rejected = page.waitForResponse(
         (response) => {
           const url = new URL(response.url())
           return (
             url.origin === product &&
             url.pathname === '/api/auth/oauth/apple/callback' &&
-            response.status() >= 400
+            response.status() === 303
           )
         },
         { timeout: 15000 }
       )
       await startSiteApple(page, product)
-      expect((await rejected).status()).toBeGreaterThanOrEqual(400)
+      const response = await rejected
+      expect(response.headers()['referrer-policy']).toBe('no-referrer')
+      await terminal(
+        page,
+        (url) =>
+          url.origin === product &&
+          url.pathname === productPath('/login') &&
+          url.searchParams.has('oauthError')
+      )
+      await expect(
+        page.getByRole('button', { name: messages.auth.login, exact: true })
+      ).toBeVisible()
       expect(seen()).toBe(true)
       expect((await context.request.get(`${product}/api/auth/me`)).status()).toBe(401)
       expect(accountCounts(email)).toBe(before)

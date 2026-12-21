@@ -14,7 +14,7 @@ import { retirePublishedInvitationFlows } from './invitation-auth-lifecycle'
 import { resumeInvitedBrowserPublication } from './invited-browser-login'
 import { currentFlowView, flowView, stagedEntry } from './mfa-flow-view'
 import type { ProductWebContext } from './product-web-context.server'
-import { publishedSessionCookieOptions } from './published-session-cookie'
+import { deliverPublishedSession } from './published-session-cookie'
 
 import 'server-only'
 
@@ -98,10 +98,6 @@ export async function reconcileBrowserLogin(
   })
   if (settlement) for (const cookie of settlement.cookies.getAll()) response.cookies.set(cookie)
   else
-    response.cookies.set(
-      context.cookieName,
-      record.vaultId,
-      publishedSessionCookieOptions(context, record.sidExpiresAt)
-    )
+    deliverPublishedSession(response, request.headers, context, record.vaultId, record.sidExpiresAt)
   return response
 }

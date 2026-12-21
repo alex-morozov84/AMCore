@@ -159,6 +159,20 @@ export function createBrowserBindingVerifier(source: Headers, expected: BrowserA
   }
 }
 
+export async function browserSessionIsCurrent(
+  entry: VaultRecord,
+  verify: (entry: VaultRecord) => Promise<void>
+): Promise<boolean> {
+  try {
+    await verify(entry)
+    return true
+  } catch (error) {
+    if (error instanceof ContextRequestError && error.errorCode === 'AUTH_CONTEXT_CHANGED')
+      return false
+    throw error
+  }
+}
+
 export function changedBrowserContext(): ContextRequestError {
   return new ContextRequestError(401, 'AUTH_CONTEXT_CHANGED')
 }

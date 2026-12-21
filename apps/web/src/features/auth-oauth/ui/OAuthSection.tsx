@@ -6,6 +6,7 @@ import { buttonVariants } from '@/shared/ui/button'
 interface OAuthSectionProps {
   /** The backend's currently-configured provider list (`getOAuthProviders()`). */
   providers: string[]
+  registration?: boolean
   links?: Partial<Record<'google' | 'github' | 'apple', string>>
 }
 
@@ -26,7 +27,7 @@ interface OAuthSectionProps {
  * entirely (styles only, via the same `buttonVariants` it uses
  * internally) keeps the real `<a>` semantics intact.
  */
-export function OAuthSection({ providers, links }: OAuthSectionProps) {
+export function OAuthSection({ providers, links, registration = false }: OAuthSectionProps) {
   const t = useTranslations('auth')
 
   const choices = links
@@ -52,7 +53,10 @@ export function OAuthSection({ providers, links }: OAuthSectionProps) {
       {choices.map((provider) => (
         <a
           key={provider}
-          href={links?.[provider] ?? '/api/auth/oauth/google'}
+          href={
+            links?.[provider] ??
+            (registration ? '/api/auth/oauth/google?intent=register' : '/api/auth/oauth/google')
+          }
           data-slot="button"
           data-variant="outline"
           data-size="default"

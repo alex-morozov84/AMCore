@@ -27,11 +27,13 @@ test('login page has no axe violations in its API-error state', async ({ page })
   )
 
   await page.goto(productPath('/login'))
+  const submit = page.getByRole('button', { name: messages.auth.login, exact: true })
+  await expect(submit).toBeEnabled()
   await page
     .getByRole('textbox', { name: messages.auth.email, exact: true })
     .fill('spike-e2e@example.com')
   await page.getByLabel(messages.auth.password, { exact: true }).fill('correct-horse-battery')
-  await page.getByRole('button', { name: messages.auth.login, exact: true }).click()
+  await submit.click()
   await page.locator('[data-slot="alert"]').waitFor()
 
   await expectNoAxeViolations(page)

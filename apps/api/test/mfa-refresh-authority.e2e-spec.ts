@@ -1,17 +1,15 @@
 import { jest } from '@jest/globals'
-import { ConfigService } from '@nestjs/config'
 import { JwtService } from '@nestjs/jwt'
 import type { PinoLogger } from 'nestjs-pino'
 
 import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
 import { SessionService } from '../src/core/auth/session.service.js'
 import { TokenService } from '../src/core/auth/token.service.js'
-import { EnvService } from '../src/env/env.service.js'
 import type { GeoIpService } from '../src/infrastructure/geoip/geoip.service.js'
 import type { PrismaService } from '../src/prisma/index.js'
 
 import { authorityReader, createAuthorityAccount } from './mfa-authority.fixture.js'
-import { MfaProofFixture } from './mfa-proof.fixture.js'
+import { MfaProofFixture, mfaSessionEnv } from './mfa-proof.fixture.js'
 
 describe('Refresh preserves current family authority without renewing authentication proofs', () => {
   const fixture = new MfaProofFixture()
@@ -29,15 +27,14 @@ describe('Refresh preserves current family authority without renewing authentica
     })
   })
 
-  function service(expiresAt: Date): SessionService {
+  function service(): SessionService {
     const tokens = new TokenService(
       new JwtService({
         secret: '<fake-refresh-authority-jwt-key-at-least-32>',
         signOptions: { expiresIn: 900 },
       }),
-      new EnvService(new ConfigService({ JWT_REFRESH_DAYS: 7 }))
+      mfaSessionEnv()
     )
-    tokens.getRefreshTokenExpiration = () => expiresAt
     return new SessionService(
       fixture.clients[0]! as unknown as PrismaService,
       tokens,
@@ -55,8 +52,8 @@ describe('Refresh preserves current family authority without renewing authentica
       where: { id: f.family.id },
       data: { primaryAt: proofAt, mfaAt: proofAt },
     })
-    const expiresAt = new Date(now.getTime() + 7 * 86400_000)
-    const result = await service(expiresAt).rotateRefreshToken(
+    const expiresAt = f.family.expiresAt
+    const result = await service().rotateRefreshToken(
       f.session.refreshToken,
       { userId: f.user.id },
       f.requestBinding
@@ -98,11 +95,7 @@ describe('Refresh preserves current family authority without renewing authentica
       throw new Error('signer offline')
     })
     await expect(
-      service(new Date(f.session.expiresAt.getTime() + 60_000)).rotateRefreshToken(
-        f.session.refreshToken,
-        { userId: f.user.id },
-        f.requestBinding
-      )
+      service().rotateRefreshToken(f.session.refreshToken, { userId: f.user.id }, f.requestBinding)
     ).rejects.toThrow('signer offline')
     expect(await db.session.findMany({ where: { userId: f.user.id } })).toEqual([f.session])
     expect(await db.authSessionFamily.findUniqueOrThrow({ where: { id: f.family.id } })).toEqual(
@@ -129,7 +122,7 @@ describe('Refresh preserves current family authority without renewing authentica
           data: { revokedAt: await mfaDatabaseClock(db) },
         })
       await expect(
-        service(f.session.expiresAt).rotateRefreshToken(
+        service().rotateRefreshToken(
           f.session.refreshToken,
           { userId: f.user.id },
           reason === 'missing_binding' ? null : f.requestBinding

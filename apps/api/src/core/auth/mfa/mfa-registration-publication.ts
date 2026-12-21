@@ -16,6 +16,7 @@ import type { TokenService } from '../token.service.js'
 
 import type { BrowserRequestBinding } from './browser-binding.js'
 import {
+  hasLiveBrowserLogin,
   lockBrowserLoginBinding,
   type LockedBrowserLogin,
   reserveBrowserLogin,
@@ -57,7 +58,7 @@ export async function lockRegistrationBrowser(
 ): Promise<LockedBrowserLogin | undefined> {
   if (!intent) return undefined
   const locked = await lockBrowserLoginBinding(tx, intent.browser, userId)
-  if (!locked) throw changed()
+  if (!locked || (await hasLiveBrowserLogin(tx, locked))) throw changed()
   return locked
 }
 
@@ -155,6 +156,7 @@ export async function writeRegistrationPublication(
       operationId: intent.operationId,
       receipt: issued.receipt,
       ...(issued.sidExpiresAt ? { sidExpiresAt: issued.sidExpiresAt } : {}),
+      ...(issued.idleExpiresAt ? { idleExpiresAt: issued.idleExpiresAt } : {}),
       familyId: issued.publication.familyId,
       securityVersion: 0,
       browser: {

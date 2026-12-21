@@ -41,8 +41,10 @@ renew access, including through repeated exchanges. See [RBAC](./rbac.md).
 
 ### Refresh token (opaque)
 
-A refresh token obtains new credentials. Each issued token expires after
-`JWT_REFRESH_DAYS` (default 7 days); a successful rotation starts a new token lifetime.
+A refresh token obtains new credentials. For direct API clients,
+`JWT_REFRESH_DAYS` sets the lifetime (default 7 days). Successful rotation
+starts a new token lifetime. The bundled web app uses separate
+[browser session lifetimes](./sessions.md#browser-session-lifetimes).
 Direct API clients receive an httpOnly refresh cookie. AMCore web instead keeps
 the refresh token in its server-side Redis vault; the browser receives an opaque
 session cookie and never receives the backend token in JavaScript.

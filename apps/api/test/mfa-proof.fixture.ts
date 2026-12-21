@@ -5,12 +5,19 @@ import { Pool } from 'pg'
 
 import { MfaEncryptionService } from '../src/core/auth/mfa/mfa-encryption.service.js'
 import { MfaProofRepository } from '../src/core/auth/mfa/mfa-proof.repository.js'
+import type { Env } from '../src/env.js'
 import { EnvService } from '../src/env/env.service.js'
+import { authEnv } from '../src/env/schema/auth.env.js'
 import { PrismaClient } from '../src/generated/prisma/client.js'
 
 import { cleanupE2E } from './e2e-cleanup.js'
 import { e2eContainerLabels } from './e2e-owned-containers.js'
 import { migrateTestDatabase } from './helpers.js'
+
+export function mfaSessionEnv(overrides: Partial<Env> = {}): EnvService {
+  const defaults = authEnv.parse({ JWT_SECRET: '<fake-mfa-fixture-key-at-least-32>' })
+  return new EnvService(new ConfigService({ ...defaults, ...overrides }))
+}
 
 /** Explicit owned DB only; two clients model separate API processes. */
 export class MfaProofFixture {

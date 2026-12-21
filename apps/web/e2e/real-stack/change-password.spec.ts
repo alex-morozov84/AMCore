@@ -101,8 +101,25 @@ for (const commit of [false, true]) {
     await page
       .getByLabel(messages.auth.password, { exact: true })
       .fill(commit ? 'FixtureNewPassword456' : TEST_PASSWORD)
-    await page.getByRole('button', { name: messages.auth.login, exact: true }).click()
+    const submit = page.getByRole('button', { name: messages.auth.login, exact: true })
+    await submit.click()
+    if (!commit) {
+      await expect(
+        page.getByRole('link', { name: messages.auth.activeSessionContinue, exact: true })
+      ).toBeVisible()
+      const current = await page.request.get('/api/auth/me')
+      expect(current.status()).toBe(200)
+      expect((await current.json()).user.email).toBe(email)
+      await page
+        .getByRole('button', { name: messages.auth.activeSessionSignOut, exact: true })
+        .click()
+      await expect(
+        page.getByText(messages.auth.activeSessionSignedOut, { exact: true })
+      ).toBeVisible()
+      await submit.click()
+    }
     await page.waitForURL(isProductHome)
+    expect(calls).toBe(1)
   })
 }
 

@@ -12,6 +12,7 @@ import { directApi } from './credential-containment.helpers'
 import {
   browserCredentialRequest,
   ensureAdministrationSession,
+  logoutViaApi,
   productAdministrationOrigin,
   signInPreparedBrowserAccount,
   TEST_PASSWORD,
@@ -231,9 +232,11 @@ for (const locale of SERVED_LOCALES)
     const heldRequest = await latePost
     const browserResponse = heldRequest.response()
     const replacement = uniqueEmail('replacement-session')
+    await logoutViaApi(context.request, target.origins.product)
     expect((await signInPreparedBrowserAccount(context.request, replacement)).status()).toBe(200)
     const staffOrigin = productAdministrationOrigin()
     if (staffOrigin !== target.origins.product) {
+      await logoutViaApi(context.request, staffOrigin, '/api/product-admin/auth/logout')
       const replaced = await browserCredentialRequest(
         context.request,
         '/api/product-admin/auth/login',

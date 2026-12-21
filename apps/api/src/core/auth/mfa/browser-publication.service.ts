@@ -10,11 +10,9 @@ import {
   type BrowserBootstrapResult,
   type BrowserContextView,
   browserContextViewSchema,
-  PRODUCT_BROWSER_SESSION_LIFETIME_MS,
 } from '@amcore/shared'
 
 import { AppException, ServiceUnavailableException } from '../../../common/exceptions/index.js'
-import { EnvService } from '../../../env/env.service.js'
 import type { BrowserAuthContext } from '../../../generated/prisma/client.js'
 import { PrismaService } from '../../../prisma/index.js'
 import { hashRefreshToken } from '../utils/refresh-token-hash.js'
@@ -40,8 +38,7 @@ export function browserContextChanged(): AppException {
 export class BrowserPublicationService {
   constructor(
     private readonly db: PrismaService,
-    private readonly sourceLimiter: MfaSourceLimiterService,
-    private readonly env: EnvService
+    private readonly sourceLimiter: MfaSourceLimiterService
   ) {}
 
   async bootstrap(
@@ -143,15 +140,6 @@ export class BrowserPublicationService {
       generation: context.generation,
       state: context.state,
       expiresAt: context.expiresAt.toISOString(),
-      createdAt: context.createdAt.toISOString(),
-      ...(context.audience === 'product'
-        ? {
-            sidLifetimeMs: Math.min(
-              this.env.get('JWT_REFRESH_DAYS') * 24 * 60 * 60 * 1000,
-              PRODUCT_BROWSER_SESSION_LIFETIME_MS
-            ),
-          }
-        : {}),
     })
   }
 }

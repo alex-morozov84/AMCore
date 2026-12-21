@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 
-import { ConfigService } from '@nestjs/config'
 import { JwtService } from '@nestjs/jwt'
 import * as argon2 from 'argon2'
 
@@ -11,12 +10,12 @@ import { settlePublication } from '../src/core/auth/mfa/mfa-publication-settleme
 import { mfaCredential } from '../src/core/auth/mfa/mfa-secrets.js'
 import { PendingSessionProof } from '../src/core/auth/mfa/pending-session-proof.js'
 import { TokenService } from '../src/core/auth/token.service.js'
-import { EnvService } from '../src/env/env.service.js'
 import type { PrismaService } from '../src/prisma/index.js'
 
 import { authorityReader } from './mfa-authority.fixture.js'
+import { expireFixtureLogin } from './mfa-authority.fixture.js'
 import { loginStartFixture } from './mfa-login-start.fixture.js'
-import { MfaProofFixture } from './mfa-proof.fixture.js'
+import { MfaProofFixture, mfaSessionEnv } from './mfa-proof.fixture.js'
 import { verificationFixture } from './mfa-verification.fixture.js'
 
 const password = '<fake-isolated-password-login>'
@@ -38,6 +37,7 @@ describe('Real password and backup proof through restricted browser publication'
     const codes = await db.$transaction((tx) =>
       fixture.first.replaceBackupCodes(tx, f.user.id, 3, 0)
     )
+    await expireFixtureLogin(db, f)
     const start = await f.service.password(
       f.user.email,
       password,
@@ -64,10 +64,7 @@ describe('Real password and backup proof through restricted browser publication'
       secret: '<fake-local-password-login-signing-key-at-least-32>',
       signOptions: { expiresIn: '15m' },
     })
-    const tokens = new TokenService(
-      jwt,
-      new EnvService(new ConfigService({ JWT_REFRESH_DAYS: 30 }))
-    )
+    const tokens = new TokenService(jwt, mfaSessionEnv({ JWT_REFRESH_DAYS: 30 }))
     const issuer = new MfaFamilyIssuanceService(db as unknown as PrismaService, tokens)
     const operationId = randomUUID()
     const vaultBinding = mfaCredential()

@@ -1,5 +1,6 @@
 import { invitationFlowIdSchema } from '@amcore/shared'
 
+import { browserSessionIsCurrent } from './browser-binding.server'
 import type { ContextExecutorDeps } from './context-executor'
 import type { captureContextSession } from './context-session'
 import { contextSessionBinding } from './context-session'
@@ -12,7 +13,8 @@ import 'server-only'
 
 /** Snapshot the incoming session without refresh: pending handoffs must never mint child sessions. */
 export async function invitationIncomingSession(
-  deps: ContextExecutorDeps
+  deps: ContextExecutorDeps,
+  admission: 'fresh' | 'existing' = 'existing'
 ): Promise<Awaited<ReturnType<typeof captureContextSession>> | null> {
   const sessionId = await deps.readSessionId()
   if (!sessionId) return null
@@ -22,7 +24,9 @@ export async function invitationIncomingSession(
   // admission stays anonymous. Existing flows still enforce their original
   // session binding, and any new login must pass the primary publication protocol.
   if (!entry) return null
-  await deps.verifyBinding(entry)
+  if (admission === 'fresh') {
+    if (!(await browserSessionIsCurrent(entry, deps.verifyBinding))) return null
+  } else await deps.verifyBinding(entry)
   const bindingVersion = deps.webContext?.frontend === 'admin' ? (2 as const) : (1 as const)
   return {
     sessionId,
@@ -43,9 +47,11 @@ export async function captureInvitationRequest(
   if (!authority.ownerHash) throw invitationFlowChanged()
   const [owner, session] = await Promise.all([
     invitationOwnerStore.get(authority.ownerHash, authority.policy.origin, deps.webContext),
-    invitationIncomingSession(deps),
+    invitationIncomingSession(deps, 'fresh'),
   ])
   if (!owner) throw invitationFlowChanged()
+  // A revoked session contributes no identity. A flow bound to it still fails
+  // the exact owner and flow binding checks here.
   const flow = currentInvitationFlow(owner, id, session?.binding ?? null, Date.now())
   return {
     ...authority,

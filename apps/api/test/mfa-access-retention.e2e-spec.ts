@@ -5,19 +5,23 @@ import { issueFamilyAccessToken } from '../src/core/auth/mfa/mfa-access-issuance
 import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
 import { sessionCoordinationLockKey } from '../src/core/auth/session-lock-key.js'
 import { TokenService } from '../src/core/auth/token.service.js'
-import type { EnvService } from '../src/env/env.service.js'
 import { acquireXactLock } from '../src/prisma/index.js'
 
 import { createAuthorityAccount } from './mfa-authority.fixture.js'
-import { MfaProofFixture } from './mfa-proof.fixture.js'
+import { MfaProofFixture, mfaSessionEnv } from './mfa-proof.fixture.js'
 
 describe('Family tombstones outlive every issued access credential and refresh deadline', () => {
   const fixture = new MfaProofFixture()
-  const jwt = new JwtService({
-    secret: '<fake-family-retention-jwt-key-at-least-32>',
-    signOptions: { expiresIn: 7200 },
-  })
-  const tokens = new TokenService(jwt, {} as EnvService)
+  const jwt = new JwtService({ secret: '<fake-family-retention-jwt-key-at-least-32>' })
+  const accessTokens = (seconds: number) =>
+    new TokenService(
+      jwt,
+      mfaSessionEnv({
+        PLATFORM_SESSION_ACCESS_SECONDS: seconds,
+        PLATFORM_SESSION_IDLE_MINUTES: 180,
+      })
+    )
+  const tokens = accessTokens(7200)
   beforeAll(() => fixture.start(), 120000)
   afterAll(() => fixture.close(), 60000)
   beforeEach(async () => {
@@ -65,13 +69,7 @@ describe('Family tombstones outlive every issued access credential and refresh d
     const f = await createAuthorityAccount(fixture)
     await db.$transaction((tx) => issueFamilyAccessToken(tx, tokens, f.claims))
     const before = await db.authSessionFamily.findUniqueOrThrow({ where: { id: f.family.id } })
-    const shorter = new TokenService(
-      new JwtService({
-        secret: '<fake-shorter-family-jwt-key-at-least-32>',
-        signOptions: { expiresIn: 1 },
-      }),
-      {} as EnvService
-    )
+    const shorter = accessTokens(60)
     await db.$transaction((tx) => issueFamilyAccessToken(tx, shorter, f.claims))
     const after = await db.authSessionFamily.findUniqueOrThrow({ where: { id: f.family.id } })
     expect(after.retainUntil).toEqual(before.retainUntil)
@@ -92,14 +90,9 @@ describe('Family tombstones outlive every issued access credential and refresh d
     expect(await db.authSessionFamily.findUniqueOrThrow({ where: { id: f.family.id } })).toEqual(
       f.family
     )
-    const unbounded = new TokenService(
-      new JwtService({
-        secret: '<fake-unbounded-family-jwt-key-at-least-32>',
-      }),
-      {} as EnvService
-    )
+    jest.spyOn(tokens, 'generateAccessToken').mockImplementationOnce((payload) => jwt.sign(payload))
     await expect(
-      db.$transaction((tx) => issueFamilyAccessToken(tx, unbounded, f.claims))
+      db.$transaction((tx) => issueFamilyAccessToken(tx, tokens, f.claims))
     ).rejects.toThrow('bounded lifetime')
     expect(await db.authSessionFamily.findUniqueOrThrow({ where: { id: f.family.id } })).toEqual(
       f.family

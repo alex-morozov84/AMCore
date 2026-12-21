@@ -31,7 +31,8 @@ import { commandMfaRotation } from './mfa-rotation-command'
 import { settingsSource, startMfaSettings } from './mfa-settings-handler'
 import { commandSetupMfa } from './mfa-setup-command'
 import type { ProductWebContext } from './product-web-context.server'
-import { publishedSessionCookieOptions } from './published-session-cookie'
+import { deliverPublishedSession } from './published-session-cookie'
+import { retirePendingSignIn } from './retire-pending-sign-in'
 
 import 'server-only'
 
@@ -120,11 +121,7 @@ export async function inspectPendingMfa(
     )
     for (const cookie of settled.cookies.getAll()) response.cookies.set(cookie)
   } else
-    response.cookies.set(
-      context.cookieName,
-      record.vaultId,
-      publishedSessionCookieOptions(context, record.sidExpiresAt)
-    )
+    deliverPublishedSession(response, request.headers, context, record.vaultId, record.sidExpiresAt)
   return response
 }
 
@@ -216,8 +213,19 @@ export async function commandPendingMfa(
     }
   }
   if (command.data.action === 'cancel') {
-    const cancelled = await postBrowserAuth(request, context, record, '/auth/logout', {})
-    if (cancelled.status !== 204) throw unavailableBrowserContext()
+    if (record.state === 'published')
+      return NextResponse.json({ view: flowView(record, 'completed') })
+    if (
+      record.state === 'staged' ||
+      record.standaloneSignIn ||
+      (record.consoleEntry?.proof && record.flow.purpose === 'login')
+    ) {
+      if (!(await retirePendingSignIn(request, context, record)))
+        return NextResponse.json({ view: flowView(record, 'completed') })
+    } else {
+      const cancelled = await postBrowserAuth(request, context, record, '/auth/logout', {})
+      if (cancelled.status !== 204) throw unavailableBrowserContext()
+    }
     await markBrowserAuthCancelled(handle, record, context)
     if ('vaultId' in record) await context.store.delete(record.vaultId).catch(() => undefined)
     const response = NextResponse.json({ view: flowView(record, 'cancelled') })
