@@ -86,12 +86,16 @@ already progressed, check the current protection status before doing anything el
 After the final login proof, the browser completes sign-in automatically. If the
 result stays unknown, use **Check result** or **Sign in again**. The deliberate
 `/sign-in-again` route works even when an older session remains. Opening the
-page preserves the existing login. Submitting the form preserves a live browser
-binding. If Passkeys are enabled, select **Sign in with a passkey** on this
-page. The browser starts key selection only after you select the button. The
-existing MFA requirements still apply. A live unfinished login must be opened and completed or
-canceled before another attempt. If the ordinary sign-in form loses its browser
-binding, follow [session recovery](sessions.md#how-sessions-work).
+page preserves the existing login. If the session is live, continue or
+sign out explicitly to switch accounts. If the session has ended, sign in
+again with your password or select **Sign in with a passkey** when enabled.
+The browser starts explicit key selection after you select the button.
+Existing MFA requirements still apply.
+
+Resume an unfinished sign-in or use its cancellation action. Selecting
+[Register](email-auth.md#registration) can retire an eligible unfinished
+sign-in when registration is open. It cannot cancel a protected continuation
+or end a live session. See [browser recovery](sessions.md#recover-a-browser-session).
 
 Console sign-out records its return destination;
 only the matching next login can use it. An expired or competing return falls

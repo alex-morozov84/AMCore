@@ -27,7 +27,7 @@ approval; the default prepared protocol does not enable MFA or operator grants.
 | [Email Auth](./email-auth.md)                         | Register, login, password change and reset, email verification                     |
 | [Passkeys](./passkeys.md)                             | Optional browser sign-in, key management and recovery                              |
 | [OAuth](./oauth.md)                                   | Google/GitHub/Apple login, provider linking and link-only Telegram                 |
-| [Sessions](./sessions.md)                             | Own/admin session listing and revocation, rotation, device/IP/location metadata    |
+| [Sessions](./sessions.md)                             | Browser and PWA lifetimes, sign-in integration, rotation and session revocation    |
 | [RBAC](./rbac.md)                                     | System roles, organizations, permissions, CASL — the auth-z guide                  |
 | [Redis outage behavior](./redis-outage.md)            | What authentication does when Redis is slow or down: `503`, deadlines, recovery    |
 | [Capability catalogue](./capability-catalogue.md)     | Implemented actions, permission presets and actor/record access hints              |
@@ -51,7 +51,7 @@ to `apps/api` itself), AMCore is a bearer-token API:
 
 ```
 Who are you?  →  Authentication  →  JWT access token (default 15 min)
-                                     + refresh token in cookie (default 7 days)
+                                     + refresh token (server default 7 days, cookie fixed at 7 days)
 
 What can you do?  →  Authorization  →  System role (USER / SUPER_ADMIN)
                                         + Organization roles (custom)
@@ -68,13 +68,15 @@ access token or long-lived refresh token. The product browser uses two
 HttpOnly cookies, the opaque `amcore_session` and the `amcore_browser_context`
 binding. Next Route Handlers keep backend tokens in a Redis session vault and
 attach `Authorization: Bearer ...` server-side.
-See [Sessions](./sessions.md#how-sessions-work) for browser deadlines and recovery.
+See [browser recovery](./sessions.md#recover-a-browser-session) for expired
+sessions and account switching. To add a login method, follow the
+[Passkey integration example](./sessions.md#add-a-browser-sign-in-method).
 
-The [OAuth callback](./oauth.md#the-callback) relays a temporary HttpOnly nonce
-named `refresh_token` to the selected frontend origin. The localized completion document submits
-its native form to a dedicated same-origin POST handler, which consumes/deletes
-the temporary cookie. The GET document itself never exchanges or publishes a
-session. Generic forwarding of JWT issuance, including
+The [OAuth callback](./oauth.md#the-callback) relays a short-lived HttpOnly
+nonce to the selected frontend. The completion page submits a native form to
+the same origin. The GET page never publishes a session. After failure,
+restart from the sign-in form. The [exchange rules](./oauth.md#how-oauth-login-works)
+explain when the server keeps the temporary cookie. Generic forwarding of JWT issuance, including
 organization switch, is denied; see
 [Credential containment](../frontend/api-consumption.md#credential-containment).
 
@@ -95,7 +97,7 @@ routes; conversely, `amcore_session` cannot admit the console. See
 2. Follow [email registration and login](./email-auth.md), or
    [OAuth login](./oauth.md#initiating-oauth-login). A login `202` is an intermediate
    continuation, not ordinary access. It can occur without a human MFA challenge.
-3. Follow [sessions](./sessions.md) for refresh, logout and revocation. For protected
+3. Follow [sessions](./sessions.md) for refresh and revocation and [logout](./email-auth.md#logout) to end a session. For protected
    accounts, read the linked MFA guidance; deployment activation requires separate approval.
 
 ---
@@ -124,12 +126,16 @@ recipient scenarios; custom downstream screens can reuse its headless contracts.
 
 ## Environments
 
-| Variable                | Description                                                                  |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| `JWT_SECRET`            | Signs access tokens — keep this secret                                       |
-| `JWT_ACCESS_EXPIRATION` | Access token lifetime (default: `15m`)                                       |
-| `JWT_REFRESH_DAYS`      | Refresh token lifetime (default: `7`)                                        |
-| `FRONTEND_URL`          | Frontend origin; user-facing paths add the locale via `localizedFrontendUrl` |
+For the bundled web app and installed PWA, configure the six
+[browser session settings](./sessions.md#browser-session-lifetimes) on the API.
+Use the JWT lifetime settings below only for direct API clients.
+
+| Variable                | Description                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `JWT_SECRET`            | Signs access tokens — keep this secret                                                |
+| `JWT_ACCESS_EXPIRATION` | Direct API access token lifetime (default `15m`)                                      |
+| `JWT_REFRESH_DAYS`      | Direct API refresh token lifetime in days (default `7`), independent of cookie expiry |
+| `FRONTEND_URL`          | Frontend origin; user-facing paths add the locale via `localizedFrontendUrl`          |
 
 See [Auth contracts](./reference.md#environment-variables) for the full list.
 

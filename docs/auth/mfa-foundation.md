@@ -199,8 +199,8 @@ Browser logout additionally advances the exact browser generation and retires it
 pending flows. A stale generation or mismatched old refresh cookie cannot log out
 a later account. An independent API family's logout does not change browser state.
 A worker-only `mfa-retention` job runs every five minutes. Each pass attempts at
-most fourteen batches of100 rows across its seven cleanup buckets. It scrubs expired flow data, retains nonsecret receipts
-for at least24 hours and deletes a flow only after its receipts are gone. It never
+most fourteen batches of 100 rows across its seven cleanup buckets. It scrubs expired flow data, retains nonsecret receipts
+for at least 24 hours and deletes a flow only after its receipts are gone. It never
 deletes a bound factor or resets replay state. Family and browser records retain
 their issuance deadlines and references. Read-time expiry applies before cleanup.
 Scheduled evidence reports removed/examined counts, remaining backlog and failures;
@@ -267,8 +267,12 @@ denies all `/auth/mfa` upstream paths.
 Before submitting credentials, the web app checks the existing browser session.
 Preparation can preserve a live session, resume an unfinished sign-in, or
 create a neutral browser binding and a pending attempt. Product administration uses its own BFF
-entry and selected audience. Browser JSON contains an attempt identifier and
-nonsecret context status. The browser keeps the binding in an HttpOnly cookie.
+entry and selected audience. A new attempt returns an identifier and nonsecret
+context status. For ordinary explicit sign-in, a live session returns
+`session_active` and an unfinished sign-in can return `resume_required`. Stop before submitting new credentials on
+either outcome. Follow [browser recovery](sessions.md#recover-a-browser-session)
+or the separate [invitation flow](invites.md#browser-bff-contract).
+The browser keeps the binding in an HttpOnly cookie.
 See [browser session lifetimes](sessions.md#browser-session-lifetimes) for the binding
 and session deadlines. The pending-attempt cookie remains session-only and
 `SameSite=Strict`. A protected account receives

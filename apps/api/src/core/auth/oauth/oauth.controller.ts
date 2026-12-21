@@ -484,13 +484,14 @@ export class OAuthController {
     {
       type: OAuthCompleteResult,
       status: 200,
-      description: 'Legacy invitation exchange pending combined publication integration',
+      description:
+        'Direct sign-in returns user and accessToken. A legacy invitation ticket returns accessToken and invitation correlation for its existing session.',
     },
     {
       type: PasswordLoginPendingDto,
       status: 202,
       description:
-        'Restricted OAuth identity continuation; protected accounts require local password and factor',
+        'Browser-bound or protected sign-in continues without credentials. Complete required local proofs and browser publication where applicable.',
     }
   )
   @ApiResponse({ status: 401, description: 'OAUTH_TICKET_INVALID or INVALID_CREDENTIALS.' })
@@ -506,7 +507,7 @@ export class OAuthController {
     headers: {
       'Set-Cookie': {
         schema: { type: 'string' },
-        description: 'Present when a completed exchange rotates refresh_token.',
+        description: 'Direct sign-in replaces the callback nonce with the session refresh_token.',
       },
     },
   })

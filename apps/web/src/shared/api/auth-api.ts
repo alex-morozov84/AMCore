@@ -124,8 +124,8 @@ export function authActions(base: AuthActionBase, entry?: BrowserSignInEntry) {
 /**
  * All calls go through this app's own same-origin `/api/*` Route Handlers
  * (ADR-068), never `apps/api` directly — no access token ever reaches this
- * client. `login`/`register` return `{ user }` only, by design: the BFF
- * mints the session server-side and sets `amcore_session` itself.
+ * client. Completed login and registration return a user envelope. Login
+ * can also return 202 with a restricted MFA flow instead of a session.
  */
 export const authApi = {
   register: async (data: RegisterInput): Promise<UserEnvelope> => {

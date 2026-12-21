@@ -7,8 +7,8 @@ terminal history, logs or reports.
 
 This page documents the backend API contract at `/api/v1/auth/*`. The bundled
 Next.js app (`apps/web`) calls same-origin BFF routes from the browser:
-session-minting auth actions (`/api/auth/login`, `/api/auth/register`,
-`/api/auth/logout`) keep backend tokens in the Redis session vault, while
+the server keeps backend tokens in Redis after sign-in or registration.
+[Browser logout](#logout) retires the selected session. The
 public email-link actions (`/api/auth/forgot-password`,
 `/api/auth/reset-password`, `/api/auth/verify-email`,
 `/api/auth/resend-verification`) forward without minting a session; see
@@ -33,6 +33,14 @@ canonical key.
 ---
 
 ## Registration
+
+**Bundled site and PWA.** Selecting **Register** on the login form
+starts a checked POST before navigation. If public registration is open,
+the server can retire only the eligible unfinished ordinary sign-in.
+Opening the registration URL by GET cannot cancel a sign-in. A live session
+stays active. Sign out explicitly to switch accounts. Closed public signup
+returns `403 PUBLIC_SIGNUP_DISABLED` without cancelling pending MFA.
+[Invitations](invites.md) have a separate admission check.
 
 **Endpoint:** `POST /api/v1/auth/register`
 
@@ -100,7 +108,7 @@ a session step; see
 }
 ```
 
-The `refresh_token` cookie is set automatically.
+The API sets the `refresh_token` cookie for the direct client.
 
 **Errors:**
 
@@ -167,28 +175,33 @@ that a multi-step authentication operation completed.
 
 ## Logout
 
-**Endpoint:** `POST /api/v1/auth/logout`
+**Bundled web app and PWA.** Use the account menu to sign out before
+switching accounts. The product handler (`POST /api/auth/logout`) checks
+the request origin. For a selected session it verifies the current session
+binding (`x-amcore-context-session`) before requesting server logout.
+The API retires that browser generation and its pending flows. The web
+server then attempts to remove the exact Redis entry. A successful response
+returns `200`. The old cookie can remain in the browser. It grants no access
+after retirement. Clearing it in a late response could erase a newer login.
+If the request fails, check the current session before acting again.
+See [session scopes](sessions.md#product-administration-placement).
 
-No authentication required — the refresh token cookie is used to identify and revoke the session.
+**Direct API clients.** Call `POST /api/v1/auth/logout` with the refresh
+cookie. A bearer token alone does not select a session for logout.
 
 ```bash
 curl -X POST https://api.example.com/api/v1/auth/logout \
   --cookie "refresh_token=..."
 ```
 
-**What happens:**
+The API hashes the token, retires the matching independent session family
+and deletes its session rows. On success it clears the refresh cookie
+and returns `204 No Content`. A missing cookie can also return `204`
+without revoking anything. Origin checks still apply.
 
-1. Refresh token from the cookie is hashed and looked up
-2. The matching session is deleted from the database
-3. The cookie is cleared
-
-A direct legacy call without a cookie returns `204`. Origin checks still apply.
-Browser-bound logout requires the actual browser generation; changed authority
-can return terminal `409 SESSION_CHANGED`. Dependency failure can also refuse
-logout. Do not switch credentials or assume every logout response is successful.
-See [logout semantics](reference.md#security-relevant-response-semantics).
-
-**Success response:** `204 No Content`
+A browser-bound family requires the actual browser binding and generation.
+A stale request can return `409 SESSION_CHANGED`. Never fall back to direct
+logout to bypass this check. See [logout semantics](reference.md#security-relevant-response-semantics).
 
 ---
 
@@ -204,9 +217,12 @@ If you only sign in through an external service, select **Create password** in
 your profile. Request the email for your account and follow its link to set
 your first password. You can then sign in with that password.
 
-If the connection drops, use the sign-in link on the form to try the chosen
-password. If sign-in rejects it, try the previous password once. If you still
-cannot sign in, request a [reset link](#password-reset).
+If the connection drops, do not repeat the change automatically. Open
+the sign-in link. A live session can still be active if the request never
+reached the server. In that case the form preserves it without checking a
+password. To test the password, explicitly sign out first. Try the chosen
+password, then the previous one once if needed. If neither works, request
+a [reset link](#password-reset).
 
 The authenticated change uses `POST /api/v1/auth/change-password`. See the API's
 OpenAPI reference for the request, bearer requirements and errors. The password

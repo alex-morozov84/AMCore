@@ -7,9 +7,9 @@ an attacker's page cannot cause the browser to invent that header.
 For direct `apps/api` browser consumers, the ordinary refresh credential is
 the `refresh_token` cookie. OAuth and restricted browser flows also use
 short-lived binding and continuation cookies. The bundled Next.js app (`apps/web`) adds a second
-browser boundary of its own: the browser holds an opaque `amcore_session` cookie
-for `apps/web`, while the backend access/refresh tokens live in the web
-server's Redis session vault (ADR-068). That shifts CSRF protection for
+browser boundary. The product browser needs both the opaque `amcore_session`
+cookie and the separate `amcore_browser_context` binding. The web server keeps
+the API tokens in its Redis vault (ADR-068). That shifts CSRF protection for
 same-origin `/api/*` web calls to the browser→Next layer; see
 [Frontend architecture → Browser API reach](../frontend/architecture-and-conventions.md#browser-api-reach).
 
@@ -30,11 +30,20 @@ The backend refresh cookie is `httpOnly` and `SameSite=Strict`, so browsers do
 not send it on normal cross-site requests. That is the primary CSRF layer for
 direct API consumers.
 
-For `apps/web`, state-changing same-origin BFF Route Handlers apply the same
-Origin/Referer reasoning with a web-owned allowlist (`WEB_TRUSTED_ORIGINS`),
-not `apps/api`'s `CORS_ORIGIN`. Keep those two configs aligned in deployment,
-but do not treat them as the same setting: one protects browser→Next, the other
-protects browser→API.
+## Browser requests to the web server
+
+Apply the check for the specific step. The web server checks the request
+source separately from the API's `CORS_ORIGIN` policy.
+
+| Browser POST                                                                                 | Source check                                                                                                                 |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Site or product admin `browser-context` preparation and logout, product admin password login | Exact selected frontend Origin. Only when absent, require a Referer from that origin.                                        |
+| Site password login and registration (`/api/auth/login`, `/api/auth/register`)               | Compare Origin, then Referer if Origin is absent, against `WEB_TRUSTED_ORIGINS`. The guard allows both headers to be absent. |
+| Site or product admin OAuth completion, Passkey commands and recipient invitation mutations  | Require an explicit Origin matching the selected frontend. Referer alone fails.                                              |
+
+The site allowlist applies to the credential POST. It cannot replace preparation,
+the browser binding or the matching attempt. A disallowed Origin cannot be
+rescued by a valid Referer. Console host mode has a separate policy below.
 
 The product session and browser binding use `SameSite=Lax` for top-level
 portal navigation. Keep writes behind their existing origin and flow checks.
@@ -42,8 +51,7 @@ The product BFF checks Fetch Metadata on OAuth authorization starts. It
 requires `same-origin` when the browser supplies the site header and rejects
 known non-document destinations and prefetch requests. Without the site
 header, the BFF requires an exact Origin or Referer match. These checks run
-before the OAuth start changes state. The ordinary password bootstrap also
-requires an exact Origin or Referer match before preparing a binding.
+before the OAuth start changes state.
 Provider callbacks use their own state and browser proof checks.
 
 ## Why AMCore does not use blanket CSRF middleware
@@ -53,7 +61,7 @@ that do not use ambient credentials. It would add integration friction without
 covering a real threat. AMCore instead protects only the cookie-auth browser
 surfaces.
 
-## Second layer on cookie POST routes
+## Second layer on API cookie POST routes
 
 Bundled web requests additionally carry a confidential server-side frontend proof.
 For proved requests the selected frontend origin must match exactly. The staff
@@ -70,7 +78,7 @@ AMCore adds a narrow `Origin` / `Referer` check on the cookie-auth POST endpoint
   `Referer`.
 - If both are absent, the request is allowed by design.
 
-The missing-header branch applies only to direct requests without the confidential
+At the API this exception applies only to direct requests without the confidential
 frontend proof. It supports native, CLI and server-to-server integrations.
 Missing headers do not establish that a caller is not a browser. Do not use
 this branch as a general browser-security guarantee.
@@ -95,13 +103,13 @@ policy above. See [invitation BFF contracts](invites.md#browser-bff-contract) an
 ## Operations Console host mode
 
 Console login and logout are a narrower, host-only cookie surface. They require
-an explicit `Origin` or `Referer` resolving to the exact configured
-`https://ADMIN_CONSOLE_HOSTNAME` origin; missing, malformed, product-host, and
-other sibling-origin values are rejected. The console does not extend the
+the configured HTTPS Console origin, including any nondefault port. The
+handler uses Origin first and Referer only when Origin is absent. It rejects
+missing, malformed and sibling origins. The console does not extend the
 product `WEB_TRUSTED_ORIGINS` allowlist, because same-site subdomains are still
-different origins for this browser-to-BFF boundary. `SameSite=Strict` and the
-host-only `__Host-amcore_console_session` cookie are complementary controls,
-not substitutes for this exact-origin check.
+different origins for this browser-to-BFF boundary. The host-only
+`__Host-amcore_console_session` and `__Host-amcore_console_context` cookies
+also use `SameSite=Strict`. Keep the exact origin check.
 
 ## Bull Board
 

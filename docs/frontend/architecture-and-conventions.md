@@ -512,14 +512,14 @@ The BFF keeps backend tokens server-side. See
 The main Route Handler shapes live under
 `apps/web/src/app/api/`:
 
-- **Session-minting handlers** for auth-specific concerns that need the raw
+- **Dedicated session handlers** for auth-specific actions that need the raw
   backend `refresh_token` server-side
   (`/api/auth/{login,register,logout}`, the OAuth init/callback/exchange
   routes) — see `shared/api/bff/credential-auth-handler.ts`. OAuth briefly
   relays a temporary HttpOnly callback nonce. The localized callback is
   a public document; its native form posts to the literal site/admin completion
-  Route Handler. That admitted POST consumes/deletes the temporary cookie;
-  see [OAuth](../auth/oauth.md). Dedicated session list/revoke handlers attach
+  Route Handler. Follow the [OAuth completion rules](../auth/oauth.md#how-oauth-login-works)
+  for exchange, cleanup and temporary failures. Session list/revoke handlers attach
   the stored refresh cookie server-side as well.
 - **Public action handlers** for the four email-link auth flows
   (`/api/auth/{forgot-password,reset-password,verify-email,resend-verification}`)

@@ -2,11 +2,7 @@ import { VAULT_TTL_SECONDS } from './vault-constants'
 
 import 'server-only'
 
-/**
- * The only cookie the browser ever holds for the web app's authenticated
- * state (ADR-068) — an opaque, Next-issued session id. Never the backend's
- * own `refresh_token` or an access token in any form.
- */
+/** The product SID selects the vault entry. The separate browser binding is also required. */
 export const SESSION_COOKIE_NAME = 'amcore_session'
 
 export interface SessionCookieOptions {
@@ -17,7 +13,7 @@ export interface SessionCookieOptions {
   maxAge: number
 }
 
-/** Cookie policy for the selected web audience. Direct API cookies have their own policy. */
+/** Base options only. Publication replaces maxAge with the API's absolute SID expiry. */
 export function sessionCookieOptions(
   audience: 'product' | 'staff' = 'product'
 ): SessionCookieOptions {

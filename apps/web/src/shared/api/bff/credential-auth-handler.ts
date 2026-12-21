@@ -88,9 +88,9 @@ function publicationFailure<TInput>(
 
 /**
  * Shared implementation behind `/api/auth/login` and `/api/auth/register`:
- * CSRF-check the request, validate the body, call the backend server-side,
- * mint a vault entry from the result, and set the one cookie the browser
- * ever gets (ADR-068). `route.ts` files stay thin adapters over this.
+ * check the route's origin policy and validate input. Login can require MFA.
+ * Completed browser publication sets a session ID that works only with the
+ * separate browser binding established during preparation.
  */
 export async function handleCredentialAuth<TInput>(
   request: Request,

@@ -235,9 +235,12 @@ Unknown outcomes retain the same operation ID and complete command.
 | `POST verification-status`                                    | `{binding}`                                                 | `200 {binding,data:{user,inspection}}`                                                  |
 | `POST verification-return`                                    | `{binding}`                                                 | `200 {verifyHref}`; explicit same-browser return selector                               |
 
-Before browser login or registration, the typed client completes `POST auth-context`
-and sends its returned `attemptId` as `X-AMCore-Login-Attempt`. Preserve that attempt
-and its cookies; do not invent another attempt to recover an unknown credential result.
+Before invitation login or registration, the typed client sends `{}` to
+`POST auth-context` for that flow. The server verifies the active flow
+and selects the invitation intent. The ordinary sign-in endpoint cannot
+supply this proof. Send the returned `attemptId` as `X-AMCore-Login-Attempt`.
+Preserve that attempt and its cookies. Check the original result before
+taking another action. Never create a second attempt to recover the first.
 The web invitation form sends the current page language as `locale`. The new
 profile stores that language and uses it for the verification email and later
 portal sign-in.

@@ -12,7 +12,9 @@ JWT/OAuth example or fetch upstream main as the product's rules.
 
 ## Select the protocol owner
 
-- Sign-in, refresh, logout or session ownership: [sessions](../../../docs/auth/sessions.md).
+- Sign-in, refresh or session ownership: [sessions](../../../docs/auth/sessions.md).
+- Logout or account switching: [browser and direct API logout](../../../docs/auth/email-auth.md#logout).
+  Preserve the selected session check. A delayed response must never clear a newer login.
 - Session configuration for web and installed PWA: [browser session lifetimes](../../../docs/auth/sessions.md#browser-session-lifetimes). Use the direct API token settings for clients that call the API directly.
 - Passkey sign-in, signup, settings or account recovery: [passkeys](../../../docs/auth/passkeys.md).
 - Portal setup suggestion after password sign-in: [mount and verify it](../../../docs/auth/passkeys.md#keep-the-setup-suggestion-on-your-home-page).

@@ -133,7 +133,7 @@ The flow involves three parties: your app, the user's browser, and the OAuth pro
    ▼
 7. Redirects to frontend:
    https://app.example.com/{locale}/auth/callback?ticket=...
-   + sets a60-second HttpOnly callback-binding nonce in refresh_token
+   + sets a 60-second HttpOnly callback-binding nonce in refresh_token
    │
    ▼
 8. Frontend exchanges ticket:
@@ -144,7 +144,7 @@ The flow involves three parties: your app, the user's browser, and the OAuth pro
    ▼
 9. Backend validates ticket + callback nonce + current account version
    Ordinary API clients receive credentials. Browser clients and protected
-   accounts receive202 with a restricted continuation, without ordinary access.
+   accounts receive 202 with a restricted continuation, without ordinary access.
 ```
 
 **PKCE** (Proof Key for Code Exchange) prevents authorization code interception attacks. The `code_verifier` is never sent to the browser — only the hash goes to the provider.
@@ -168,9 +168,9 @@ state, browser binding, PKCE and token verification still execute normally.
 After a provider login callback, the browser briefly holds a callback-binding
 nonce in a host-only HttpOnly/Strict cookie. It is not a refresh credential and
 has no Session row. Site uses `refresh_token`; admin relays it as
-`__Host-amcore_admin_oauth_refresh` with Secure and a60-second lifetime. No backend
+`__Host-amcore_admin_oauth_refresh` with Secure and a 60-second lifetime. No backend
 credential enters JavaScript, rendered props, JSON, local storage or telemetry.
-The completed session uses the selected opaque app cookie instead.
+The completed session requires both the selected SID cookie and its browser binding.
 
 - Site `*_CALLBACK_URL` and the provider registration point to
   `{FRONTEND_URL}/api/auth/oauth/:provider/callback`. Admin callbacks use
@@ -180,8 +180,8 @@ The completed session uses the selected opaque app cookie instead.
   relay its navigation/browser-binding cookies. Apple is POST-only; its separate
   SameSite=None/Secure nonce remains scoped to the exact frontend callback path.
 - If an OAuth start or callback fails, the site and admin routes return to the
-  login form for that area. A temporary refusal keeps the current browser
-  state. The user can retry from the form without replaying the callback.
+  login form for that area. Start a fresh sign-in from the form. Never replay
+  the callback URL.
 - The localized final `/auth/callback?ticket=...` is a public completion document,
   at `/ru/manage/auth/callback` for path admin or `/ru/auth/callback` on staff.
   It validates the selected frontend and bounded ticket syntax without reading
@@ -192,7 +192,7 @@ The completed session uses the selected opaque app cookie instead.
   may be withheld from the preceding cross-site redirect chain.
 - The form posts ticket and supported locale only to `/api/auth/oauth/complete`
   or `/api/product-admin/auth/oauth/complete`. Literal routes accept POST only,
-  with an8KiB urlencoded body budget and no duplicate/unknown fields. Host and
+  with an 8 KiB urlencoded body budget and no duplicate/unknown fields. Host and
   exact non-null Origin, including port, are checked before any credential,
   recovery, cleanup or upstream effect. No Referer or missing-Origin fallback.
 - The admitted server-side operation exchanges the one-use ticket with the
@@ -200,9 +200,13 @@ The completed session uses the selected opaque app cookie instead.
   continuation before requesting credentials and stages the selected vault before
   publication. Protected accounts continue on the MFA page with local password
   and second-factor requirements. A provider identity never proves local MFA.
-  Every post-completion navigation uses 303. Completion or a final refusal
-  clears the exact temporary cookie. A temporary refusal retains it.
-  Persistent sessions on other hosts remain intact.
+  The exchange redirects with 303 and clears the temporary cookie on success,
+  including a redirect to MFA. On failure, the redirect keeps that cookie only
+  for a `ContextRequestError` with status `429` or `503`. A `502` or a
+  `SessionVaultUnavailableError` clears it. These rules apply after admission
+  to the exchange handler. They do not change another host's session.
+  A retained cookie does not make a ticket reusable. After a failure, respect
+  any retry delay and start again from the local sign-in page.
 
 ```text
 Provider -> BFF callback -> public completion document (no auth effects)
@@ -286,22 +290,21 @@ request/callback correlation and replay resistance, the **binding cookie ties th
 state to the browser that started the flow** (this is what prevents login-CSRF /
 session-swap), and PKCE — where the provider supports it — protects code redemption.
 
-After a successful login, the frontend receives:
+After provider authentication, the callback returns a single-use ticket
+(`?ticket=...`) and a temporary HttpOnly nonce. The API stores the ticket
+under a SHA-256-derived Redis key for 60 seconds. Neither value grants a session.
 
-- A one-time login ticket in the query string: `?ticket=...`
-- A60-second callback-binding nonce in the `refresh_token` cookie, not a session
+Direct clients send the ticket and matching `refresh_token` nonce cookie to
+`POST /api/v1/auth/oauth/exchange`. An ordinary independent client receives
+credentials. A protected account must complete its restricted continuation.
 
-The frontend should exchange the ticket with `POST /api/v1/auth/oauth/exchange`.
-An ordinary independent client receives credentials. A browser client or protected
-account receives202 and must complete its restricted continuation. Tokens never
-appear in a URL.
-(`apps/web`'s reference implementation does this exchange server-side — see the
-ADR-068 note above — so its own browser-facing surface never sees this call at all.)
-
-The ticket is single-use, stored in Redis under a SHA-256-derived key, and expires
-after 60 seconds. The exchange also requires the `refresh_token` cookie and
-verifies the callback nonce, exact browser attempt when present, and current
-account-version snapshot. It does not adopt a different live session.
+The bundled app uses the [same-origin completion form](#how-oauth-login-works).
+The web server handles the temporary cookie (`refresh_token` on the site,
+`__Host-amcore_admin_oauth_refresh` on the admin surface) and exchanges the
+ticket with the API. Browser-bound exchange returns `202` to the server for
+continuation and publication. The API checks the callback nonce, the exact
+browser attempt and the current account version. An exchange cannot adopt
+another live session. Access and refresh tokens never appear in a URL.
 
 See [CSRF Posture](./csrf.md) for the broader bearer-first CSRF policy and why
 OAuth login needs browser-bound state in addition to the server-side `state`
@@ -327,13 +330,27 @@ curl -X POST https://api.example.com/api/v1/auth/oauth/exchange \
 
 ```json
 {
+  "user": {
+    "id": "user_example",
+    "email": "alex@example.com",
+    "emailVerified": true,
+    "hasPassword": false,
+    "name": "Alex",
+    "avatarUrl": null,
+    "phone": null,
+    "locale": "en",
+    "timezone": "UTC",
+    "createdAt": "2026-01-10T09:00:00.000Z",
+    "lastLoginAt": "2026-01-12T10:00:00.000Z"
+  },
   "accessToken": "eyJhbGci..."
 }
 ```
 
 The callback cookie binds the one-time identity ticket to this exchange; it does
 not itself grant a session. An ordinary independent API client can receive the
-credential response above. Protected accounts and private browser admission receive
+credential response above with status `200` and a new `refresh_token` cookie.
+Protected accounts and private browser admission receive
 `202` with a restricted continuation instead. Finish the required local proofs and
 exact publication before using ordinary credentials; see
 [password and publication transport](mfa-foundation.md#password-and-publication-transport).
@@ -616,17 +633,23 @@ email/linking verification rules apply; Telegram remains link-only. OAuth callba
 never grants organization membership: a verified recipient explicitly accepts
 the inspected invitation afterwards.
 
-A dedicated server BFF can start invited OAuth with a scoped continuation and
-paired authentication handoff proof. The one-time API state stores attempt,
-provider, invitation ID/generation, continuation deadline and cleanup-key hash
-alongside existing PKCE/browser binding. These fields never enter the provider
-URL. Validated callback carries correlation into the one-time login ticket;
-exchange returns optional `invitation` metadata with the exact backend session ID.
-It is server correlation, never a browser-chosen return destination.
+The bundled web server starts invited OAuth with a scoped continuation and
+paired handoff proof. The API binds the invitation, attempt and provider in
+server state. The provider URL never carries the private invitation proof.
 
-The new session is pending until the BFF receives its matching browser cookie
-and explicitly confirms the authentication handoff. Failed publication can abort
-only that unconfirmed session; a database-only deadline sweep provides cleanup
-when Redis is unavailable. See [invitation authentication](invites.md#scoped-signup-and-authentication)
+1. The callback binds the provider identity and invitation intent to the ticket.
+2. The BFF exchanges the ticket and matching nonce for a restricted `202`
+   continuation. Complete any required local password and MFA proofs.
+3. The BFF stages the exact session. The API confirms the invitation handoff
+   and publishes its family in one transaction through
+   `POST /auth/browser-publications/invitation-confirm`.
+4. The BFF checks the browser and invitation owner, then sets the session
+   cookie. A later browser acknowledgment cannot replace the API transaction.
+
+**Legacy compatibility.** An older invitation ticket tied to an existing
+session can return `200` with `accessToken` and `invitation` correlation data.
+Its separate handoff confirmation cannot publish a current browser session.
+See [combined publication](mfa-foundation.md#browser-adapter-contract) and
+[invitation authentication](invites.md#scoped-signup-and-authentication)
 for headers, endpoints, deadlines and recovery. Ordinary OAuth retains its
 existing destinations and cookie/nonce/ticket protections.

@@ -117,10 +117,12 @@ own deployment before you rely on it.
 
 Host mode is a separate browser trust boundary:
 
-- Credential login admits only a live `SUPER_ADMIN` and sets
-  `__Host-amcore_console_session`.
-- The cookie is `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, and has no
-  `Domain`.
+- Console access requires a current `SUPER_ADMIN`. The
+  [platform session profile](../auth/sessions.md#browser-session-lifetimes)
+  applies to this role on every surface.
+- Host mode uses `__Host-amcore_console_session` and the matching
+  `__Host-amcore_console_context` binding. Both use `Secure`, `HttpOnly`,
+  `SameSite=Strict` and `Path=/` with no `Domain`.
 - Its Redis vault uses `web:console-session:v1:*`; every entry has
   `audience: 'console'`.
 - Product `amcore_session` / `web:session:v1:*` state is rejected by the
@@ -128,9 +130,10 @@ Host mode is a separate browser trust boundary:
 - Login and logout require `Origin` or `Referer` to match the exact configured
   HTTPS console origin. Missing, malformed, product, or sibling origins fail.
 
-OAuth is intentionally unsupported because the existing callback has one
-frontend origin and cannot establish the console audience. It needs a separate
-multi-origin design before it can be added safely.
+Console host mode uses the shared browser password and MFA flow with the
+Console audience. The [OAuth callback routes](../auth/oauth.md#how-oauth-login-works)
+serve the site and product administration, including separate origins.
+Neither route can issue a Console host session.
 
 ## Reference Caddy deployment
 
