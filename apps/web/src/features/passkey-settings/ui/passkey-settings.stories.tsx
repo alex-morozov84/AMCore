@@ -235,7 +235,7 @@ export const RevokeAfterFactor: Story = {
     await waitFor(() => expect(code).toHaveValue('123456'))
     await userEvent.click(dialog.getByRole('button', { name: ru.accountMfa.continue }))
     await userEvent.click(await dialog.findByRole('button', { name: ru.accountMfa.checkResult }))
-    await expect(await dialog.findByText(ru.passkeys.confirmKeyAfterFactor)).toBeVisible()
+    await waitFor(() => expect(dialog.getByText(ru.passkeys.confirmKeyAfterFactor)).toBeVisible())
     await expect(sessions()).toBeChecked()
     await expect(revokeProof).toHaveBeenCalledTimes(1)
     await expect(revokeProof).toHaveBeenCalledWith({
