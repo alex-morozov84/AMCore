@@ -36,16 +36,11 @@ A dedicated route is needed when:
 - **The backend needs something the generic proxy can't forward.**
   `/auth/sessions*` needs the raw `refresh_token` cookie to identify the
   caller's own session, which the generic proxy never sees.
-- **The caller has no session at all.** The generic proxy requires an
-  existing server-selected product or staff session and 401s without one — unusable for
-  login/register (nothing to be a session of yet) or the four email-link
-  auth actions (`forgot-password`, `reset-password`, `verify-email`,
-  `resend-verification` — a user resetting a forgotten password isn't
-  logged in, and a verification link may be opened in a browser holding no
-  cookies at all). `credential-auth-handler.ts` covers the first two
-  (mints a session from the backend's `refresh_token`);
-  `public-auth-action.ts` covers the latter four (forwards the backend's
-  response verbatim, mints nothing — none of them authenticate anyone).
+- **The caller can be signed out.** The generic proxy requires a product
+  or staff session. Use `credential-auth-handler.ts` for password login and
+  registration, including [restricted login results](#credential-containment).
+  `public-auth-action.ts` handles `forgot-password`, `reset-password`,
+  `verify-email` and `resend-verification` without creating a session.
 
 ## Credential containment
 
@@ -71,15 +66,29 @@ slashes and case; malformed escapes, encoded separators and nested encoding fail
 closed. It never rewrites the outbound URL or dynamic IDs. Invitation-family
 containment deliberately applies to the whole prefix. Request/response streams remain unbuffered.
 
-Canonical `/api/auth/login` and `/api/auth/register` select dedicated handlers
-and return `{ user }` plus an opaque session cookie. Unsupported methods belong
-to that selected handler and do not fall back to the generic proxy. Canonical
-`/api/auth/oauth/exchange` selects the OAuth provider route: POST returns 405;
-it is not a browser exchange endpoint. The localized callback is a public
+Use `authApi.login` and `authApi.register` for the site. They first run
+[browser preparation](../auth/sessions.md#recover-a-browser-session).
+If preparation finds an active session or pending sign-in, handle that outcome
+before sending credentials. Follow the [source checks](../auth/csrf.md#browser-requests-to-the-web-server)
+for both preparation and submission.
+
+- `POST /api/auth/login` returns `200` with `user` on completion. A
+  `202 { kind: "mfa", flowBinding }` requires [continuation](../auth/mfa-foundation.md#browser-adapter-contract).
+  Pass the flow binding to the MFA screen. Do not populate the signed-in cache.
+- `POST /api/auth/register` returns `201` with `user` after publication.
+  Handle [registration errors](#registration-results-in-the-web-application) separately.
+
+Completed responses can include `contextSession`. The session identifier
+and the separate browser binding are HttpOnly cookies. Unsupported methods
+stay with the dedicated handler.
+
+The provider route matches `/api/auth/oauth/exchange` and rejects POST with
+`405`. The localized callback is a public
 completion document without session effects. Its native form posts to the literal
 site/admin `/api/.../oauth/complete` endpoint. That exact-Origin-admitted handler
-performs the server-side exchange and clears the temporary Strict/HttpOnly cookie;
-see [OAuth](../auth/oauth.md).
+performs the server-side exchange. After failure start again from the login
+form. Follow [OAuth completion](../auth/oauth.md#how-oauth-login-works) for
+the exact temporary cookie rules.
 
 Direct backend APIs remain available to authorized clients and server code.
 There is no generic browser organization-switch endpoint. The product executor
@@ -106,12 +115,17 @@ one transaction. The BFF prepares Redis state and confirms the exact publication
 before setting a session cookie. Invitation registration confirms its handoff in
 that same publication transaction; it never accepts membership.
 
-| What the BFF observed                                                                                                                                                                | Response                                                         | Meaning                                                                                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| The API answered exactly `201` with a valid body and the session was published                                                                                                       | `201 { user }` and the session cookie                            | The person is signed in                                                                                                          |
-| The API answered exactly `201` with a valid body, but publication failed (vault write, flow retirement) or the API sent no refresh cookie                                            | `503` with `errorCode: REGISTRATION_SIGN_IN_REQUIRED`, no cookie | The account exists; sign-in is unavailable                                                                                       |
-| The API refused the request with a `4xx` (`400` invalid fields, `403 PUBLIC_SIGNUP_DISABLED`, `409 EMAIL_ALREADY_EXISTS`, `429`)                                                     | The same status and body                                         | A known refusal: this request created nothing; handle it by its code. `409` says the email is taken, not who created the account |
-| A network failure or timeout; an API `5xx` (forwarded with its own status, for example `500`); an upstream success that is not a valid `201` (`200`, `202`, `204`, an unusable body) | `503` or the forwarded `5xx`                                     | Unknown: the account may or may not exist                                                                                        |
+| What the BFF observed                                                                       | Browser result                                                   | Meaning                                                                                |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Valid API `201` and completed publication                                                   | `201` with `user` and the session cookie                         | Signed in                                                                              |
+| Confirmed creation but no refresh cookie or failed publication                              | `503 REGISTRATION_SIGN_IN_REQUIRED` without a new session cookie | Account created. Sign in separately.                                                   |
+| Known API refusal such as `403 PUBLIC_SIGNUP_DISABLED`, `409 EMAIL_ALREADY_EXISTS` or `429` | BFF error with the corresponding status and supported code       | This attempt did not create an account. A duplicate email does not identify its owner. |
+| Network failure, timeout, unreadable reply, invalid success or API `5xx`                    | `503` or the reported server error                               | Creation unknown. Avoid automatic resubmission.                                        |
+
+The browser handler builds its own error body. It maps unknown upstream codes
+to `SERVICE_UNAVAILABLE` and normalizes session changes to `401 AUTH_CONTEXT_CHANGED`.
+Local input validation can return `400` with field errors before any API call.
+Use the status and error code, not the upstream message or an assumed field list.
 
 `REGISTRATION_SIGN_IN_REQUIRED` is emitted only by the web BFF, so it is not in the
 OpenAPI document. A custom registration form must:
@@ -681,8 +695,9 @@ Safe use also requires every edge in front of `apps/api` to strip
 address, never a range that also covers the edge. See
 [BFF client-IP relay](../operations/deployment.md#bff-client-ip-relay-appsweb--appsapi--a-separate-contract-from-trust_proxy).
 
-Session metadata capture uses the same actual-peer validation for registration,
-password login, OAuth login callbacks and refresh. The BFF forwards descriptive
+Session metadata uses the same peer validation when registration, completed
+password or OAuth sign-in, or refresh issues credentials. The OAuth identity
+callback alone creates no session. The BFF forwards descriptive
 UA and derives the internal IP claim from the configured edge header for each
 request, including all refresh entry points (product DAL, generic proxy, own
 sessions handler and console helper). It never copies an inbound internal claim.

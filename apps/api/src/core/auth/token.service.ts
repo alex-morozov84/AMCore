@@ -27,7 +27,7 @@ export class TokenService {
     private readonly env: EnvService
   ) {}
 
-  /** Generate access token (15 min) */
+  /** Browser tokens use the system-role profile. Direct API tokens use the JWT configuration. */
   generateAccessToken(payload: AccessTokenPayload): string {
     return payload.browserBound
       ? this.jwtService.sign(payload, {

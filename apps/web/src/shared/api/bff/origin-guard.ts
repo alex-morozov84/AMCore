@@ -25,12 +25,10 @@ function resolveOrigin(request: Request): OriginCheckResult {
 }
 
 /**
- * Mirrors `apps/api`'s `OriginCheckGuard` (ADR-047) at the new browser↔Next
- * boundary (ADR-068): exact-origin `Origin` check, then origin-reduced
- * `Referer` fallback, allow when both are absent — a header-less request
- * isn't a browser request (SSR/native/CLI can't mount CSRF in the first
- * place). Config is deliberately **web-owned** (`WEB_TRUSTED_ORIGINS`), not
- * borrowed from `apps/api`'s `CORS_ORIGIN`, which serves a different purpose.
+ * The general web allowlist checks Origin, then Referer, and permits absent
+ * headers. Absence does not prove the client is outside a browser. Site password
+ * login and registration use this guard. Browser preparation checks the exact
+ * frontend origin separately. See docs/auth/csrf.md.
  */
 export function isTrustedOrigin(request: Request): boolean {
   const result = resolveOrigin(request)

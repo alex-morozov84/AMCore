@@ -8,7 +8,7 @@ import { consolePersonalMutation } from './personal-mutation-route'
 
 import 'server-only'
 
-/** The observed page intent and current browser generation must agree before logout or cookie clearing. */
+/** The observed page intent and current browser generation must agree before server retirement. */
 export async function handleConsoleLogout(request: Request): Promise<Response> {
   if (request.headers.get('x-amcore-return-entry'))
     return consolePersonalMutation(request, (context) => logoutConsoleReturnEntry(request, context))

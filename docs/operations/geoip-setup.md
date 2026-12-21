@@ -124,8 +124,9 @@ of the [BFF client-IP relay](deployment.md#bff-client-ip-relay-appsweb--appsapi-
 WEB_TRUSTED_CLIENT_IP_HEADER on web and explicit TRUSTED_WEB_PEERS on API.
 Session capture validates the actual socket peer and the internal IP claim;
 disabled/untrusted/malformed claims fall back to req.ip/socket metadata.
-Registration, password login, OAuth login callbacks and refresh generations
-capture current request metadata. Password login and password step-up also use the verified visitor IP for attempt
+The API records session metadata when registration or completed password or
+OAuth sign-in issues credentials, and on each refresh generation. The OAuth
+identity callback alone creates no session. Password login and password step-up also use the verified visitor IP for attempt
 accounting, with the same req.ip/socket fallback. The global rate limiter also uses
 the verified claim. Global req.ip/TRUST_PROXY, audit and invitation-abuse inputs
 remain unchanged.

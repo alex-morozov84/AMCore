@@ -11,9 +11,12 @@ The system uses two tokens that work together. They serve completely different p
 
 ### Access token (JWT)
 
-The access token is a short-lived signed credential (default 15 minutes). After signature validation, AMCore also resolves the current
-user from the primary database. This is the same read that checks the session's
-authority, so a request costs one user read and no Redis call for this step.
+The API signs a short-lived access token. Direct clients use
+`JWT_ACCESS_EXPIRATION` (default 15 minutes). The bundled web app and PWA use
+[role-based session settings](./sessions.md#browser-session-lifetimes).
+After signature validation the API reads current authority from the primary
+database. Browser access also requires the current session family, generation
+and binding. Revocation can therefore end access before the token expires.
 
 ```
 eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJjbTEyMyIsImVtYWlsIjoiYWxleEBleGFtcGxlLmNvbSIsInN5c3RlbVJvbGUiOiJVU0VSIn0.signature
@@ -33,24 +36,27 @@ Decoded, it looks like:
 }
 ```
 
-The token carries the signed claims, while the user lookup rejects tokens whose
-user no longer exists. Every privileged JWT claim also requires a primary-role
-check before authorization; the user lookup only proves the account exists.
+The token carries signed claims. The API rejects a missing account and
+checks the current system role before granting privileged access.
 Organization `/switch` derives a token bounded by its parent's expiry and cannot
 renew access, including through repeated exchanges. See [RBAC](./rbac.md).
 
 ### Refresh token (opaque)
 
 A refresh token obtains new credentials. For direct API clients,
-`JWT_REFRESH_DAYS` sets the lifetime (default 7 days). Successful rotation
-starts a new token lifetime. The bundled web app uses separate
+`JWT_REFRESH_DAYS` sets the server lifetime (default 7 days). Rotation
+starts a new token lifetime. The API separately sets a seven-day
+[`refresh_token` cookie](#cookies-and-cors) on issuance. Changing the server
+setting leaves that cookie lifetime unchanged. A client using the cookie
+needs both the cookie and a valid server record. The bundled web app uses separate
 [browser session lifetimes](./sessions.md#browser-session-lifetimes).
 Direct API clients receive an httpOnly refresh cookie. AMCore web instead keeps
-the refresh token in its server-side Redis vault; the browser receives an opaque
-session cookie and never receives the backend token in JavaScript.
+the refresh token in its server-side Redis vault. The browser sends the
+session and binding cookies. JavaScript receives neither backend token.
 
 Successful refresh replaces the old token. This is **token rotation**.
-Reusing a retained rotated token revokes its whole family, including the new token.
+Reusing a retained, unexpired rotated token revokes its family. An expired
+or unknown token is rejected without that effect. See [token rotation](sessions.md#token-rotation).
 Rotation does not prevent use of a stolen token before the legitimate client rotates it.
 
 The API stores a SHA-256 hash of the refresh token in SQL. The web vault stores
@@ -71,7 +77,9 @@ User "alex"
 └── Session 3 — Firefox on Work PC (created last week)
 ```
 
-Each session has its own refresh token. Logging out on one device doesn't affect the others. A user can view and revoke sessions from their account settings.
+Each session has its own refresh token. Logout retires the selected family,
+including access from tabs sharing its cookies. Other independent sessions
+stay active. View and revoke them in account settings.
 
 Password reset revokes existing families and advances account authority atomically.
 Physical row cleanup follows. Browser and protected credentials fail their next
@@ -82,15 +90,13 @@ See [reset completion failures](./email-auth.md#completion-and-session-failures)
 
 ## The token lifecycle
 
-This is `apps/api`'s own contract, for a direct API consumer (mobile app,
-script, or a custom frontend talking to the backend itself). The bundled
-`apps/web` frontend does **not** work this way — see
-[README → The 30-second mental model](./README.md#the-30-second-mental-model)
-for why: the browser uses an opaque BFF session cookie; backend tokens stay
-server-side. The temporary OAuth handoff contains a nonce, not either backend token.
+This diagram shows the default lifetimes for an independent API client.
+The bundled [web client](./README.md#the-30-second-mental-model) keeps backend
+tokens on the server. It requires both a session identifier and a separate
+browser binding. The temporary OAuth cookie contains a callback nonce.
 
 ```
-COMPLETED LOGIN (an intermediate 202 is not completion)
+COMPLETED DIRECT LOGIN (an intermediate 202 is not completion)
   │
   ▼
 Backend creates:
@@ -100,7 +106,7 @@ Backend creates:
   Every API request:
   Authorization: Bearer {access token}
 
-  After 15 minutes → 401 Unauthorized
+  After the default 15 minutes → the next protected request can return 401
   │
   ▼
 POST /auth/refresh  (cookie sent automatically)
@@ -111,7 +117,8 @@ Backend:
   ├── revokes old refresh token
   └── issues new access token + new refresh token (rotation)
 
-  After refresh-token expiry or refusal → sign in again
+  After confirmed refresh expiry or revocation → sign in again
+  Temporary failure → preserve state and check the result
 ```
 
 ---
@@ -185,7 +192,7 @@ check and success do not renew the aggregate window. Already admitted password
 checks may finish after another request reaches the limit; there is no reservation
 cap on in-flight checks. Shared NAT users share an IP budget.
 
-If protection is unavailable, the API returns503/SERVICE_UNAVAILABLE without issuing
+If protection is unavailable, the API returns `503 SERVICE_UNAVAILABLE` without issuing
 a new session or step-up token. A timeout after sending a Redis command can leave
 its effect unknown. The limiter never retries that command or clears counters to
 hide uncertainty. See the [coordinated upgrade](../operations/deployment.md#password-limiter-upgrade-and-rollback).
@@ -248,7 +255,7 @@ Verification tokens are single-use and expire after `EMAIL_VERIFICATION_EXPIRY_H
 
 ## Cookies and CORS
 
-The refresh token lives in a cookie with these flags:
+For direct API clients, the API sets these flags on the `refresh_token` cookie.
 
 | Flag       | Value                | Why                                         |
 | ---------- | -------------------- | ------------------------------------------- |

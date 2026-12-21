@@ -83,8 +83,11 @@ regenerate both areas' edge files before rebuilding, as described in
 Path mode shares the website's session and browser binding cookies and the
 associated backend session.
 Logging out from the website or administration also logs out the other area.
-Host mode uses `__Host-amcore_staff_session`: Secure, HttpOnly, SameSite=Strict,
-Path=/, with no Domain attribute. Its Redis vault and refresh locks are separate
+Host mode uses `__Host-amcore_staff_session` and the matching
+`__Host-amcore_staff_context` binding. Both use Secure, HttpOnly,
+SameSite=Strict and Path=/ with no Domain attribute.
+[Session deadlines](../auth/sessions.md#browser-session-lifetimes) depend on
+the system role in either placement. Its Redis vault and refresh locks are separate
 from website and Console vaults. Ordinary website logout preserves staff login;
 ordinary staff logout preserves website login. Both preserve a Console session
 on its own hostname. A Console in the website's

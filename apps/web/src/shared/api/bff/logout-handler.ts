@@ -18,7 +18,7 @@ import { redisVaultStore } from './session-vault-store'
 
 import 'server-only'
 
-/** An observed session intent and exact primary generation must both match before cookie clearing. */
+/** An observed session intent and exact primary generation must both match before server retirement. */
 export async function handleLogout(
   request: Request,
   context?: ProductWebContext
