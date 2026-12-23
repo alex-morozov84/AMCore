@@ -74,20 +74,21 @@ describe('ResendEmailProvider against the real Resend SDK', () => {
   })
 
   it('settles with a bounded retryable failure when the signal aborts (no raw error text)', async () => {
+    const controller = new AbortController()
     global.fetch = jest.fn(
       (_url: string | URL | Request, init?: RequestInit) =>
         new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () =>
-            reject(Object.assign(new Error('SENTINEL-abort-text'), { name: 'AbortError' }))
+          init?.signal?.addEventListener(
+            'abort',
+            () => reject(Object.assign(new Error('SENTINEL-abort-text'), { name: 'AbortError' })),
+            { once: true }
           )
+          controller.abort()
         })
     ) as unknown as typeof fetch
     jest.spyOn(console, 'error').mockImplementation(() => undefined)
-    const controller = new AbortController()
 
-    const pending = send({ signal: controller.signal })
-    controller.abort()
-    const result = await pending
+    const result = await send({ signal: controller.signal })
 
     expect(result).toMatchObject({ success: false, retryable: true })
     expect(JSON.stringify(result)).not.toContain('SENTINEL')
