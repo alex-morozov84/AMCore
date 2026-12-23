@@ -655,3 +655,46 @@ test(
     assert.equal(resolved.code, 0, resolved.stderr)
   }
 )
+
+test(
+  'a saved stand build closes only its own debt, once, without changing T181 registration',
+  { skip },
+  async (t) => {
+    const { home, start } = await fixture(t)
+    const script = join(home, 'record-build.mjs')
+    await writeFile(
+      script,
+      `
+    import assert from 'node:assert/strict'
+    import { withResources, withDockerAttempt, updateStandBuild, standBuildOperation } from ${JSON.stringify(new URL('./resources/scope.mjs', import.meta.url).href)}
+    import { connect } from ${JSON.stringify(new URL('./resources/store.mjs', import.meta.url).href)}
+    import { runBuild, reconcileBuilds } from ${JSON.stringify(new URL('./stand/build-intent.mjs', import.meta.url).href)}
+    await withResources('stand-preview', async () => {
+      const id = standBuildOperation()
+      const db = await connect()
+      const row = () => db.prepare('SELECT * FROM operations WHERE id = ?').get(id)
+      try {
+        await assert.rejects(() => withDockerAttempt(() => { throw Error('opaque') }), /opaque/)
+        db.prepare("UPDATE operations SET decision = ? WHERE id = ?").run('{"registration":"fixture","phase":"Docker build"}', id)
+        const m = { id:'preview', uuid:'allocation', attempt:'generation', worktree:process.cwd() }
+        let saved, saves = 0
+        await assert.rejects(() => runBuild(m, async () => assert.equal(row().docker, 2), async (draft) => {
+          saved = structuredClone(draft)
+          if (++saves === 3) throw Error('lost acknowledgement during save')
+        }), /lost acknowledgement/)
+        assert.equal(m.builds[0].state, 'pending')
+        assert.equal(row().docker, 2)
+        await updateStandBuild(id, 'foreign')
+        assert.equal(row().docker, 2)
+        await reconcileBuilds(saved)
+        await reconcileBuilds(saved)
+        assert.equal(row().docker, 1)
+        assert.deepEqual(JSON.parse(row().decision), { registration:'fixture', phase:'Docker build' })
+      } finally { db.close() }
+    })
+  `
+    )
+    const result = await start([], { script }).result
+    assert.equal(result.code, 0, result.stderr)
+  }
+)

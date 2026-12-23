@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
-import { open, lstat } from 'node:fs/promises'
+import { open, lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -35,6 +35,7 @@ async function readOwner(id) {
 }
 
 function verifiedOwner(owner, id) {
+  if (!owner) return
   if (
     owner?.operation !== 'mobile-preview' ||
     owner.worktree !== root ||
@@ -48,18 +49,38 @@ function verifiedOwner(owner, id) {
   if (row.command.includes(invocation)) return row
 }
 
-export async function stopMobileOwner(id) {
+export async function stopMobileOwner(id, signal) {
+  signal?.throwIfAborted()
   const owner = await readOwner(id)
   const row = verifiedOwner(owner, id)
   if (!row) return false
+  const manifest = await load(id).catch(missing)
+  const confirmed = await readOwner(id)
+  if (confirmed?.token !== owner.token || verifiedOwner(confirmed, id)?.pid !== row.pid)
+    throw new Error('Mobile preview owner changed; retry down')
+  const stopped = { token: owner.token, uuid: manifest?.uuid, attempt: manifest?.attempt }
   process.kill(row.pid, 'SIGTERM')
-  for (let attempt = 0; attempt < 120; attempt++) {
-    if ((await readOwner(id))?.token !== owner.token) return true
+  let deadline = Date.now() + 30000
+  let announced = false
+  for (;;) {
+    signal?.throwIfAborted()
+    const current = await readOwner(id)
+    if (!current) return stopped
+    if (current.token !== owner.token) throw new Error('Mobile preview owner changed; retry down')
     if (!verifiedOwner(owner, id)) {
-      if ((await readOwner(id))?.token !== owner.token) return true
+      if (!(await readOwner(id))) return stopped
       break
     }
-    await delay(250)
+    if (Date.now() >= deadline) {
+      const journal = await readFile(join(directory(id), 'lease/children.json'), 'utf8').catch(
+        missing
+      )
+      if (!journal || !JSON.parse(journal).some((child) => child.draining && !child.closed)) break
+      if (!announced) console.error(`Stand ${id}: waiting for the active build to finish`)
+      announced = true
+      deadline = Date.now() + 30000
+    }
+    await delay(250, undefined, { signal })
   }
   throw new Error('Mobile preview did not release its lease; inspect status and recover')
 }

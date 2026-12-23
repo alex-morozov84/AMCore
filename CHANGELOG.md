@@ -12,6 +12,10 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Fixed
+
+- A managed local stand or preview can finish its current Docker build during a normal stop. Stand recovery applies a saved build result to the [shared queue](docs/operations/local-resources.md#recover-after-an-interruption). Managed startup no longer triggers an untracked build for a missing image.
+
 ## [0.15.0] - 2026-12-21
 
 ### Added

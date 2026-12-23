@@ -110,16 +110,24 @@ denied.
 
 ## Recover after an interruption
 
-Run `pnpm resources` again. The queue checks if the owner and registered
-children are still running. Once those processes exit, the queue can admit
-the next operation.
+Run `pnpm resources` again. The queue checks the owner and registered process
+groups before it releases the slot.
 
-Docker builds can continue after their CLI exits. A row marked `recovering` with
-`Docker outcome unconfirmed` still consumes a slot. Check the build in its
-Docker context. If you have the build ID and builder, use
-`docker buildx history inspect --builder <builder> <build-id>` to check the
-result. A missing record leaves the outcome uncertain. If a managed stand also
-requires recovery, follow [managed stand recovery](local-stands.md#target-and-cleanup-safety).
+If you stop a managed local stand or preview during its explicit Docker build,
+the first stop request cancels application startup and waits for that build.
+The slot stays occupied while the build runs. A second signal can force an
+interruption. A deadline still applies where configured.
+
+A managed stand records a successful build before it releases the Docker portion
+of its slot. If the process exits between these two steps, use the stand's
+[recovery commands](local-stands.md#target-and-cleanup-safety) from its own checkout.
+They can apply the saved result without accepting risk. A waiting command resumes
+when the slot is free and the load settles.
+
+A row marked `recovering` with `Docker outcome unconfirmed` still consumes a slot.
+A build can continue after its CLI exits. Check the build in its Docker context.
+Docker history can help diagnose the outcome. Missing history and an error or
+cancellation status cannot establish that image publication stopped.
 
 After checking the build, you can explicitly accept its uncertain outcome
 and release the one listed operation. Replace the ID and provide a reason

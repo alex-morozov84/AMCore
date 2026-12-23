@@ -54,7 +54,20 @@ export function composeArguments(m) {
   return [...args, '-f', m.overlay]
 }
 export function compose(m, args, options = {}) {
-  return docker(m, [...composeArguments(m), ...args], options)
+  const [action, ...rest] = args
+  const seed = action === 'run' && rest.at(-1) === 'seed'
+  const prefix = [...composeArguments(m), ...(seed ? ['-f', '-'] : [])]
+  if (seed && !m.images?.seed) throw new Error('Seed requires a verified local image')
+  return docker(
+    m,
+    [...prefix, action, ...(action === 'up' ? ['--no-build'] : []), ...rest],
+    seed
+      ? {
+          ...options,
+          input: 'services:\n  seed:\n    build: !reset null\n    pull_policy: never\n',
+        }
+      : options
+  )
 }
 export async function inspect(m, kind, id) {
   return JSON.parse(await docker(m, [kind, 'inspect', id], { capture: true }))[0]
