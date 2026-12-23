@@ -709,26 +709,34 @@ test('queue status identifies only well-formed linked stand builds', { skip }, a
   const insert = db.prepare(`INSERT INTO operations
     (id,label,project,cwd,pid,time,state,docker,decision)
     VALUES (?, 'stand-preview', 'fixture', ?, -1, 1, 'recovering', 1, ?)`)
-  const apple = randomUUID()
-  const pear = randomUUID()
-  const linked = (stand, invocation) =>
+  const checkoutA = join(home, 'checkout-a')
+  const checkoutB = join(home, 'checkout b')
+  await mkdir(checkoutA)
+  await mkdir(checkoutB)
+  const first = randomUUID()
+  const second = randomUUID()
+  const linked = (worktree, invocation, stand = 'preview') =>
     JSON.stringify({
-      standBuild: JSON.stringify([home, stand, randomUUID(), randomUUID(), invocation]),
+      standBuild: JSON.stringify([worktree, stand, randomUUID(), randomUUID(), invocation]),
     })
-  insert.run('first', home, linked('apple', apple))
-  insert.run('second', home, linked('pear', pear))
+  insert.run('first', checkoutA, linked(checkoutA, first))
+  insert.run('second', checkoutA, linked(checkoutB, second))
   insert.run('legacy', home, 'opaque decision')
-  insert.run('unknown', home, linked('unsafe/id', pear))
+  insert.run('unknown', home, linked(checkoutB, second, 'unsafe/id'))
+  insert.run('unsafe-path', home, linked(checkoutB + '\x1b[2J\n', second))
+  insert.run('relative-path', home, linked('checkout-b', second))
   insert.run('unlinked', home, null)
   const output = (await status()).split('\n')
-  for (const [id, stand, invocation] of [
-    ['first', 'apple', apple],
-    ['second', 'pear', pear],
+  for (const [id, invocation, location] of [
+    ['first', first, ''],
+    ['second', second, ` | Stand checkout: ${JSON.stringify(checkoutB)}`],
   ]) {
     const line = output.find((entry) => entry.includes(`| ${id} |`))
-    assert.ok(line?.endsWith(`Stand: ${stand} | Build attempt: ${invocation}`), line)
+    assert.ok(line?.includes(` | ${checkoutA} | stand-preview |`), line)
+    assert.ok(line.endsWith(`Stand: preview${location} | Build attempt: ${invocation}`), line)
   }
-  for (const id of ['legacy', 'unknown', 'unlinked']) {
+  assert.ok(!output.join('\n').includes('\x1b'))
+  for (const id of ['legacy', 'unknown', 'unsafe-path', 'relative-path', 'unlinked']) {
     const line = output.find((entry) => entry.includes(`| ${id} |`))
     assert.ok(line?.endsWith('Docker outcome unconfirmed'), line)
   }

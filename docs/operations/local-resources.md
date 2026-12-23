@@ -126,7 +126,10 @@ when the slot is free and the load settles.
 
 A row marked `recovering` with `Docker outcome unconfirmed` still consumes a slot.
 For a linked managed build, the row shows the stand ID and build attempt.
-Use the listed checkout and confirm the stand with `pnpm stand status --id <stand-id>`.
+If the row shows `Stand checkout`, use that path for all stand checks and commands.
+The other path is where the outer operation started.
+If the row shows a stand ID and only one path, use that path.
+In the stand checkout, confirm the stand with `pnpm stand status --id <stand-id>`.
 If the owner exited and left its lease, use `pnpm stand recover --id <stand-id>`.
 If the lease was released, use `pnpm stand down --id <stand-id>`.
 After a lost terminal, check whether `.amcore/stands/<stand-id>/lease/owner.json`
@@ -137,7 +140,8 @@ See [managed stand recovery](local-stands.md#target-and-cleanup-safety) for clea
 [mobile preview](local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi) for restart.
 
 If the queue row has no stand ID, identify the operation from its command and
-checkout before choosing a recovery action. Docker builds can continue after
+checkout before choosing a recovery action. If you cannot confirm the link,
+leave the stands as they are. Docker builds can continue after
 their CLI exits. If you know the original builder and build ID, inspect the
 build in its Docker context:
 
