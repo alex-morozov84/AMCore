@@ -125,11 +125,30 @@ They can apply the saved result without accepting risk. A waiting command resume
 when the slot is free and the load settles.
 
 A row marked `recovering` with `Docker outcome unconfirmed` still consumes a slot.
-A build can continue after its CLI exits. Check the build in its Docker context.
-Docker history can help diagnose the outcome. Missing history and an error or
-cancellation status cannot establish that image publication stopped.
+For a linked managed build, the row shows the stand ID and build attempt.
+Use the listed checkout and confirm the stand with `pnpm stand status --id <stand-id>`.
+If the owner exited and left its lease, use `pnpm stand recover --id <stand-id>`.
+If the lease was released, use `pnpm stand down --id <stand-id>`.
+After a lost terminal, check whether `.amcore/stands/<stand-id>/lease/owner.json`
+remains in that checkout. Its presence alone does not establish that the owner
+has exited. Recovery checks the owner before it proceeds.
+Both paths preserve data by default. Mobile recovery can start the preview again.
+See [managed stand recovery](local-stands.md#target-and-cleanup-safety) for cleanup and
+[mobile preview](local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi) for restart.
 
-After checking the build, you can explicitly accept its uncertain outcome
+If the queue row has no stand ID, identify the operation from its command and
+checkout before choosing a recovery action. Docker builds can continue after
+their CLI exits. If you know the original builder and build ID, inspect the
+build in its Docker context:
+
+```sh
+docker buildx history inspect --builder <builder> <build-id>
+```
+
+Use the result for diagnosis. Missing history and an error or cancellation
+status cannot establish that image publication stopped.
+
+If the outcome remains uncertain, the owner can explicitly accept the risk
 and release the one listed operation. Replace the ID and provide a reason
 of at least 10 characters.
 

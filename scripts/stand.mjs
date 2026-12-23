@@ -244,7 +244,14 @@ async function execute() {
         address,
       ]
       await withResources('stand-preview', () =>
-        managedMobilePreview(id, options, address, m.settingsPolicy, m.mobilePreview.lane)
+        managedMobilePreview(
+          id,
+          options,
+          address,
+          m.settingsPolicy,
+          m.mobilePreview.lane,
+          standCancellationSignal()
+        )
       )
     }
     return
@@ -255,7 +262,7 @@ async function execute() {
   if (args.includes('--proxy-smoke') && topology !== 'host')
     throw new Error('Proxy smoke unavailable in this fork')
   if (mobileNames && !isMobileOwner)
-    return managedMobilePreview(id, args, mobileIp, settingsPolicy, lane)
+    return managedMobilePreview(id, args, mobileIp, settingsPolicy, lane, standCancellationSignal())
   const stoppedOwner =
     action === 'down' && !args.includes('--orphan')
       ? await stopMobileOwner(id, standCancellationSignal())

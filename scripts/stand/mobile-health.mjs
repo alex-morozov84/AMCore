@@ -10,7 +10,7 @@ import { assertMobileInterface } from './mobile-preview.mjs'
 import { previewAuthorityDirectory } from './preview-ca.mjs'
 import { docker } from './docker.mjs'
 
-async function httpsHealth(m, address, origin, limit = 8000, caDir) {
+async function httpsHealth(m, address, origin, limit = 8000, caDir, signal) {
   try {
     const file = join(caDir ?? previewAuthorityDirectory(), 'root.crt')
     if (caDir && !(await lstat(file)).isFile()) return 'invalid-ca'
@@ -21,6 +21,7 @@ async function httpsHealth(m, address, origin, limit = 8000, caDir) {
         url,
         {
           ca,
+          signal,
           family: 4,
           lookup: (_name, options, answer) =>
             options.all ? answer(null, [{ address, family: 4 }]) : answer(null, address, 4),
@@ -41,7 +42,7 @@ async function httpsHealth(m, address, origin, limit = 8000, caDir) {
   }
 }
 
-export async function mobileHealth(m, includeWeb = false) {
+export async function mobileHealth(m, includeWeb = false, signal) {
   const address = m.mobilePreview?.address
   if (!address) return { https: 'unconfigured' }
   const origin = new URL(m.origins.product)
@@ -57,7 +58,9 @@ export async function mobileHealth(m, includeWeb = false) {
         answers.some((answer) => answer.address === address) ? 'ready' : 'different-address'
       )
       .catch((error) => error.code ?? 'unknown'),
-    interfaceReady ? httpsHealth(m, address, origin) : 'interface-unavailable',
+    interfaceReady
+      ? httpsHealth(m, address, origin, undefined, undefined, signal)
+      : 'interface-unavailable',
     includeWeb ? webState(m) : undefined,
   ])
   return { address, name, https, ...(includeWeb && { web }) }

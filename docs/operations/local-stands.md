@@ -539,7 +539,10 @@ The managed process runs outside the launching terminal. Wait for the
 **Mobile portal** URL before sharing it. Check the exact screen through
 that URL on the Mac and use the same URL for the phone QR. The listener
 serves the portal and forwards public file reads without credentials.
-The preview log stays in the stand directory.
+The preview log stays in the stand directory. Ctrl-C while waiting for the
+mobile URL cancels the command's wait. An owner that already started can
+continue. Check its state by ID. Use `pnpm stand down --id mobile-review`
+to stop that owner.
 
 On a Mac that has never used this CA, add `--install-preview-ca` with the
 reviewer's approval. The command checks current trust first. If macOS requests
@@ -996,10 +999,17 @@ missing, startup reports an error instead of triggering a new build from
 `compose up` or the seed command.
 
 To stop a foreground stand during its build, press Ctrl-C once. Application
-startup stops and the current build may take minutes to finish. A second signal
-forces interruption. For a detached mobile preview, `pnpm stand down --id <stand-id>`
-requests the same stop and waits for the owner. Cancelling that waiting command
-stops the wait. The preview owner still handles its original stop request.
+startup stops and the current build may take minutes to finish. Press Ctrl-C
+again to force interruption. The queue retains the slot if Docker's outcome
+is uncertain. Once Watch is ready, Ctrl-C stops Watch and keeps the stand.
+E2E interruption and configured deadlines can stop the build without waiting
+for its result.
+
+For a detached mobile preview, `pnpm stand down --id <stand-id>` requests the
+same stop. It can wait more than 30 seconds for an active build. Ctrl-C cancels
+the wait and any pending cleanup in that command. The owner still handles
+the stop request. Check `pnpm stand status --id <stand-id>` before restarting
+or recovering the same ID.
 
 The stand accepts a successful Compose return if it sent no signal to the build.
 It also records cases where the command could not have been sent. If the stand

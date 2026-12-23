@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -698,3 +699,37 @@ test(
     assert.equal(result.code, 0, result.stderr)
   }
 )
+
+test('queue status identifies only well-formed linked stand builds', { skip }, async (t) => {
+  const { home, status } = await fixture(t)
+  await status()
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(join(home, '.amcore/resources/queue.sqlite'))
+  t.after(() => db.close())
+  const insert = db.prepare(`INSERT INTO operations
+    (id,label,project,cwd,pid,time,state,docker,decision)
+    VALUES (?, 'stand-preview', 'fixture', ?, -1, 1, 'recovering', 1, ?)`)
+  const apple = randomUUID()
+  const pear = randomUUID()
+  const linked = (stand, invocation) =>
+    JSON.stringify({
+      standBuild: JSON.stringify([home, stand, randomUUID(), randomUUID(), invocation]),
+    })
+  insert.run('first', home, linked('apple', apple))
+  insert.run('second', home, linked('pear', pear))
+  insert.run('legacy', home, 'opaque decision')
+  insert.run('unknown', home, linked('unsafe/id', pear))
+  insert.run('unlinked', home, null)
+  const output = (await status()).split('\n')
+  for (const [id, stand, invocation] of [
+    ['first', 'apple', apple],
+    ['second', 'pear', pear],
+  ]) {
+    const line = output.find((entry) => entry.includes(`| ${id} |`))
+    assert.ok(line?.endsWith(`Stand: ${stand} | Build attempt: ${invocation}`), line)
+  }
+  for (const id of ['legacy', 'unknown', 'unlinked']) {
+    const line = output.find((entry) => entry.includes(`| ${id} |`))
+    assert.ok(line?.endsWith('Docker outcome unconfirmed'), line)
+  }
+})
