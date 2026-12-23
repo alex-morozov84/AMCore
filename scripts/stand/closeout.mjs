@@ -23,9 +23,14 @@ export async function closeout() {
     if (present) records.push(await load(id))
   }
   const accepted = []
-  for (const m of records.sort((a, b) => Number(Boolean(a.wrapper)) - Number(Boolean(b.wrapper)))) {
-    const held = await lease(m.id, 'closeout')
+  for (const record of records.sort(
+    (a, b) => Number(Boolean(a.wrapper)) - Number(Boolean(b.wrapper))
+  )) {
+    const held = await lease(record.id, 'closeout')
     try {
+      const m = await load(record.id)
+      if (m.uuid !== record.uuid || m.attempt !== record.attempt || m.wrapper !== record.wrapper)
+        throw new Error('Stand allocation changed; retry closeout')
       await closeoutStand(m)
       console.log(`${m.id}: processes/resources removed`)
       // Physical absence is verified; an accepted unresolved build is NOT proof that the

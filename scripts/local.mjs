@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { lease, load, root, stateRoot } from './stand/state.mjs'
-import { children, run as runProcess, setJournal } from './stand/process.mjs'
+import { children, run as runProcess, setJournal, signalLeader } from './stand/process.mjs'
 import { docker, engine } from './stand/docker.mjs'
 import { labels } from './stand/config.mjs'
 import { isProductStandId, localDispatchId, recoverLocalDispatch } from './stand/local-dispatch.mjs'
@@ -103,7 +103,16 @@ async function main() {
     )
   })
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
-    process.once(signal, () => cancellation.abort(signal))
+    process.on(signal, () => {
+      if (!cancellation.signal.aborted) cancellation.abort(signal)
+      else {
+        try {
+          for (const child of children) signalLeader(child, signal)
+        } catch (error) {
+          console.error(error.message)
+        }
+      }
+    })
   setJournal(join(stateRoot, localDispatchId, 'lease', 'children.json'))
   let id
   try {

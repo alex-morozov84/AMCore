@@ -240,7 +240,7 @@ export async function configuration(m) {
         `      context: ${JSON.stringify(m.snapshot)}\n      dockerfile: apps/api/Dockerfile\n      target: build\n` +
         `    working_dir: /app/apps/api\n    user: node\n    init: true\n    restart: 'no'\n` +
         `    command: ['./node_modules/.bin/tsx', 'prisma/seed.ts']\n`
-    if (m.images?.[service]) yaml += `    image: ${m.images[service]}\n`
+    if (m.images?.[service]) yaml += `    image: ${m.images[service]}\n    pull_policy: never\n`
     if (service === 'notification-provider')
       yaml += stringify({ services: { [service]: fixtureService } })
         .replace(/^services:\n/, '')

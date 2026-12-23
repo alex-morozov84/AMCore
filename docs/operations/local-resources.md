@@ -110,18 +110,49 @@ denied.
 
 ## Recover after an interruption
 
-Run `pnpm resources` again. The queue checks if the owner and registered
-children are still running. Once those processes exit, the queue can admit
-the next operation.
+Run `pnpm resources` again. The queue checks the owner and registered process
+groups before it releases the slot.
 
-Docker builds can continue after their CLI exits. A row marked `recovering` with
-`Docker outcome unconfirmed` still consumes a slot. Check the build in its
-Docker context. If you have the build ID and builder, use
-`docker buildx history inspect --builder <builder> <build-id>` to check the
-result. A missing record leaves the outcome uncertain. If a managed stand also
-requires recovery, follow [managed stand recovery](local-stands.md#target-and-cleanup-safety).
+If you stop a managed local stand or preview during its explicit Docker build,
+the first stop request cancels application startup and waits for that build.
+The slot stays occupied while the build runs. A second signal can force an
+interruption. A deadline still applies where configured.
 
-After checking the build, you can explicitly accept its uncertain outcome
+A managed stand records a successful build before it releases the Docker portion
+of its slot. If the process exits between these two steps, use the stand's
+[recovery commands](local-stands.md#target-and-cleanup-safety) from its own checkout.
+They can apply the saved result without accepting risk. A waiting command resumes
+when the slot is free and the load settles.
+
+A row marked `recovering` with `Docker outcome unconfirmed` still consumes a slot.
+For a linked managed build, the row shows the stand ID and build attempt.
+If the row shows `Stand checkout`, use that path for all stand checks and commands.
+The other path is where the outer operation started.
+If the row shows a stand ID and only one path, use that path.
+In the stand checkout, confirm the stand with `pnpm stand status --id <stand-id>`.
+If the owner exited and left its lease, use `pnpm stand recover --id <stand-id>`.
+If the lease was released, use `pnpm stand down --id <stand-id>`.
+After a lost terminal, check whether `.amcore/stands/<stand-id>/lease/owner.json`
+remains in that checkout. Its presence alone does not establish that the owner
+has exited. Recovery checks the owner before it proceeds.
+Both paths preserve data by default. Mobile recovery can start the preview again.
+See [managed stand recovery](local-stands.md#target-and-cleanup-safety) for cleanup and
+[mobile preview](local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi) for restart.
+
+If the queue row has no stand ID, identify the operation from its command and
+checkout before choosing a recovery action. If you cannot confirm the link,
+leave the stands as they are. Docker builds can continue after
+their CLI exits. If you know the original builder and build ID, inspect the
+build in its Docker context:
+
+```sh
+docker buildx history inspect --builder <builder> <build-id>
+```
+
+Use the result for diagnosis. Missing history and an error or cancellation
+status cannot establish that image publication stopped.
+
+If the outcome remains uncertain, the owner can explicitly accept the risk
 and release the one listed operation. Replace the ID and provide a reason
 of at least 10 characters.
 

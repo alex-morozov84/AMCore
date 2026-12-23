@@ -12,7 +12,15 @@ import {
   settleBuild,
   unresolvedBuilds,
 } from './build-intent.mjs'
-import { allowCleanup, requestCancellation, run, stopChildren } from './process.mjs'
+import {
+  allowCleanup,
+  drainActiveBuild,
+  requestCancellation,
+  run,
+  stopChildren,
+} from './process.mjs'
+
+delete process.env.AMCORE_RESOURCE_OPERATION
 
 const stand = () => ({
   id: 'stand-1',
@@ -39,10 +47,10 @@ test('intent is persisted before the build runs and settles only after a success
   )
   assert.deepEqual(
     events.map(([name]) => name),
-    ['save', 'build', 'save']
+    ['save', 'save', 'build', 'save']
   )
-  assert.equal(events[0][1][0].state, 'pending')
-  assert.equal(events[1][1][0].state, 'pending', 'still pending while the build runs')
+  assert.equal(events[0][1][0].state, 'prepared')
+  assert.equal(events[2][1][0].state, 'pending', 'still pending while the build runs')
   const [entry] = m.builds
   assert.equal(entry.state, 'settled')
   assert.equal(entry.outcome, 'succeeded')
@@ -84,11 +92,11 @@ test('a crash after the build but before the terminal record leaves the intent p
   let saves = 0
   let onDisk
   const crashing = async (current) => {
-    if (++saves === 2) throw new Error('process died while saving')
+    if (++saves === 3) throw new Error('process died while saving')
     onDisk = globalThis.structuredClone(current) // the manifest as a real writer would have stored it
   }
   await assert.rejects(() => runBuild(m, async () => {}, crashing), /died while saving/)
-  assert.equal(m.builds[0].state, 'settled', 'in-memory state is not evidence')
+  assert.equal(m.builds[0].state, 'pending', 'failed save does not alter the in-memory state')
   assert.equal(unresolvedBuilds(onDisk).length, 1, 'the stored record is still pending')
   assert.throws(() => assertBuildsResolved(onDisk), { code: 'BUILD_UNRESOLVED' })
 })
@@ -209,4 +217,29 @@ test('no code path can write a settled failure without engine-side evidence', as
   const source = await readFile(new URL('./build-intent.mjs', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /outcome:\s*'(failed|error|canceled)'/)
   assert.doesNotMatch(source, /state:\s*'settled'[\s\S]{0,80}failed/)
+})
+
+test('a requested drain preserves an unsignalled build result without permitting another launch', async () => {
+  const m = stand()
+  const { persist } = recorder()
+  const running = runBuild(
+    m,
+    () => {
+      const child = run(process.execPath, ['-e', 'setTimeout(() => {}, 50)'], {
+        build: true,
+        capture: true,
+      })
+      requestCancellation()
+      assert.equal(drainActiveBuild(), true)
+      return child
+    },
+    persist
+  )
+  try {
+    await running
+    assert.deepEqual(unresolvedBuilds(m), [])
+    await assert.rejects(() => run(process.execPath, ['-e', '0']), /interrupted/)
+  } finally {
+    allowCleanup()
+  }
 })

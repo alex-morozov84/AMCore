@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
-import { open, lstat } from 'node:fs/promises'
+import { open, lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { isDeepStrictEqual } from 'node:util'
+import { aborted, isDeepStrictEqual } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import { directory, load, standDirectory, root } from './state.mjs'
 import { sourceSettings } from './settings-policy.mjs'
@@ -35,6 +35,7 @@ async function readOwner(id) {
 }
 
 function verifiedOwner(owner, id) {
+  if (!owner) return
   if (
     owner?.operation !== 'mobile-preview' ||
     owner.worktree !== root ||
@@ -48,23 +49,44 @@ function verifiedOwner(owner, id) {
   if (row.command.includes(invocation)) return row
 }
 
-export async function stopMobileOwner(id) {
+export async function stopMobileOwner(id, signal) {
+  signal?.throwIfAborted()
   const owner = await readOwner(id)
   const row = verifiedOwner(owner, id)
   if (!row) return false
+  const manifest = await load(id).catch(missing)
+  const confirmed = await readOwner(id)
+  if (confirmed?.token !== owner.token || verifiedOwner(confirmed, id)?.pid !== row.pid)
+    throw new Error('Mobile preview owner changed; retry down')
+  const stopped = { token: owner.token, uuid: manifest?.uuid, attempt: manifest?.attempt }
+  signal?.throwIfAborted()
   process.kill(row.pid, 'SIGTERM')
-  for (let attempt = 0; attempt < 120; attempt++) {
-    if ((await readOwner(id))?.token !== owner.token) return true
+  let deadline = Date.now() + 30000
+  let announced = false
+  for (;;) {
+    signal?.throwIfAborted()
+    const current = await readOwner(id)
+    if (!current) return stopped
+    if (current.token !== owner.token) throw new Error('Mobile preview owner changed; retry down')
     if (!verifiedOwner(owner, id)) {
-      if ((await readOwner(id))?.token !== owner.token) return true
+      if (!(await readOwner(id))) return stopped
       break
     }
-    await delay(250)
+    if (Date.now() >= deadline) {
+      const journal = await readFile(join(directory(id), 'lease/children.json'), 'utf8').catch(
+        missing
+      )
+      if (!journal || !JSON.parse(journal).some((child) => child.draining && !child.closed)) break
+      if (!announced) console.error(`Stand ${id}: waiting for the active build to finish`)
+      announced = true
+      deadline = Date.now() + 30000
+    }
+    await delay(250, undefined, { signal })
   }
   throw new Error('Mobile preview did not release its lease; inspect status and recover')
 }
 
-async function startOwner(id, options) {
+async function startOwner(id, options, signal) {
   await standDirectory(id, true)
   const path = join(directory(id), 'mobile-preview.log')
   const log = await open(
@@ -73,6 +95,7 @@ async function startOwner(id, options) {
     0o600
   )
   try {
+    signal.throwIfAborted()
     const child = spawn(process.execPath, [cli, 'preview', '--id', id, workerFlag, ...options], {
       cwd: root,
       detached: true,
@@ -94,13 +117,15 @@ function printReady(m) {
   console.log(`Log: ${join(dir, 'mobile-preview.log')}`)
 }
 
-export async function managedMobilePreview(id, options, address, settingsPolicy, lane) {
+export async function managedMobilePreview(id, options, address, settingsPolicy, lane, signal) {
+  signal.throwIfAborted()
   await standDirectory(id, true)
   const hint = `Run pnpm stand status --id ${id} --diagnostics`
   const settings = await sourceSettings(root)
   let child
   let spawnError
   for (let attempt = 0; attempt < 1200; attempt++) {
+    signal.throwIfAborted()
     const owner = await readOwner(id)
     if (owner && verifiedOwner(owner, id)) {
       const m = await load(id).catch(missing)
@@ -112,7 +137,7 @@ export async function managedMobilePreview(id, options, address, settingsPolicy,
         )
           throw new Error('Running mobile preview uses different settings')
         if (m.mobilePreview.ready && m.mobilePreview.address !== address) {
-          await stopMobileOwner(id)
+          await stopMobileOwner(id, signal)
           child = undefined
           continue
         }
@@ -121,8 +146,10 @@ export async function managedMobilePreview(id, options, address, settingsPolicy,
           m.mobilePreview.ready &&
           localWatchStatus(m) === 'running'
         ) {
-          const health = await mobileHealth(m)
+          const health = await Promise.race([mobileHealth(m, false, signal), aborted(signal, m)])
+          signal.throwIfAborted()
           if ((await readOwner(id))?.token !== owner.token) continue
+          signal.throwIfAborted()
           if (health.https === 200 && health.name === 'ready') {
             printReady(m)
             return
@@ -133,7 +160,7 @@ export async function managedMobilePreview(id, options, address, settingsPolicy,
         }
       }
     } else if (!child && !owner) {
-      child = await startOwner(id, options)
+      child = await startOwner(id, options, signal)
       child.once('error', (error) => {
         spawnError = error
       })
@@ -146,7 +173,7 @@ export async function managedMobilePreview(id, options, address, settingsPolicy,
           new Error(`Mobile preview exited; inspect ${directory(id)}/mobile-preview.log`)
         )
     }
-    await delay(500)
+    await delay(500, undefined, { signal })
   }
   throw new Error(
     `Mobile preview readiness timed out. Startup may still be running. ${hint}. Inspect ${directory(id)}/mobile-preview.log`

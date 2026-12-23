@@ -66,6 +66,7 @@ function recordChildren() {
         absent: c.standGroupAbsent,
         members: c.standMembers,
         closed: c.standClosed,
+        draining: c.standDraining,
         proofError: c.standProofError,
         groups: c.standDetached?.map((group) => ({
           pid: group.pid,
@@ -84,16 +85,31 @@ function recordChildren() {
 export function run(
   command,
   args,
-  { cwd, env = cleanEnvironment(), capture = false, input, signal, graceful = false, onOutput } = {}
+  {
+    cwd,
+    env = cleanEnvironment(),
+    capture = false,
+    input,
+    signal,
+    graceful = false,
+    build = false,
+    onOutput,
+  } = {}
 ) {
   if (processDeadline !== undefined) {
     if (processDeadline <= Date.now())
-      return Promise.reject(new Error('Managed phase deadline exhausted'))
+      return Promise.reject(
+        Object.assign(new Error('Managed phase deadline exhausted'), { beforeBuildSpawn: build })
+      )
     const deadlineSignal = globalThis.AbortSignal.timeout(processDeadline - Date.now())
     signal = signal ? globalThis.AbortSignal.any([signal, deadlineSignal]) : deadlineSignal
   }
   if (cancellation.signal.aborted)
-    return Promise.reject(new Error('Stand interrupted; new subprocess refused'))
+    return Promise.reject(
+      Object.assign(new Error('Stand interrupted; new subprocess refused'), {
+        beforeBuildSpawn: build,
+      })
+    )
   return new Promise((resolve, reject) => {
     const [file, argv] = groupedCommand(command, args)
     const child = spawn(file, argv, {
@@ -106,6 +122,7 @@ export function run(
         'pipe',
       ],
     })
+    child.standBuild = build
     child.standCwd = cwd
     child.standStarted = new Date().toISOString()
     if (child.pid) {
@@ -170,6 +187,7 @@ export function run(
       onOutput?.(chunk, 'stderr')
     })
     child.on('error', (error) => {
+      if (build && !child.pid) error.beforeBuildSpawn = true
       clearInterval(monitor)
       reject(error)
     })
@@ -192,6 +210,7 @@ export function run(
         const failure = new Error(
           `${command} failed (${exitSignal ?? code})${capture ? `: ${error.trim()}` : ''}`
         )
+        if (build && code !== null) failure.exitCode = code
         failure.stderr = error
         reject(failure)
       }
@@ -208,6 +227,14 @@ function updateChild(child) {
     return false
   }
   delete child.standProofError
+  return true
+}
+
+export function drainActiveBuild() {
+  const build = [...children].find((child) => child.standBuild && !child.standClosed)
+  if (!build) return false
+  build.standDraining = true
+  recordChildren()
   return true
 }
 
@@ -247,7 +274,7 @@ async function stopGroups(targets = children) {
   recordChildren()
 }
 
-function signalLeader(child, signal) {
+export function signalLeader(child, signal) {
   const leader = processTable().find((row) => row.pid === child.pid)
   if (!leader) return
   if (leader.pgid !== child.pid || leader.started !== child.standLeaderStarted)
