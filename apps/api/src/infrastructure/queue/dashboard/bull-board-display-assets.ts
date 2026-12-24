@@ -14,11 +14,11 @@ const translationsSchema = z
   })
   .passthrough()
 const LOCALES = ['en-US', 'en-GB', 'ru-RU'] as const
-const FLOW_ASSET = 'js/async/8.554a91bfb8.js'
-const FLOW_SHA256 = 'b376b5911a51022cc510216e36d96ca8f2b3912134f5488859118f7718d6040f'
+const FLOW_ASSET = 'js/async/j.60cda2bdbc.js'
+const FLOW_SHA256 = 'fb7a6f60a34514023652b014705fa154ba2f0efaff40f055f916633b7b5fa8c7'
 export const FLOW_CSS = '.jobFlowCard-Y7apDE{display:none!important}'
-export const INFO_ASSET = 'js/async/o.7d9ce0ec2c.js'
-const INFO_SHA256 = '438b5e7d43dadefbb2c98dd374310b8e6f382195a1892c9df2cf1c9ff4096098'
+export const INFO_ASSET = 'js/async/o.006fe42147.js'
+const INFO_SHA256 = 'e369c8e2321755a5f7dc7093278c043573c3fd900103ce1ae789b0ee56f7a020'
 const DEFAULTS_QUERY = '(a.name,l),_=Object.entries(L||{})'
 export const BOARD_DISPLAY_CSS = 'amcore-board-display.css'
 

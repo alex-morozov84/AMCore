@@ -59,6 +59,7 @@ function rawQueue(overrides: Record<string, unknown> = {}): Record<string, unkno
     statuses: ['latest', 'failed', 'weird'],
     pagination: { pageCount: 1, range: { start: 0, end: 9 }, extra: CANARY },
     readOnlyMode: false,
+    searchable: true,
     allowRetries: true,
     allowCompletedRetries: true,
     isPaused: false,
@@ -193,6 +194,7 @@ describe('closed queue projection', () => {
   it('forces the read-only capabilities and neutral diagnostics', () => {
     expect(queue).toMatchObject({
       readOnlyMode: true,
+      searchable: false,
       allowRetries: false,
       allowCompletedRetries: false,
       globalConcurrency: null,
