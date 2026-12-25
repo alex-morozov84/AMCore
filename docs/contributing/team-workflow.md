@@ -214,6 +214,27 @@ check it. Before asking the owner to choose a design, check that they can open
 each option you present. If publication is deferred, use an authorized way to
 share the materials locally.
 
+### Transfer the next action
+
+When another contributor must act, send the owner a copyable prompt with
+the task, recipient, accessible references, authority and next action.
+Use the team's existing task record. Check where you may write before
+saving the handoff. If only the owner needs to decide, ask in the current
+session.
+
+For a review handoff, identify the exact candidate and evidence revision.
+The reviewer saves separate product and documentation verdicts in the
+agreed place outside the candidate. Before sending the prompt, reconcile
+open findings with decisions and evidence added since the last summary.
+Return every open finding to the author after a refusal. On repeat review,
+show the changes to the candidate and evidence separately. Carry forward
+checks that still apply.
+
+If the reviewer cannot write anywhere, include the full verdict, findings
+and evidence needed to continue in the prompt itself. Explain the result
+and limits to the owner, then stop writing after the transfer. See the
+[review refusal example](examples/plan-and-review.md#return-a-review-refusal).
+
 ## Verify the result and the instructions
 
 Start with the [smallest test that proves the risk](../operations/adding-tests.md).
