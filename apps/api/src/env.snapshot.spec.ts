@@ -1,7 +1,8 @@
 import { validate } from './env'
+import { expectedAccess } from './product/access.test-support'
 
 // Behavior-fingerprint corpus for the env-schema modularization (PR 3-1). These
-// snapshots capture the *whole-schema* resolved output (every applied default and
+// snapshots and the two explicit product assertions capture the resolved output (every default and
 // derived value) and the normalized failure issues across representative envs.
 // The section split is behavior-preserving iff these snapshots stay unchanged.
 // Companion to env.spec.ts (which documents intent at the individual-case level).
@@ -29,9 +30,14 @@ const SECRET_KEYS = new Set([
 ])
 
 function redact(result: Record<string, unknown>): Record<string, unknown> {
+  const { AUTH_PUBLIC_SIGNUP_ENABLED, ORG_SELF_SERVICE_CREATION_ENABLED, ...rest } = result
+  expect(AUTH_PUBLIC_SIGNUP_ENABLED).toBe(expectedAccess.signup === 'configurable')
+  expect(ORG_SELF_SERVICE_CREATION_ENABLED).toBe(
+    expectedAccess.organizationCreation === 'configurable'
+  )
   const out: Record<string, unknown> = {}
-  for (const key of Object.keys(result).sort()) {
-    const value = result[key]
+  for (const key of Object.keys(rest).sort()) {
+    const value = rest[key]
     if (key === 'WEBHOOK_SECRETS' && value && typeof value === 'object') {
       out[key] = Object.fromEntries(
         Object.keys(value as Record<string, unknown>)

@@ -80,6 +80,69 @@ Both areas share the served-locale list in `locales.json`. After changing that l
 regenerate both areas' edge files before rebuilding, as described in
 [Choose the served locales](../frontend/i18n-and-errors.md#task-choose-the-served-locales).
 
+## Set product access
+
+Choose which sessions require staff status and which actions deployments may enable.
+Record all three approved modes as literals in `apps/api/src/product/access.test-support.ts`.
+Keep these expectations independent of the implementation, generated files and environment.
+Change them only when the product owner changes the requirement.
+
+### Choose staff admission
+
+Set `productStaffAdmission` in `apps/api/src/product/staff-admission.ts`.
+
+- `authenticated` keeps normal session checks on either a path or a host.
+- `restricted` adds a current grant check on a separate staff host. A path such as `/manage`
+  shares the site session. The API rejects that combination at startup, regardless of alias or Console mode.
+  [Configure the host](#configure-or-move-the-administration-area) before switching.
+
+For `restricted` implement `async check(db, userId)` on that object. Read the current grant for this user
+and the intended scope through the supplied Prisma client, including inside a transaction.
+Return `true` only for a valid grant. Return `false` for denial. Let read failures throw.
+Avoid cached roles, writes and network calls. AMCore checks before issuing credentials,
+before confirming publication (including exact replays), during session use and again
+inside refresh. After revocation expect denial on the next check, even with the same token.
+Expect 403 on initial denial, 409 on publication or refresh and 401 on a browser JWT request.
+A grant read failure denies access. On 503 preserve the stored session for recovery.
+
+This rule covers staff browser sessions only. Check each API operation's permissions
+and organization separately, including requests from the site and direct clients.
+To require a staff session too, check `principalBrowserBinding(principal)?.audience === 'staff'`
+from `apps/api/src/core/auth/mfa/mfa-principal-binding.ts` on the original admitted JWT principal.
+A copy loses the binding. Never trust a header or an added property.
+
+### Limit signup and organization creation
+
+In `packages/shared/src/config/product-access.json` set `signup` and `organizationCreation` independently.
+They govern `AUTH_PUBLIC_SIGNUP_ENABLED` and `ORG_SELF_SERVICE_CREATION_ENABLED` respectively.
+
+- `{"mode":"configurable"}` allows either value. Direct startup defaults to `true`.
+- `{"mode":"closed","reason":"Invitation required"}` defaults to `false` and rejects
+  every true value including `yes`. Each reason must be nonblank and safe to publish.
+  Both actions may share the same reason.
+
+Set both flags explicitly for API and worker. Direct startup rejects empty strings.
+Reference Compose turns missing **and empty** values into `true`. Set each closed flag to `false`.
+The organization setup CLI reads only the creation flag and uses the same direct defaults.
+If the creation flag is empty, invalid or conflicts with the build,
+`pnpm --filter api organization:setup -- status` returns `invalid_input` (exit 2) before connecting.
+Check it on an [isolated installation](organization-establishment.md#deployment-prerequisites).
+
+### Verify and deploy
+
+1. Run `pnpm --filter @amcore/shared build` and `node scripts/check-shared-settings-fresh.mjs`.
+   If they disagree, check the source choices, rebuild shared and repeat the check.
+2. Run `pnpm --filter api test --runInBand --runTestsByPath src/core/auth/staff-admission.spec.ts src/env.snapshot.spec.ts src/env/product-access.spec.ts`.
+   Compare a [product update](../operations/updating-a-fork.md#check-for-losses-during-an-update) even when tests pass.
+   Exercise your actual grant with staff and ordinary accounts. Revoke it between login and
+   confirmation, after confirmation and during refresh. Check refusal and recovery after a read failure.
+   In an isolated test, make the grant read throw once, then retry with the same credential.
+3. Before admitting traffic, verify an administrator can still enter. Deploy matching shared,
+   API, worker, CLI, web and edge builds together. Keep old replicas out of traffic.
+   [Check the effective policies](adoption.md#set-up-and-verify-team-access) and try both allowed and denied actions.
+4. To roll back, retain explicit `false` values and restore a set that enforces every restriction.
+   If none can, block the affected entry points until repaired.
+
 ## Session and account behavior
 
 Check direct loads of Organizations and My API keys in the active locale.
@@ -145,6 +208,8 @@ invitation unknown-result recovery retains its established protocol.
 Invitation-bound signup is available before membership, even when ordinary signup
 is closed. Only accepting the invitation grants its intended membership. The API
 checks invitation identity, current membership and permissions independently.
+With restricted admission, ensure invitees can qualify for staff login before acceptance.
+Do not require the very membership the invitation will grant.
 
 After a server refusal, the unavailable page shows no organization name or tabs.
 Use **All organizations** to open an explicit list, **Go to website**, or **Log out**

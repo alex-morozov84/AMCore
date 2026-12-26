@@ -4,6 +4,7 @@ import { type JwtPayload, SystemRole } from '@amcore/shared'
 
 import type { Prisma } from '../../../generated/prisma/client.js'
 import { PrismaService } from '../../../prisma/index.js'
+import { staffAccess } from '../staff-admission.js'
 
 import type { BrowserRequestBinding } from './browser-binding.js'
 import { accountRequiresMfa } from './mfa-account-policy.js'
@@ -12,10 +13,7 @@ import { readMfaPrimaryProjection } from './mfa-primary-projection.js'
 import { type MfaPrimaryProjection } from './mfa-primary-projection.schema.js'
 import { admitSessionAuthority, type SessionAdmission } from './mfa-session-authority.js'
 
-export type MfaAuthorityDatabase = Pick<
-  Prisma.TransactionClient,
-  'user' | 'mfaProtocol' | 'authSessionFamily' | '$queryRaw'
->
+export type MfaAuthorityDatabase = Prisma.TransactionClient
 
 /** Primary-only admission reader; no cache, refresh, publication or positive backfill. */
 @Injectable()
@@ -50,7 +48,7 @@ export class MfaAuthorityReader {
       familyId: claims.fid,
     })
     return {
-      admission: this.admitProjection(projection, claims, binding),
+      admission: await this.admitProjection(projection, claims, binding),
       currentRole: projection?.user.systemRole,
     }
   }
@@ -91,12 +89,12 @@ export class MfaAuthorityReader {
     return this.admitProjection(projection, claims, binding, windowSec)
   }
 
-  admitProjection(
+  async admitProjection(
     projection: MfaPrimaryProjection | null,
     claims: JwtPayload,
     binding: BrowserRequestBinding | null,
     windowSec?: number
-  ): SessionAdmission {
+  ): Promise<SessionAdmission> {
     if (!projection) return { kind: 'denied', reason: 'account_missing' }
     const { user, family, now } = projection
     const protectedAccount =
@@ -127,7 +125,16 @@ export class MfaAuthorityReader {
       now,
       binding
     )
-    if (admission.kind === 'admitted' && windowSec !== undefined && claims.fid !== undefined) {
+    if (admission.kind === 'denied') return admission
+    if (binding?.audience === 'staff') {
+      const access = await staffAccess(this.prisma, user.id)
+      if (access !== 'allowed')
+        return {
+          kind: 'denied',
+          reason: access === 'denied' ? 'session_changed' : 'enforcement_unavailable',
+        }
+    }
+    if (windowSec !== undefined && claims.fid !== undefined) {
       const version = user.mfaAccount?.securityVersion ?? 0
       if (!liveFamily(family, claims.sub, version, now) || claims.securityVersion !== version)
         return { kind: 'denied', reason: 'session_changed' }

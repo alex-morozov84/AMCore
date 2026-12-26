@@ -29,6 +29,7 @@ describe('First administrator settlement and retention (e2e)', () => {
     const created = await fixture.create().expect(201)
     const actor = await recipient()
     expect((await actor.inspect().expect(200)).body.state).toBe('ready')
+    expect(await context.prisma.orgMember.count({ where: { userId: actor.id } })).toBe(0)
     await actor.accept().expect(200)
     const row = await context.prisma.organizationProvisioning.findFirstOrThrow()
     expect(row.state).toBe('completed')

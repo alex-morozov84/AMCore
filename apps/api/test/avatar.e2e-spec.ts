@@ -9,6 +9,7 @@ import request from 'supertest'
 import { GcraRedisLimiter } from '../src/infrastructure/throttling'
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -70,10 +71,11 @@ describe('Avatar storage (e2e)', () => {
     accessToken: string
     userId: string
   }> {
-    const response = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password: 'AvatarP@ss123', name: 'Avatar User' })
-      .expect(201)
+    const response = await signInFixtureAccount(app, {
+      email,
+      password: 'AvatarP@ss123',
+      name: 'Avatar User',
+    })
 
     return {
       accessToken: response.body.accessToken as string,

@@ -275,6 +275,7 @@ export enum MemberApiKeyErrorCode {
 }
 
 export * from './own-api-keys'
+export { PRODUCT_ACCESS, productAccessSchema } from './product-access'
 
 export enum SupportMailErrorCode {
   SUPPORT_MAIL_NOT_ELIGIBLE = 'SUPPORT_MAIL_NOT_ELIGIBLE',

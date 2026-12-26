@@ -14,6 +14,7 @@ Read the current selected owner:
 - [Console configuration](../../../docs/operations-console/configuration.md)
   and [Console development](../../../docs/operations-console/development.md).
 - [Product placement and sessions](../../../docs/product-admin/placement-and-sessions.md)
+- [Check staff admission](../../../docs/product-admin/placement-and-sessions.md#set-product-access) before a move. A restricted product needs a separate staff host.
   and [product integration](../../../docs/product-admin/integration.md).
 - [Passkey domains](../../../docs/auth/passkeys.md#turn-on-passkeys) when a host change affects passkey sign-in.
 

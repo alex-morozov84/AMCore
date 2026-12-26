@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common'
-import { ApiHeader } from '@nestjs/swagger'
+import { ApiHeader, ApiServiceUnavailableResponse } from '@nestjs/swagger'
 
 import { BROWSER_AUTH_HEADERS } from '@amcore/shared'
 
@@ -19,6 +19,9 @@ export function ApiRegistrationPublication(): ReturnType<typeof applyDecorators>
     ['X-Amcore-Login-Attempt', 'Exact preselected registration operation UUID.'],
   ]
   return applyDecorators(
+    ApiServiceUnavailableResponse({
+      description: 'Frontend placement, registration or staff authority unavailable',
+    }),
     ...headers.map(([name, description]) =>
       ApiHeader({
         name: name!,

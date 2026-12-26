@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
-import { compareEntries, config, git, snapshot } from './lib/fork-update-tree.mjs'
+import { compareAccess, compareEntries, config, git, snapshot } from './lib/fork-update-tree.mjs'
 import { checkCases, checkOwners } from './lib/fork-update-browser.mjs'
 import { sourceSettings } from './stand/settings-policy.mjs'
 
@@ -93,6 +93,7 @@ try {
   const trees = [ancestor, product, release, result].map((id, i) =>
     snapshot(id, i % 2 ? 'downstream-product' : 'upstream-starter')
   )
+  compareAccess(trees, report)
   compareEntries(trees, report)
   const selection = checkOwners(trees, candidate, product, report, args)
   const expected = await sourceSettings(candidate)

@@ -11,6 +11,7 @@ import {
 import { TokenManagerService } from '../src/core/auth/token-manager.service'
 
 import { cleanDatabase, type E2ETestContext, setupE2ETest, teardownE2ETest } from './helpers'
+import { selectOpenSignup } from './open-signup.fixture.js'
 
 const host = PRODUCT_ADMIN_CONFIG.mode === 'host'
 const site = host ? 'https://product.example.test' : 'http://localhost:3002'
@@ -41,6 +42,7 @@ describe('frontend proof and email-token destinations (e2e)', () => {
       previous.set(name, process.env[name])
       process.env[name] = value
     }
+    selectOpenSignup()
     context = await setupE2ETest()
   }, 120000)
   afterAll(async () => {

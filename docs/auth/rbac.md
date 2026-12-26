@@ -194,6 +194,7 @@ existing authorized role/invitation workflow. Signup alone grants no membership.
 [Establishment](../product-admin/organization-establishment.md) documents creation
 policy, verified first-ADMIN setup and safe repeat behavior. These do not promote
 system roles or alter the separate platform bootstrap above.
+Keep operation permissions independent of [staff session admission](../product-admin/placement-and-sessions.md#set-product-access).
 
 ### Selecting organization context
 

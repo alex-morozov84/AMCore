@@ -8,14 +8,16 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
-for (const value of ['false', 'true', undefined]) {
-  test(`reference Compose forwards creation policy ${value ?? '(default)'} to API/CLI and worker`, () => {
+for (const value of ['false', 'true', '', undefined]) {
+  test(`reference Compose forwards signup and creation ${value ?? '(default)'} to API/CLI and worker`, () => {
     const directory = mkdtempSync(join(tmpdir(), 'amcore-compose-policy-'))
     const envFile = join(directory, 'policy.env')
     try {
       writeFileSync(
         envFile,
-        value === undefined ? '' : `ORG_SELF_SERVICE_CREATION_ENABLED=${value}\n`
+        value === undefined
+          ? ''
+          : `ORG_SELF_SERVICE_CREATION_ENABLED=${value}\nAUTH_PUBLIC_SIGNUP_ENABLED=${value}\n`
       )
       const config = JSON.parse(
         execFileSync(
@@ -36,10 +38,9 @@ for (const value of ['false', 'true', undefined]) {
       // `docker compose run ... api node dist/cli/organization-setup.js ...`
       // changes the command, not this resolved API service environment.
       for (const service of ['api', 'worker']) {
-        assert.equal(
-          config.services[service].environment.ORG_SELF_SERVICE_CREATION_ENABLED,
-          value ?? 'true'
-        )
+        const env = config.services[service].environment
+        assert.equal(env.ORG_SELF_SERVICE_CREATION_ENABLED, value || 'true')
+        assert.equal(env.AUTH_PUBLIC_SIGNUP_ENABLED, value || 'true')
       }
     } finally {
       rmSync(directory, { recursive: true, force: true })

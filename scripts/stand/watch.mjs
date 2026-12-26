@@ -10,7 +10,7 @@ const web = [
 ]
 const api = [['apps/api/src', ['ts', 'tsx', 'json']]]
 const shared = ['packages/shared/src', ['ts', 'tsx', 'json']]
-const settings = ['locales', 'admin-console', 'product-admin']
+const settings = ['locales', 'admin-console', 'product-admin', 'product-access']
 
 export function watchDefinition(stand, service) {
   const inputs = service === 'web' ? web : api

@@ -2,6 +2,7 @@ import { createInvitationOperationId } from '@amcore/shared'
 
 import type { OrgInvite } from '../src/generated/prisma/client'
 
+import { signInFixtureAccount } from './account-fixture'
 import type { E2ETestContext } from './helpers'
 import type { prepareProvisioningFixture } from './provisioning-fixture'
 
@@ -27,11 +28,10 @@ export async function prepareManagedInvitation(
       })
       .expect(201)
   }
-  const registered = await fixture
-    .http()
-    .post('/auth/register')
-    .send({ email: 'manager@e2e.amcore.test', password: 'StrongP@ss123' })
-    .expect(201)
+  const registered = await signInFixtureAccount(context.app, {
+    email: 'manager@e2e.amcore.test',
+    password: 'StrongP@ss123',
+  })
   const admin = await context.prisma.role.findFirstOrThrow({
     where: { name: 'ADMIN', organizationId: null },
   })

@@ -10,6 +10,7 @@ import {
 
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -18,6 +19,7 @@ import {
   setupE2ETest,
   teardownE2ETest,
 } from './helpers'
+import { prepareOrganization } from './organization-fixture'
 
 describe('Member access explanation (real DB)', () => {
   let context: E2ETestContext
@@ -43,20 +45,14 @@ describe('Member access explanation (real DB)', () => {
     const owner = await register('owner@example.test')
     token = owner.accessToken
     ownerId = context.app.get(JwtService).verify(token).sub
-    orgId = (
-      await http()
-        .post('/organizations')
-        .auth(token, { type: 'bearer' })
-        .send({ name: 'Access lab' })
-        .expect(201)
-    ).body.id
+    orgId = (await prepareOrganization(context.app, token, { name: 'Access lab' })).id
   })
 
   const http = () => request(context.app.getHttpServer())
   async function register(email: string) {
-    return (
-      await http().post('/auth/register').send({ email, password: 'StrongP@ss123' }).expect(201)
-    ).body as { accessToken: string }
+    return (await signInFixtureAccount(context.app, { email, password: 'StrongP@ss123' })).body as {
+      accessToken: string
+    }
   }
   const access = (userId: string, bearer = token) =>
     http().get(`/organizations/${orgId}/members/${userId}/access`).auth(bearer, { type: 'bearer' })
@@ -134,13 +130,8 @@ describe('Member access explanation (real DB)', () => {
   it('excludes a role from another organization and only counts the link', async () => {
     const { userId, memberId } = await memberWith('alien@example.test', {})
     const other = await register('other-owner@example.test')
-    const otherOrg = (
-      await http()
-        .post('/organizations')
-        .auth(other.accessToken, { type: 'bearer' })
-        .send({ name: 'Other' })
-        .expect(201)
-    ).body.id
+    const otherOrg = (await prepareOrganization(context.app, other.accessToken, { name: 'Other' }))
+      .id
     const foreign = await prisma.role.create({
       data: { name: 'Foreign', organizationId: otherOrg },
     })

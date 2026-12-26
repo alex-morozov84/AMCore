@@ -47,7 +47,7 @@ Existing results, reads, exact committed replay and cancellation remain availabl
 Development/test mock is allowed and clearly labelled. Provider configuration is
 not proof of delivery; a real provider can still fail after commit.
 
-Public signup and self-service creation both retain their default `true` values.
+Public signup and self-service creation default to `true` for [configurable actions](placement-and-sessions.md#set-product-access).
 They are independent of operator provisioning. Disabling Console removes its
 frontend only; the protected backend API and product invitation pages remain.
 

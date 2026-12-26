@@ -2,8 +2,13 @@ import { randomBytes } from 'node:crypto'
 
 import type { BrowserAudience } from '@amcore/shared'
 
+import {
+  ForbiddenException,
+  ServiceUnavailableException,
+} from '../../../common/exceptions/index.js'
 import type { BrowserAuthContext, MfaFlow, Prisma, User } from '../../../generated/prisma/client.js'
 import type { PasskeyProofReference } from '../passkeys/passkey-policy.js'
+import { staffAccess } from '../staff-admission.js'
 import type { TokenService } from '../token.service.js'
 
 import { issueFamilyAccessToken } from './mfa-access-issuance.js'
@@ -51,6 +56,12 @@ export async function writeFamily(
   tokens: TokenService
 ): Promise<IssuedFamilyCredentials> {
   const { flow, user, context, mfa } = plan
+  if (plan.audience === 'staff') {
+    const access = await staffAccess(tx, user.id)
+    if (access === 'unavailable')
+      throw new ServiceUnavailableException('Staff admission unavailable')
+    if (access !== 'allowed') throw new ForbiddenException()
+  }
   const deadlines = context
     ? tokens.browserSessionDeadlines(user.systemRole, await mfaDatabaseClock(tx))
     : null

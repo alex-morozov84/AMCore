@@ -323,6 +323,16 @@ describe('OpenAPI success surface (e2e)', () => {
   let context: E2ETestContext
   let document: OpenAPIObject
 
+  it('documents staff admission on each credential issuance path', () => {
+    for (const suffix of ['register', 'invites/register', 'mfa/complete']) {
+      const { responses } = document.paths['/auth/' + suffix]!.post!
+      expect(responses['403']).toMatchObject({
+        description: expect.stringContaining('staff admission'),
+      })
+      expect(responses['503']).toBeDefined()
+    }
+  })
+
   it('documents browser lifetime metadata on existing bootstrap and completion routes', () => {
     const bootstrap = document.paths['/auth/browser-publications/bootstrap']!.post!
     expect(bootstrap.description).toContain('retain the neutral binding')

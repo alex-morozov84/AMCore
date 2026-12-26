@@ -366,6 +366,7 @@ and [CI gate map](docs/operations/ci-security.md#current-gates).
 
 For product-admin placement changes, validate the physical routes and generated
 edge mapping as described in [placement and sessions](docs/product-admin/placement-and-sessions.md).
+For [access changes](docs/product-admin/placement-and-sessions.md#set-product-access), verify the approved modes and test revocation with existing credentials.
 
 CI selects checks for the pull request. After delivery, CI can credit a
 matching successful PR. See [CI after delivery](docs/operations/ci-security.md#ci-after-delivery).

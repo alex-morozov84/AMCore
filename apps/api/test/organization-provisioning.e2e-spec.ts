@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config'
 import { DEFAULT_LOCALE } from '@amcore/shared'
 import { createInvitationOperationId } from '@amcore/shared'
 
+import { signInFixtureAccount } from './account-fixture'
 import { type E2ETestContext, seedSystemRoles, setupE2ETest, teardownE2ETest } from './helpers'
 import { prepareProvisioningFixture } from './provisioning-fixture'
 
@@ -71,11 +72,10 @@ describe('Operator organization provisioning (e2e)', () => {
 
   it('requires live personal SUPER_ADMIN and strict DTO, without changing signup/create policies', async () => {
     await fixture.http().post('/admin/organization-provisionings').send(fixture.input()).expect(401)
-    const user = await fixture
-      .http()
-      .post('/auth/register')
-      .send({ email: 'buyer@e2e.amcore.test', password: 'StrongP@ss123' })
-      .expect(201)
+    const user = await signInFixtureAccount(context.app, {
+      email: 'buyer@e2e.amcore.test',
+      password: 'StrongP@ss123',
+    })
     await fixture
       .http()
       .post('/admin/organization-provisionings')

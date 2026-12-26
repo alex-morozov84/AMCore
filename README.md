@@ -58,6 +58,8 @@ The `amcore/amcore` credentials are for local PostgreSQL only. For organization 
 
 ## Going to production
 
+Before building, [set product limits for signup, organization creation and staff access](docs/product-admin/placement-and-sessions.md#set-product-access).
+
 For one server, follow [Single-host production](docs/operations/single-host-compose.md).
 For other platforms, use the [platform guide](docs/operations/deployment-platforms.md).
 Supply your infrastructure, secrets and release checks. The [deployment template](docs/operations/production-deploy-profile.md)

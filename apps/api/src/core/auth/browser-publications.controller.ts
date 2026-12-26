@@ -70,7 +70,7 @@ class ProbeResult extends createSchemaDto(browserBindingProbeResultSchema) {}
 })
 @ApiUnauthorizedResponse({
   description:
-    'AUTH_CONTEXT_CHANGED: terminal browser binding mismatch; never refresh or adopt another family',
+    'AUTH_CONTEXT_CHANGED on binding mismatch or lost staff admission. Never refresh or adopt another family.',
 })
 @ApiTooManyRequestsResponse({ description: 'Global request/source bootstrap budget exceeded' })
 @ApiServiceUnavailableResponse({

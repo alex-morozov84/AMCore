@@ -469,7 +469,8 @@ envelope as `GET /auth/me`.
 
 ## Registration policy and invitations
 
-`AUTH_PUBLIC_SIGNUP_ENABLED` defaults to `true`. Set it to `false` to disable
+`AUTH_PUBLIC_SIGNUP_ENABLED` defaults to `true` only with [configurable signup](../product-admin/placement-and-sessions.md#set-product-access).
+Set it to `false` to disable
 ordinary email registration; existing accounts can still sign in. The API enforces
 this policy regardless of visible links. `GET /auth/signup-policy` returns the
 public projection used by application registration screens. OAuth new-account

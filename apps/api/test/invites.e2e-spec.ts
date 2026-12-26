@@ -17,6 +17,7 @@ import {
 } from '../src/infrastructure/redis'
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -27,6 +28,7 @@ import {
   teardownE2ETest,
 } from './helpers'
 import { invitationAcceptBody, invitationSeedRole } from './helpers/invitation-contract'
+import { prepareOrganization } from './organization-fixture'
 
 /** Invitation HTTP contracts: personal manager authority, stable recipient consent,
  * versioned commands and non-enumerating fresh issuance. */
@@ -97,10 +99,7 @@ describe('Invites (e2e — OB-02 Stage C)', () => {
   })
 
   async function registerAndLogin(email: string, password = 'StrongP@ss123'): Promise<string> {
-    const res = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password })
-      .expect(201)
+    const res = await signInFixtureAccount(app, { email, password })
     return res.body.accessToken as string
   }
 
@@ -111,12 +110,8 @@ describe('Invites (e2e — OB-02 Stage C)', () => {
     adminUserId: string
   }> {
     const adminToken = await registerAndLogin(email)
-    const orgRes = await request(app.getHttpServer())
-      .post('/organizations')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ name: 'Acme Corp' })
-      .expect(201)
-    const orgId = orgRes.body.id as string
+    const orgRes = await prepareOrganization(app, adminToken, { name: 'Acme Corp' })
+    const orgId = orgRes.id as string
 
     const switchRes = await request(app.getHttpServer())
       .post(`/organizations/${orgId}/switch`)
@@ -882,12 +877,8 @@ describe('Invites (e2e — OB-02 Stage C)', () => {
 
       // userB — owns org B.
       const tokenB = await registerAndLogin('user-b@example.com')
-      const orgBRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${tokenB}`)
-        .send({ name: 'Org B' })
-        .expect(201)
-      const orgB = orgBRes.body.id as string
+      const orgBRes = await prepareOrganization(app, tokenB, { name: 'Org B' })
+      const orgB = orgBRes.id as string
 
       // Seed userA into org B as MEMBER directly — a membership-only check
       // would now pass, so the 401 below comes from the personal-credential boundary.

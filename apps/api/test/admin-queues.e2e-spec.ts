@@ -5,6 +5,7 @@ import { adminQueuesResponseSchema, SystemRole } from '@amcore/shared'
 
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -14,6 +15,7 @@ import {
   teardownE2ETest,
 } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 
 const ROUTE = '/admin/background-work/queues'
 const PASSWORD = 'StrongP@ss123'
@@ -42,10 +44,7 @@ describe('Admin background-work queues (e2e)', () => {
   })
 
   async function register(email: string) {
-    const res = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password: PASSWORD })
-      .expect(201)
+    const res = await signInFixtureAccount(app, { email, password: PASSWORD })
     return { token: res.body.accessToken as string, userId: res.body.user.id as string }
   }
 
@@ -77,11 +76,7 @@ describe('Admin background-work queues (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(403)
 
-    await request(app.getHttpServer())
-      .post('/organizations')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ name: 'Queues Probe Organization' })
-      .expect(201)
+    await prepareOrganization(app, token, { name: 'Queues Probe Organization' })
     await request(app.getHttpServer())
       .get(ROUTE)
       .set('Authorization', `Bearer ${token}`)
@@ -90,15 +85,11 @@ describe('Admin background-work queues (e2e)', () => {
 
   it('rejects a SUPER_ADMIN-owned API key (bearer-only, OA-02)', async () => {
     const { token, userId } = await makeSuperAdmin('queues-key-admin@example.com')
-    const org = await request(app.getHttpServer())
-      .post('/organizations')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ name: 'Queues Key Org' })
-      .expect(201)
+    const org = await prepareOrganization(app, token, { name: 'Queues Key Org' })
     const key = await request(app.getHttpServer())
       .post('/api-keys')
       .set('Authorization', `Bearer ${token}`)
-      .send({ name: 'Attacker key', organizationId: org.body.id, scopes: ['read:User'] })
+      .send({ name: 'Attacker key', organizationId: org.id, scopes: ['read:User'] })
       .expect(201)
     expect(userId).toBeDefined()
 

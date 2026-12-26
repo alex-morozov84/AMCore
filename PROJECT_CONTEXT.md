@@ -79,6 +79,8 @@ after a rebuild:
 | Operations Console mode (`disabled`, `path`, `host`) and its URL segment | `packages/shared/src/config/admin-console.json` | [Console settings](docs/operations-console/configuration.md#topology)              |
 | Product administration placement                                         | `packages/shared/src/config/product-admin.json` | [Product administration](docs/product-admin/placement-and-sessions.md)             |
 
+Set [product access](docs/product-admin/placement-and-sessions.md#set-product-access) in `packages/shared/src/config/product-access.json` and `apps/api/src/product/staff-admission.ts`.
+
 Theme availability is set in `apps/web/src/shared/lib/theme-availability.ts`.
 When both themes are available, `DEFAULT_THEME_SETTING` in `theme.ts` controls the
 first visit. Automatic GitHub checks follow `ci/product.json`.

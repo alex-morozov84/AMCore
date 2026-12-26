@@ -15,6 +15,7 @@ import { AiRunDispatchService } from '../src/infrastructure/ai/runs/ai-run-dispa
 import { currentTimeTool } from '../src/infrastructure/ai/tools/reference/current-time.tool'
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import { closeManagedWorker } from './fixtures/background-work/close-managed-worker'
 import { demoFenceTool, setDemoFenceHook } from './fixtures/demo-fence.tool'
 import { demoSensitiveTool } from './fixtures/demo-sensitive.tool'
@@ -29,6 +30,7 @@ import {
   teardownE2ETest,
 } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 
 import {
   AiApprovalState,
@@ -390,10 +392,7 @@ describe('AI human takeover lifecycle (e2e)', () => {
     const server = () => app.getHttpServer()
 
     async function registerHttp(email: string): Promise<{ token: string; userId: string }> {
-      const res = await request(server())
-        .post('/auth/register')
-        .send({ email, password: 'StrongP@ss123' })
-        .expect(201)
+      const res = await signInFixtureAccount(app, { email, password: 'StrongP@ss123' })
       return { token: res.body.accessToken as string, userId: res.body.user.id as string }
     }
 
@@ -407,15 +406,11 @@ describe('AI human takeover lifecycle (e2e)', () => {
     it('rejects an API key on takeover (bearer-only → 401)', async () => {
       const { token, userId } = await registerHttp('apikey-user@example.com')
       const conversationId = await createConversation(userId)
-      const org = await request(server())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Key Org' })
-        .expect(201)
+      const org = await prepareOrganization(app, token, { name: 'Key Org' })
       const key = await request(server())
         .post('/api-keys')
         .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'k', organizationId: org.body.id, scopes: ['read:User'] })
+        .send({ name: 'k', organizationId: org.id, scopes: ['read:User'] })
         .expect(201)
 
       await request(server())
