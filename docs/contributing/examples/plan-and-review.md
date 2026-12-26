@@ -46,3 +46,26 @@ Before transfer, confirm the recipient can open both files from their copy.
 
 At closeout, record the delivered revision and keep bulk invitations as a
 separate deferred item. See the [queue example](task.md#filled-queue-and-card).
+
+### Return a review refusal
+
+The reviewer cannot write to the register. A late observation adds a
+keyboard path to F1. The reviewer tells the owner that pending invites
+allow editing and that the author can fix it locally. The reviewer sends
+this complete prompt and stops writing.
+
+```text
+Author of T001, continue from card T001 in the catalogue register.
+Use /work/catalogue-editor on feat/catalogue-editor, base a1b2c3d,
+candidate b2c3d4e and reviewed evidence revision c3d4e5f.
+
+Product needs a fix. Documentation passes. F1: leave the editor's
+invitation pending and open a saved item URL. Editing must be denied.
+The edit form opened with mouse and keyboard navigation.
+
+The owner authorized local fixes and updates to the existing card.
+Save this verdict there. Fix F1 locally and verify denial
+for pending invitations and access after acceptance. Return the new
+candidate and affected checks for review. Keep applicable evidence.
+Publication needs separate authorization.
+```

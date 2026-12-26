@@ -16,6 +16,8 @@ versions they name. For current source-update instructions, see
 
 - [Account time](docs/operations-console/README.md#display-time-zone) defaults to device local time across the portal, administration and Console. Select UTC again if you used the old browser setting. Apply the user time mode migration before deploying the API, then deploy web. Retain the column on application rollback.
 
+- The included team process explains how to [transfer the next action](docs/contributing/team-workflow.md#transfer-the-next-action), including a review refusal when the reviewer cannot write to the task register.
+
 ### Fixed
 
 - Direct links to Organizations and My API keys on a separate administration host keep the active menu item through hydration.
