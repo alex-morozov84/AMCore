@@ -18,18 +18,16 @@ export function formatInputInstant(value: string, mode: Mode): string {
 
 export function parseInputInstant(value: string, mode: Mode): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(value)) return null
-  const date = new Date(mode === 'utc' ? `${value}Z` : value)
-  if (
-    !Number.isFinite(date.getTime()) ||
-    !formatInputInstant(date.toISOString(), mode).startsWith(value)
+  const wall = Date.parse(value + 'Z')
+  const full = value + '0000-00-00T00:00:00.000'.slice(value.length)
+  if (!Number.isFinite(wall) || new Date(wall).toISOString() !== full + 'Z') return null
+  if (mode === 'utc') return full + 'Z'
+  const offsets = new Set(
+    [-1, 0, 1].map((day) => new Date(wall + day * 86400000).getTimezoneOffset())
   )
-    return null
-  if (mode === 'local') {
-    for (let minutes = -120; minutes <= 120; minutes += 15) {
-      if (minutes === 0) continue
-      const other = new Date(date.getTime() + minutes * 60_000)
-      if (formatInputInstant(other.toISOString(), mode).startsWith(value)) return null
-    }
-  }
-  return date.toISOString()
+  const matches = [...offsets].flatMap((offset) => {
+    const candidate = new Date(wall + offset * 60000)
+    return candidate.getTimezoneOffset() === offset ? [candidate.toISOString()] : []
+  })
+  return matches.length === 1 ? matches[0]! : null
 }

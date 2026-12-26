@@ -88,6 +88,8 @@ const EXPECTED: Record<string, Expected> = {
   'post /auth/logout': { status: '204', kind: 'none' },
   'post /auth/refresh': { status: '200', kind: 'json' },
   'get /auth/me': { status: '200', kind: 'json' },
+  'get /auth/me/time-mode': { status: '200', kind: 'json' },
+  'patch /auth/me/time-mode': { status: '200', kind: 'json' },
   'patch /auth/me': { status: '200', kind: 'json' },
   'post /auth/me/avatar': { status: '201', kind: 'json' },
   'delete /auth/me/avatar': { status: '204', kind: 'none' },

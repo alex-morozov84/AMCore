@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useFormatter, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import type { AdminOrganizationDetailResponse, ProductAccessBootstrap } from '@amcore/shared'
 import { useQuery } from '@tanstack/react-query'
 
@@ -12,6 +12,7 @@ import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { PaginationButtons } from '@/shared/ui/pagination'
+import { useInstantText } from '@/shared/ui/timestamp'
 
 import type { AdministratorPending } from '../model/command-journal'
 import { useAdministratorCommand } from '../model/use-administrator-command'
@@ -34,7 +35,7 @@ function BoundAdministration({
   members: Members
 }) {
   const t = useTranslations('console.organizationAdministration')
-  const format = useFormatter()
+  const format = useInstantText()
   const [adminPage, setAdminPage] = useState(1)
   const [invitationPage, setInvitationPage] = useState(1)
   const [lastSubmission, setLastSubmission] = useState<AdministratorPending>()
@@ -180,7 +181,7 @@ function BoundAdministration({
           {checked && data && !query.isError && (
             <p role="status" className="text-sm text-muted-foreground">
               {t('checkedAt', {
-                time: format.dateTime(new Date(data.checkedAt), {
+                time: format(data.checkedAt, {
                   hour: '2-digit',
                   minute: '2-digit',
                   second: '2-digit',

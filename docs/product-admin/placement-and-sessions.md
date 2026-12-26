@@ -80,6 +80,12 @@ regenerate both areas' edge files before rebuilding, as described in
 
 ## Session and account behavior
 
+Check direct loads of Organizations and My API keys in the active locale.
+The same item should be active before and after hydration. The staff host
+hides the physical alias. Custom placements use their own public paths.
+Account time follows the signed-in person across hosts. Return focus to a
+previously open page to refresh its choice.
+
 Path mode shares the website's session and browser binding cookies and the
 associated backend session.
 Logging out from the website or administration also logs out the other area.

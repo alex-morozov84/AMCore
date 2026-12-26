@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl'
 
 import { CapabilitySelection, useCatalogueText } from '@/entities/organization-context'
+import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Disclosure } from '@/shared/ui/disclosure'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/shared/ui/form'
@@ -12,6 +13,8 @@ import { ownKeyOptions, type useOwnKeyForm } from '../model/use-own-key-form'
 type Draft = ReturnType<typeof useOwnKeyForm>
 export function OwnKeyFields({ draft, disabled }: { draft: Draft; disabled: boolean }) {
   const t = useTranslations('ownApiKeys')
+  const time = useTranslations('timeMode')
+  const { input, draft: expiry } = draft
   const text = useCatalogueText()
   const capabilities = ownKeyOptions.map((option) => option.capabilities[0]!)
   return (
@@ -64,13 +67,21 @@ export function OwnKeyFields({ draft, disabled }: { draft: Draft; disabled: bool
               type="datetime-local"
               value={draft.custom}
               onChange={(event) => draft.setCustom(event.target.value)}
-              disabled={disabled}
+              disabled={disabled || !input.ready}
             />
           </label>
         )}
-        <p className="text-sm text-muted-foreground">
-          {t('timezone', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone })}
-        </p>
+        <p className="text-sm text-muted-foreground">{t('timezone', { zone: input.zone })}</p>
+        {draft.expiry === 'custom' && expiry && !expiry.instant && (
+          <div role="alert">
+            {expiry.text} {expiry.zone} {time('review')}
+            {input.mode === 'local' && (
+              <Button type="button" disabled={disabled} variant="outline" onClick={input.enterUtc}>
+                {time('enterUtc')}
+              </Button>
+            )}
+          </div>
+        )}
         {draft.invalidExpiry && (
           <p role="alert" className="text-destructive">
             {t('invalidExpiry')}

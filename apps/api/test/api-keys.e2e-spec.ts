@@ -315,6 +315,19 @@ describe('API Keys (e2e)', () => {
       ).toBe(2)
     })
 
+    it('does not expose account time preferences to API keys', async () => {
+      const owner = await registerWithOrg('owner@example.test')
+      const key = await createApiKey(owner.token, owner.organizationId)
+      const api = request(app.getHttpServer())
+      const read = await api.get('/auth/me/time-mode').auth(key.key, { type: 'bearer' })
+      expect(read.status).toBe(401)
+      await api
+        .patch('/auth/me/time-mode')
+        .auth(key.key, { type: 'bearer' })
+        .send({ mode: 'utc' })
+        .expect(401)
+    })
+
     it('DELETE requires delete and full TeamAccess, but no read scope', async () => {
       const owner = await registerWithOrg('owner@example.test')
       for (const scopes of [['delete:Organization'], ['manage:TeamAccess']]) {

@@ -139,6 +139,9 @@ replace it with a token hash or infer authorization from the displayed device.
 
 ## Add a functional panel
 
+Use the [account time helpers](../frontend/shared-ui-and-shadcn.md#timestamps)
+inside the Console shell. Keep schedules in their execution zone.
+
 1. Obtain a narrowly scoped plan and classify every datum as primary or
    secondary.
 2. Add the route under `app/[locale]/<alias>/`, using the alias from `admin-console.json`.

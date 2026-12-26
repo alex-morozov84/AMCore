@@ -1,6 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
+import { PRODUCT_ADMIN_CONFIG } from '@amcore/shared'
 import { Building2Icon, KeyRoundIcon } from 'lucide-react'
 
 import { usePathname } from '@/i18n/navigation'
@@ -15,16 +16,25 @@ import {
 
 export function OrganizationNavigationEntry({
   placement = organizationAccessPlacement,
-}: { placement?: OrganizationAccessPlacement } = {}) {
+  staff = false,
+}: { staff?: boolean; placement?: OrganizationAccessPlacement } = {}) {
   const t = useTranslations('organizationAccess')
   const keys = useTranslations('ownApiKeys')
-  const pathname = usePathname()
+  const trim = (path: string) => path.replace(/\/+$/, '')
+  const pathname = trim(usePathname())
+  const prefix = '/' + PRODUCT_ADMIN_CONFIG.alias
+  const path =
+    staff && PRODUCT_ADMIN_CONFIG.mode === 'host' && pathname.startsWith(prefix + '/')
+      ? pathname.slice(prefix.length)
+      : pathname
+  const org = trim(placement.organizationsPath)
+  const activeKeys = !!placement.ownApiKeysPath && path === trim(placement.ownApiKeysPath)
   return (
     <>
       <SidebarMenuItem>
         <SidebarMenuButton
           tooltip={t('title')}
-          isActive={pathname.startsWith(placement.organizationsPath)}
+          isActive={!activeKeys && (path === org || path.startsWith(org + '/'))}
           render={
             <RouteProgressLink
               href={organizationAccessHrefs(placement).listHref}
@@ -40,7 +50,7 @@ export function OrganizationNavigationEntry({
         <SidebarMenuItem>
           <SidebarMenuButton
             tooltip={keys('title')}
-            isActive={pathname === placement.ownApiKeysPath}
+            isActive={activeKeys}
             render={<RouteProgressLink href={placement.ownApiKeysPath} prefetch={false} />}
           >
             <KeyRoundIcon aria-hidden="true" />

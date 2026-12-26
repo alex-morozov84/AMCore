@@ -13,6 +13,7 @@ import * as loader from './load-avatar-editor'
 
 const push = vi.fn()
 vi.mock('next-intl', () => ({
+  useFormatter: () => ({ dateTime: vi.fn() }),
   useTranslations: (namespace: string) => {
     const t = (key: string) => `${namespace}.${key}`
     t.has = () => true

@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl'
 import type { UserResponse } from '@amcore/shared'
 
 import { ConsoleLogoutButton } from '@/features/console-logout'
+import { TimeBadge, TimeMenu } from '@/features/time-mode'
 import { getConsoleAccountSecurityHref } from '@/shared/lib/console-public-href'
 import { Button } from '@/shared/ui/button'
 import {
@@ -35,6 +36,7 @@ export function ConsoleUserBadge({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" className="h-auto gap-2 px-2 py-1" />}>
+        <TimeBadge />
         <span className="flex size-7 items-center justify-center rounded-md bg-console-accent/8 font-console-mono text-xs font-bold text-foreground">
           {initialsFor(user)}
         </span>
@@ -48,10 +50,11 @@ export function ConsoleUserBadge({
           </span>
         </span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
+      <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)]">
         <DropdownMenuItem render={<RouteProgressLink href={getConsoleAccountSecurityHref()} />}>
           {t('profileSettings')}
         </DropdownMenuItem>
+        <TimeMenu />
         <ConsoleLogoutButton contextSession={logoutIntent} menuItem />
       </DropdownMenuContent>
     </DropdownMenu>

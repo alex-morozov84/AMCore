@@ -87,6 +87,7 @@ import {
   SignupPolicyResponseDto,
   StepUpDto,
   StepUpPendingDto,
+  TimeModeDto,
   UpdateProfileDto,
   VerifyEmailDto,
 } from './dto/index.js'
@@ -475,6 +476,29 @@ export class AuthController {
   ): Promise<ProfileResponse> {
     const user = await this.authService.updateProfile(userId, dto)
     return { user }
+  }
+
+  @Get('me/time-mode')
+  @Auth(AuthType.Bearer)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Read the current account’s time display mode' })
+  @SchemaResponse({ type: TimeModeDto, status: 200, description: 'Device local time or UTC' })
+  @ApiResponse({ status: 404, description: 'The current user no longer exists.' })
+  getTimeMode(@CurrentUser('sub') userId: string): Promise<TimeModeDto> {
+    return this.authService.timeMode(userId)
+  }
+
+  @Patch('me/time-mode')
+  @Auth(AuthType.Bearer)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Set the time display mode across devices' })
+  @SchemaResponse({ type: TimeModeDto, status: 200, description: 'Saved display mode' })
+  @ApiResponse({ status: 404, description: 'The current user no longer exists.' })
+  updateTimeMode(
+    @CurrentUser('sub') userId: string,
+    @Body({ schema: TimeModeDto.schema }) dto: TimeModeDto
+  ): Promise<TimeModeDto> {
+    return this.authService.timeMode(userId, dto.mode)
   }
 
   @Post('me/avatar')

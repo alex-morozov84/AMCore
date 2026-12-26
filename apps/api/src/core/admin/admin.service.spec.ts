@@ -42,6 +42,7 @@ describe('AdminService', () => {
     avatarGeneration: 0,
     phone: null,
     locale: 'ru',
+    displayTimeInUtc: false,
     timezone: 'Europe/Moscow',
     systemRole: 'USER',
     createdAt,

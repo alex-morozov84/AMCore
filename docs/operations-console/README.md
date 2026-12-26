@@ -66,12 +66,15 @@ it keeps source files and does not disable the generic backend admin API.
 
 ## Display time zone
 
-The header's **Time** selector controls how Console dates are displayed. Choose
-**UTC** or **Local time**, determined by your browser. The local option identifies
-the zone and current UTC offset; the header shows the selected offset explicitly.
-The preference is saved for this browser origin, across reloads and Console pages,
-and defaults to UTC when storage is unavailable. It does not change stored event
-timestamps or the instants submitted in Audit queries.
+Open the user menu and select **Device local time** or **UTC** under **Account time**.
+The header shows UTC or the device's current offset. A dated event can have a
+different offset under daylight saving rules.
+
+The account starts in device local time. If you previously used UTC in this
+browser, choose UTC once. The server saves your choice for the portal, product
+administration and Console. Return to another tab to refresh it. If saving is
+uncertain, choose **Check setting** before trying again. Reload after a session change.
+The choice preserves stored instants and Audit query boundaries.
 
 ## Scope
 

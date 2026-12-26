@@ -686,4 +686,35 @@ policy.push({
     ),
   },
 })
+for (const block of [...policy]) {
+  if (
+    !block.name?.startsWith('project/message-boundary-') &&
+    block.name !== 'project/localized-install-metadata'
+  )
+    continue
+  policy.push({
+    ...block,
+    name: block.name + '-time',
+    ignores: [
+      ...(block.ignores ?? []),
+      'src/shared/lib/console-time-zone/preference.ts',
+      'src/shared/lib/format-console-date-time.ts',
+      'src/shared/ui/calendar.tsx',
+      'src/shared/ui/date-time-range-picker.tsx',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        ...block.rules['no-restricted-syntax'],
+        ...[
+          'CallExpression[callee.property.name=/^(dateTime|toLocaleDateString|toLocaleTimeString)$/]',
+          ':matches(NewExpression, CallExpression)[callee.object.name="Intl"][callee.property.name="DateTimeFormat"]',
+          'CallExpression[callee.object.type="NewExpression"][callee.object.callee.name="Date"][callee.property.name="toLocaleString"]',
+        ].map((selector) => ({
+          selector,
+          message: 'Use Timestamp or useInstantText for instants.',
+        })),
+      ],
+    },
+  })
+}
 export default residualConfig(policy)

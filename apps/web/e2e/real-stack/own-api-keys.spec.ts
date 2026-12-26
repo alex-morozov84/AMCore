@@ -61,6 +61,8 @@ for (const locale of SERVED_LOCALES) {
     await page.goto(`${path}?organizationId=${organization.id}`)
     const create = page.getByRole('button', { name: t.create, exact: true })
     await expect(create).toBeEnabled()
+    if (locale === DEFAULT_LOCALE)
+      await expect(page.locator('a[data-active]')).toHaveAttribute('href', new URL(path).pathname)
     await create.click()
     const dialog = page.locator('[data-slot=dialog-content]')
     await dialog.locator('button').filter({ hasText: t.selectOrganization }).click()

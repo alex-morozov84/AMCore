@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
-import { useConsoleTimeZone } from '@/shared/lib/console-time-zone'
 import { Button } from '@/shared/ui/button'
 import { DateTimeRangePicker } from '@/shared/ui/date-time-range-picker'
 
@@ -24,7 +23,8 @@ export function AuditDateRange({ range, copy, locale }: Props) {
   const { from: fromEndpoint, to: toEndpoint, setFrom, setTo } = range
   const from = fromEndpoint.text,
     to = toEndpoint.text
-  const { mode, zone } = useConsoleTimeZone()
+  const { mode, zone, ready, enterUtc } = range.input
+  const time = useTranslations('timeMode')
   const [preset, setPreset] = useState<'day' | 'week' | null>(null)
   const [current, setCurrent] = useState<Date | null>(null)
   const calendarOpen = current !== null
@@ -62,8 +62,14 @@ export function AuditDateRange({ range, copy, locale }: Props) {
   }
 
   return (
-    <fieldset className="space-y-3 rounded-lg border border-border bg-surface-elevated p-3 shadow-md">
-      <legend className="px-1 text-sm font-medium">{copy.customRange}</legend>
+    <fieldset
+      disabled={!ready}
+      className="space-y-3 rounded-lg border border-border bg-surface-elevated p-3 shadow-md"
+    >
+      <legend className="px-1 text-sm font-medium">
+        {copy.customRange}
+        {range.input.mode === 'utc' && range.input.override ? ' (UTC)' : ''}
+      </legend>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -98,7 +104,10 @@ export function AuditDateRange({ range, copy, locale }: Props) {
         latestTime={
           current ? formatInputInstant(current.toISOString(), mode).slice(11, 19) : undefined
         }
-        onOpenChange={(open) => setCurrent(open ? new Date() : null)}
+        onOpenChange={(open) => {
+          if (open) range.input.check()
+          setCurrent(open ? new Date() : null)
+        }}
         onDatesChange={chooseDates}
         onTimeChange={changeTime}
         timeZone={zone}
@@ -117,10 +126,7 @@ export function AuditDateRange({ range, copy, locale }: Props) {
         .map((endpoint, index) => (
           <p key={index} role="alert" className="text-sm text-destructive">
             {t('draftTimeZone', {
-              zone:
-                endpoint.editMode === 'utc'
-                  ? 'UTC'
-                  : Intl.DateTimeFormat().resolvedOptions().timeZone,
+              zone: endpoint.zone ?? zone,
             })}
             <code className="ml-2">{endpoint.text}</code>
           </p>
@@ -129,6 +135,11 @@ export function AuditDateRange({ range, copy, locale }: Props) {
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {errorText}
+          {mode === 'local' && (!start || !end) && (
+            <Button type="button" variant="outline" onClick={enterUtc}>
+              {time('enterUtc')}
+            </Button>
+          )}
         </p>
       )}
     </fieldset>

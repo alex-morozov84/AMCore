@@ -12,7 +12,7 @@ import {
 } from '@/shared/api/bff/errors'
 import { ADMIN_CONSOLE_CONFIG } from '@/shared/lib/admin-console-topology'
 
-import { probeConsoleAccess } from './access-probe'
+import { probeConsoleAccess, probeConsoleAccessWithToken } from './access-probe'
 import { getConsoleSessionEntry } from './session'
 
 // `./access-probe` imports `./access-token`, which also exports
@@ -141,6 +141,24 @@ describe('probeConsoleAccess', () => {
       'http://localhost:5002/api/v1/admin/access',
       expect.objectContaining({ headers: expect.any(Headers), redirect: 'error' })
     )
+  })
+
+  it('preserves the retry delay for the captured bearer without changing the page verdict', async () => {
+    mockedAccessToken.mockResolvedValue(boundEntry('access-token'))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation(() =>
+          Promise.resolve(new Response(null, { status: 429, headers: { 'retry-after': '32' } }))
+        )
+    )
+    await expect(probeConsoleAccessWithToken('access-token', boundHeaders())).resolves.toEqual({
+      kind: 'upstream-unavailable',
+      status: 429,
+      retryAfterSeconds: 32,
+    })
+    await expect(probeConsoleAccess()).resolves.toEqual({ kind: 'indeterminate' })
   })
 
   it('preserves only an explicit upstream 503 as unavailable', async () => {

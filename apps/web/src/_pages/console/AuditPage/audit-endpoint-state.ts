@@ -4,6 +4,7 @@ type Mode = 'utc' | 'local'
 export interface AuditEndpoint {
   instant: string | null
   text: string
+  zone?: string
   editMode: Mode
   invalid: boolean
   dirty: boolean
@@ -19,9 +20,9 @@ export function knownAuditEndpoint(instant: string, mode: Mode): AuditEndpoint {
   }
 }
 
-export function editAuditEndpoint(text: string, mode: Mode): AuditEndpoint {
+export function editAuditEndpoint(text: string, mode: Mode, zone?: string): AuditEndpoint {
   const instant = parseInputInstant(text, mode)
-  return { instant, text, editMode: mode, invalid: !instant, dirty: true }
+  return { zone, instant, text, editMode: mode, invalid: !instant, dirty: true }
 }
 
 /** Known instants project without reparsing; invalid drafts retain their edit provenance. */

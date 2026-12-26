@@ -27,6 +27,9 @@ Keep correct server consumers. Do not convert them to Query for visual uniformit
 Server preloading is a separate, optional choice for an interactive resource.
 It is not a fourth pattern or a prerequisite for every form.
 
+Before displaying or editing instants, read [Account time](../../../docs/frontend/shared-ui-and-shadcn.md#timestamps).
+Separate calendar values from instants and verify the same instant across account modes.
+
 ## Apply the selected pattern
 
 1. Inspect the existing consumer, typed transport and public slice exports.

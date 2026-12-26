@@ -4,6 +4,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import * as argon2 from 'argon2'
 import { PinoLogger } from 'nestjs-pino'
 
+import type { TimeMode } from '@amcore/shared'
 import type {
   CatalogueLocale,
   ChangePasswordInput,
@@ -413,6 +414,15 @@ export class AuthService {
   async getUserById(id: string): Promise<UserResponse | null> {
     const user = await this.prisma.user.findUnique({ where: { id } })
     return user ? this.mapUserToResponse(user) : null
+  }
+
+  async timeMode(id: string, mode?: TimeMode): Promise<{ mode: TimeMode }> {
+    const query = { where: { id }, select: { displayTimeInUtc: true } } as const
+    const user =
+      mode === undefined
+        ? await this.prisma.user.findUniqueOrThrow(query)
+        : await this.prisma.user.update({ ...query, data: { displayTimeInUtc: mode === 'utc' } })
+    return { mode: user.displayTimeInUtc ? 'utc' : 'local' }
   }
 
   /**

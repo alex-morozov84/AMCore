@@ -15,8 +15,9 @@ An administrator cannot issue a personal key for someone else.
 2. Choose an organization in the form. The searchable select supports pages.
    Creating through this ready form requires current full team administration.
 3. Enter a name. Select an expiry and the operations your integration needs.
-   The default expiry is 30 days. Custom dates use the displayed browser time zone.
-   A nonexistent local time or a past custom date is rejected.
+   The default expiry is 30 days. Custom dates use the displayed account time zone.
+   Choose a future instant. For a skipped or repeated local time, choose
+   **Enter in UTC** and enter the intended UTC date and time.
 4. Read the selected operations and their required dependencies.
    Updating an organization requires reading. Deleting an organization includes full team administration;
    the form shows and confirms this consequence. Existing owner restrictions still apply.
@@ -25,7 +26,7 @@ An administrator cannot issue a personal key for someone else.
    the clipboard fails and the secret is visible. A session-check failure instead offers verification.
 6. Select **I saved the key**. You cannot retrieve the secret again.
 
-The result uses the actual response expiry, formatted in the browser time zone shown in the form.
+The result uses the actual response expiry, formatted in your account display zone.
 Changing organization in an unfinished form preserves name and expiry but confirms clearing permissions.
 Ordinary background checks preserve the mounted form and its values.
 

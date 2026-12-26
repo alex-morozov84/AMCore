@@ -9,6 +9,7 @@ import {
 } from '@amcore/shared'
 
 import { RecipientAuth, RecipientSkeleton, RecipientStatus } from '@/_pages/invitation-recipient'
+import { AccountTime } from '@/entities/account-time'
 import {
   type InvitationAcceptDescriptor,
   invitationFlowClient,
@@ -256,15 +257,24 @@ export function RecipientClient({
     )
   if (!auth.user) return <RecipientStatus state="changed" onLeave={leave} />
   return (
-    <ConsentJourney
-      binding={auth.binding}
-      invitation={data}
-      user={auth.user}
-      onLeave={leave}
-      onOpen={open}
-      onSettled={(_result, descriptor) =>
-        setTerminal({ descriptor, organization: data.organization.name })
+    <AccountTime
+      source="invite"
+      owner={
+        'contextSession' in response && response.contextSession
+          ? { userId: auth.user.id, contextSession: response.contextSession }
+          : null
       }
-    />
+    >
+      <ConsentJourney
+        binding={auth.binding}
+        invitation={data}
+        user={auth.user}
+        onLeave={leave}
+        onOpen={open}
+        onSettled={(_result, descriptor) =>
+          setTerminal({ descriptor, organization: data.organization.name })
+        }
+      />
+    </AccountTime>
   )
 }

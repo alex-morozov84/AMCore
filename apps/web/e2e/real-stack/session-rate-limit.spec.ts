@@ -57,14 +57,32 @@ test('rechecks server admission before displaying the dashboard', async ({ page 
     reads++
     await route.continue()
   })
+  // Hold the independent preference read so it cannot hide a missing admission probe.
+  const timePath = '**/api/time-mode'
+  let timeReads = 0
+  let release = Promise.withResolvers<void>()
+  await page.route(timePath, async (route) => {
+    timeReads++
+    await release.promise
+    await route.continue()
+  })
   let stamp = budget.start(20_000)
   for (let i = 0; i < 4; i++) {
+    release = Promise.withResolvers<void>()
+    const timeRequest = page.waitForRequest(timePath)
+    const timeResponse = page.waitForResponse(timePath)
     await (i === 0 ? page.goto(productPath()) : page.reload())
     await expect(menu).toBeVisible()
-    const next = budget.read()
-    expect(next - stamp).toBe(1200)
-    stamp = next
+    expect((await timeRequest).method()).toBe('GET')
+    const admitted = budget.read()
+    expect(admitted - stamp).toBe(1200)
+    release.resolve()
+    expect((await timeResponse).status()).toBe(200)
+    stamp = budget.read()
+    expect(stamp - admitted).toBe(600)
   }
+  await page.unroute(timePath)
+  expect(timeReads).toBe(4)
   expect(reads).toBe(4)
 
   const heading = page.getByRole('heading', { name: new RegExp(user) })

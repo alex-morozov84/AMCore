@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ContextRequestError } from './context-errors'
 import type { ContextExecutorDeps } from './context-executor'
-import { freshContextSession } from './context-session'
+import type * as ContextSession from './context-session'
+import { contextSessionBinding, freshContextSession } from './context-session'
 import { invitationCookiePolicy } from './invitation-cookie'
 import { admitInvitationFlow, newInvitationOwner } from './invitation-flow-authority'
 import { invitationReadHandler } from './invitation-read-handler'
@@ -19,7 +20,10 @@ vi.mock('./invitation-request-snapshot', () => ({
   captureInvitationRequest: vi.fn(),
   assertInvitationReadCurrent: vi.fn(),
 }))
-vi.mock('./context-session', () => ({ freshContextSession: vi.fn() }))
+vi.mock('./context-session', async (original) => ({
+  ...(await original<typeof ContextSession>()),
+  freshContextSession: vi.fn(),
+}))
 vi.mock('./invitation-upstream', async (importOriginal) => ({
   ...(await importOriginal<typeof InvitationUpstream>()),
   invitationBackend: vi.fn(),
@@ -117,6 +121,7 @@ describe('read-only recipient BFF state projection', () => {
     expect(vi.mocked(invitationBackend).mock.calls[0]![2]).not.toHaveProperty('body')
     expect(assertInvitationReadCurrent).toHaveBeenCalledWith(current)
     expect(response.headers.get('cache-control')).toContain('no-store')
+    expect(response.headers.has('x-amcore-context-session')).toBe(false)
     expect(response.headers.get('referrer-policy')).toBe('no-referrer')
   })
 
@@ -144,11 +149,28 @@ describe('read-only recipient BFF state projection', () => {
       data: { state: 'verify_email', email: 'invited@example.test' },
       refreshToken: null,
     })
+    response = await invitationReadHandler(request(), current.flow.binding.flowId, 'inspect', deps)
+    expect(response.headers.has('x-amcore-context-session')).toBe(false)
+    const data = {
+      state: 'ready' as const,
+      inviteId: 'invitation',
+      generation: 1,
+      organization: { id: 'org', name: 'Example' },
+      roles: [{ id: 'member', name: 'Member', description: null }],
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+    }
+    vi.mocked(invitationBackend).mockResolvedValue({ data, refreshToken: null })
+    response = await invitationReadHandler(request(), current.flow.binding.flowId, 'inspect', deps)
+    expect(await response.json()).toEqual({ binding: current.flow.binding, data })
+    const header = response.headers.get('x-amcore-context-session')
+    expect(header).toBe(contextSessionBinding(current.session.sessionId, entry))
+    expect(header).not.toBe(contextSessionBinding(current.session.sessionId, entry, 1))
     vi.mocked(assertInvitationReadCurrent).mockRejectedValue(
       new ContextRequestError(409, 'INVITE_FLOW_CHANGED')
     )
     response = await invitationReadHandler(request(), current.flow.binding.flowId, 'inspect', deps)
     expect(response.status).toBe(409)
+    expect(response.headers.has('x-amcore-context-session')).toBe(false)
     expect(await response.json()).toMatchObject({ errorCode: 'INVITE_FLOW_CHANGED' })
     expect(response.headers.get('x-robots-tag')).toContain('noindex')
   })

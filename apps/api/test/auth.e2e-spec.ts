@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { jest } from '@jest/globals'
 import type { INestApplication } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
@@ -953,6 +955,54 @@ describe('Auth (e2e)', () => {
       })
 
       accessToken = response.body.accessToken
+    })
+
+    it('defaults a pre-existing account to local without rewriting its profile zone', async () => {
+      const sql = readFileSync(
+        'prisma/migrations/20261226080000_user_time_mode/migration.sql',
+        'utf8'
+      )
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`CREATE TEMP TABLE legacy_users ON COMMIT DROP AS
+          SELECT id, timezone FROM core.users WHERE email = 'me@example.com'`
+        await tx.$executeRaw`UPDATE legacy_users SET timezone = 'Asia/Kathmandu'`
+        await tx.$executeRawUnsafe(sql.replace('"core"."users"', 'pg_temp.legacy_users'))
+        const rows = await tx.$queryRaw`SELECT timezone, "displayTimeInUtc" FROM legacy_users`
+        expect(rows).toEqual([{ timezone: 'Asia/Kathmandu', displayTimeInUtc: false }])
+      })
+    })
+
+    it('isolates display mode and preserves the profile timezone', async () => {
+      const api = request(app.getHttpServer())
+      const path = '/auth/me/time-mode'
+      const bearer = 'Bearer ' + accessToken
+      const before = await api.get('/auth/me').set('Authorization', bearer).expect(200)
+      expect(before.body.user).not.toHaveProperty('displayTimeInUtc')
+      await api.get(path).expect(401)
+      await api.get(path).set('Authorization', bearer).expect(200, { mode: 'local' })
+      for (const body of [{ mode: 'server' }, { mode: 'utc', timezone: 'UTC' }])
+        await api.patch(path).set('Authorization', bearer).send(body).expect(400)
+      await api
+        .patch(path)
+        .set('Authorization', bearer)
+        .send({ mode: 'utc' })
+        .expect(200, { mode: 'utc' })
+      await api.get(path).set('Authorization', bearer).expect(200, { mode: 'utc' })
+      const other = await api
+        .post('/auth/register')
+        .send({ email: 'other-mode@example.test', password: 'MeP@ss123', name: 'Other' })
+        .expect(201)
+      await api
+        .get(path)
+        .auth(other.body.accessToken, { type: 'bearer' })
+        .expect(200, { mode: 'local' })
+      const after = await api.get('/auth/me').set('Authorization', bearer).expect(200)
+      expect(after.body.user.timezone).toBe(before.body.user.timezone)
+      await api
+        .patch(path)
+        .set('Authorization', bearer)
+        .send({ mode: 'local' })
+        .expect(200, { mode: 'local' })
     })
 
     it('should return current user profile', async () => {
