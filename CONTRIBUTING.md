@@ -68,7 +68,7 @@ In a product, check the [UI design choice](docs/frontend/ui-design.md).
 For a new or substantially changed screen, apply the
 [UI/UX checklist](docs/frontend/ux-checklist.md) before development and preview.
 
-For a portal review on Mac and phone, follow the
+For portal and administration reviews on Mac and phone, follow the
 [owner preview procedure](docs/contributing/team-workflow.md#prepare-the-owner-preview)
 and use the same compatible HTTPS stand on both devices.
 

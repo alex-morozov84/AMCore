@@ -1,10 +1,12 @@
+import { createSecureContext } from 'node:tls'
+import { previewOrigins } from './preview-addresses.mjs'
 import { run } from './process.mjs'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { createServer, request as httpsRequest } from 'node:https'
 import { networkInterfaces } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
-import { mobilePortalPaths } from './mobile-portal-paths.mjs'
+import { mobilePortalPaths, consoleLoginForPreview } from './mobile-portal-paths.mjs'
 import { ensurePreviewAuthority, issuePreviewCertificate } from './preview-ca.mjs'
 import { standHostnames } from './hostnames.mjs'
 
@@ -22,6 +24,12 @@ function forwardedHeaders(headers, upgrading = false) {
     Object.entries(headers).filter(
       ([name]) =>
         !name.startsWith('x-forwarded-') &&
+        !name.startsWith('x-middleware-') &&
+        (!name.startsWith('x-nextjs-') ||
+          name === 'x-nextjs-request-id' ||
+          name === 'x-nextjs-html-request-id') &&
+        name !== 'x-real-ip' &&
+        name !== 'x-invoke-path' &&
         !['forwarded', 'x-amcore-client-ip', 'proxy-authorization', 'proxy-connection'].includes(
           name
         ) &&
@@ -50,11 +58,12 @@ function upstreamRequest(
     path: request.url,
     method: request.method,
     headers,
-    timeout: 25_000,
+    // A cold Next page can compile longer than the ordinary relay timeout.
+    timeout: !upgrading && !publicStorage && request.method === 'GET' ? 90_000 : 25_000,
   })
 }
 
-export function relayRequest(origin, apiOrigin, target, allowed, request, response) {
+export function relayRequest(origin, apiOrigin, target, allowed, request, response, login) {
   if (
     request.headers.host !== origin.host ||
     !request.url?.startsWith('/') ||
@@ -63,7 +72,12 @@ export function relayRequest(origin, apiOrigin, target, allowed, request, respon
     response.writeHead(421).end()
     return
   }
-  if (!allowed(request.url)) {
+  if (
+    !allowed(request.url) ||
+    (request.headers.origin &&
+      request.headers.origin !== origin.origin &&
+      !['GET', 'HEAD'].includes(request.method))
+  ) {
     response.writeHead(404).end()
     return
   }
@@ -74,6 +88,16 @@ export function relayRequest(origin, apiOrigin, target, allowed, request, respon
     publicStorage,
   })
   upstream.on('response', (reply) => {
+    const location = reply.statusCode === 404 && login?.(request)
+    if (location) {
+      reply.resume()
+      response.writeHead(303, { location, 'cache-control': 'no-store' }).end()
+      return
+    }
+    if (reply.headers['set-cookie'])
+      reply.headers['set-cookie'] = reply.headers['set-cookie'].map((cookie) =>
+        /;\s*secure(?:;|$)/i.test(cookie) ? cookie : cookie + '; Secure'
+      )
     response.writeHead(reply.statusCode, reply.headers)
     reply.on('error', () => response.destroy())
     reply.pipe(response)
@@ -121,7 +145,7 @@ function relayUpgrade(origin, target, request, socket, head) {
   upstream.end()
 }
 
-async function verifyPortal(origin, localePrefix, address, authority) {
+async function verifyLogin(origin, localePrefix, address, authority) {
   const ca = await readFile(authority.root)
   const login = new URL(`${localePrefix}/login`, origin)
   await new Promise((resolve, reject) => {
@@ -141,63 +165,110 @@ export function mobileAnnouncementArgs(origin, address) {
   return ['-P', origin.hostname, '_https._tcp', 'local', origin.port, origin.hostname, address]
 }
 
-export async function startMobilePreview(stand, address) {
-  if (process.platform !== 'darwin')
-    throw new Error('Managed Wi-Fi announcement currently requires macOS')
-  assertMobileInterface(address)
-  const origin = new URL(stand.origins.product)
-  const apiOrigin = new URL(stand.origins.api)
-  const authority = await ensurePreviewAuthority()
-  if (stand.topology !== 'host' || !stand.mobileNames || Number(origin.port) !== stand.ports.tls)
-    throw new Error('Mobile portal requires its own managed HTTPS stand')
-  const target = { port: stand.ports.tls, root: await readFile(stand.caFile) }
-  const credentials = await issuePreviewCertificate(
-    authority,
-    origin.hostname,
-    standHostnames(stand).product
-  )
-  const allowed = mobilePortalPaths(stand.exercisedSettings)
-  const edge = createServer(credentials, (req, res) =>
-    relayRequest(origin, apiOrigin, target, allowed, req, res)
+export function createMobileEdge(sites, origin, apiOrigin, target) {
+  const edge = createServer(
+    {
+      SNICallback(name, done) {
+        const site = sites.get(name)
+        if (!site) return done(new Error('Unrecognized preview name'))
+        done(null, site.context)
+      },
+    },
+    (req, res) => {
+      const site = sites.get(req.socket.servername)
+      if (!site || req.headersDistinct.host?.length !== 1 || req.headersDistinct.origin?.length > 1)
+        return res.writeHead(421).end()
+      const storage = req.url.split('?', 1)[0] === '/api/v1/storage/public'
+      if (storage && site.url.origin !== origin.origin) return res.writeHead(404).end()
+      relayRequest(site.url, apiOrigin, target, site.allowed, req, res, site.login)
+    }
   )
   const sockets = new Set()
   edge.on('connection', (socket) => {
     sockets.add(socket)
     socket.once('close', () => sockets.delete(socket))
   })
-  edge.on('upgrade', (req, socket, head) => relayUpgrade(origin, target, req, socket, head))
+  edge.on('upgrade', (req, socket, head) => {
+    const site = sites.get(req.socket.servername)
+    if (!site || req.headersDistinct.host?.length !== 1 || req.headersDistinct.origin?.length !== 1)
+      return socket.destroy()
+    relayUpgrade(site.url, target, req, socket, head)
+  })
 
+  return { edge, sockets }
+}
+
+export async function startMobilePreview(stand, address) {
+  if (process.platform !== 'darwin')
+    throw new Error('Managed Wi-Fi announcement currently requires macOS')
+  assertMobileInterface(address)
+  const origin = new URL(stand.origins.product)
+  const apiOrigin = new URL(stand.origins.api)
+  if (apiOrigin.href !== `https://${standHostnames(stand).api}:${stand.ports.tls}/`)
+    throw new Error('Invalid internal API origin')
+  const authority = await ensurePreviewAuthority()
+  if (stand.topology !== 'host' || !stand.mobileNames || Number(origin.port) !== stand.ports.tls)
+    throw new Error('Mobile portal requires its own managed HTTPS stand')
+  const target = { port: stand.ports.tls, root: await readFile(stand.caFile) }
+  const origins = previewOrigins(stand)
+  const sites = new Map()
+  for (const url of origins) {
+    const key =
+      url.origin === stand.origins.product
+        ? 'product'
+        : url.origin === stand.origins.staff
+          ? 'staff'
+          : 'console'
+    const credentials = await issuePreviewCertificate(
+      authority,
+      url.hostname,
+      standHostnames(stand)[key]
+    )
+    sites.set(url.hostname, {
+      url,
+      context: createSecureContext(credentials),
+      allowed: mobilePortalPaths(stand.exercisedSettings, key),
+      login: await consoleLoginForPreview(stand, key),
+    })
+  }
+  const { edge, sockets } = createMobileEdge(sites, origin, apiOrigin, target)
   const cancellation = new globalThis.AbortController()
-  let announcement
+  const announcements = []
   const close = async () => {
     cancellation.abort()
     const closed = new Promise((resolve) => edge.close(resolve))
     for (const socket of sockets) socket.destroy()
-    await Promise.all([closed, announcement?.catch(() => {})])
+    await Promise.allSettled([closed, ...announcements])
   }
   try {
     const listening = once(edge, 'listening')
     edge.listen(Number(origin.port), address)
     await listening
-    const named = Promise.withResolvers()
-    let tail = ''
-    announcement = run('/usr/bin/dns-sd', mobileAnnouncementArgs(origin, address), {
-      signal: cancellation.signal,
-      onOutput(chunk, stream) {
-        if (stream !== 'stdout') return
-        tail = (tail + chunk).slice(-1024)
-        if (tail.includes('Name now registered and active')) named.resolve()
-      },
-    })
+    const ready = []
+    for (const url of origins) {
+      const named = Promise.withResolvers()
+      ready.push(named.promise)
+      let tail = ''
+      announcements.push(
+        run('/usr/bin/dns-sd', mobileAnnouncementArgs(url, address), {
+          signal: cancellation.signal,
+          onOutput(chunk, stream) {
+            if (stream !== 'stdout') return
+            tail = (tail + chunk).slice(-1024)
+            if (tail.includes('Name now registered and active')) named.resolve()
+          },
+        })
+      )
+    }
     const failed = Promise.race([
-      announcement.then(() => {
+      Promise.race(announcements).then(() => {
         throw new Error('Mobile name announcement exited')
       }),
       new Promise((_, reject) => edge.once('error', reject)),
     ])
     failed.catch(() => {})
     await Promise.race([
-      named.promise,
+      Promise.all(ready),
       failed,
       delay(8000, null, { ref: false }).then(() => {
         throw new Error('Mobile name announcement timed out')
@@ -207,7 +278,8 @@ export async function startMobilePreview(stand, address) {
       authority,
       close,
       failed,
-      verify: () => verifyPortal(origin, stand.localePrefix, address, authority),
+      verify: () =>
+        Promise.all(origins.map((url) => verifyLogin(url, stand.localePrefix, address, authority))),
     }
   } catch (error) {
     await close()

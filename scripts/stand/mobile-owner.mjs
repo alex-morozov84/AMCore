@@ -1,3 +1,5 @@
+import { fullPreview } from './operator-mfa.mjs'
+import { printPreviewAddresses } from './preview-addresses.mjs'
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { open, lstat, readFile } from 'node:fs/promises'
@@ -110,7 +112,11 @@ async function startOwner(id, options, signal) {
 
 function printReady(m) {
   const dir = directory(m.id)
-  console.log(`Mobile portal: ${m.origins.product}${m.localePrefix}`)
+  console.warn(
+    'Trusted networks only. Anyone with the demo password can change demo organization data.'
+  )
+  printPreviewAddresses(m)
+  if (m.consoleEnabled) console.log(`SUPER_ADMIN: ${DEMO_EMAILS.SUPER_ADMIN} / ${DEMO_PASSWORD}`)
   console.log(`USER: ${DEMO_EMAILS.USER} / ${DEMO_PASSWORD}`)
   console.log(`Android CA: ${join(dir, 'amcore-preview-ca.cer')}`)
   console.log(`iPhone CA profile: ${join(dir, 'amcore-preview-ca.mobileconfig')}`)
@@ -131,6 +137,9 @@ export async function managedMobilePreview(id, options, address, settingsPolicy,
       const m = await load(id).catch(missing)
       if (m?.mobilePreview?.token === owner.token) {
         if (
+          !m.mobilePreview.allPanels ||
+          (options.includes('--profile') &&
+            options[options.indexOf('--profile') + 1] !== m.fixtureProfile) ||
           m.settingsPolicy !== settingsPolicy ||
           m.mobilePreview.lane !== lane ||
           !isDeepStrictEqual(m.sourceSettings, settings)
@@ -160,6 +169,8 @@ export async function managedMobilePreview(id, options, address, settingsPolicy,
         }
       }
     } else if (!child && !owner) {
+      const recorded = await load(id).catch(missing)
+      if (recorded) fullPreview(recorded)
       child = await startOwner(id, options, signal)
       child.once('error', (error) => {
         spawnError = error

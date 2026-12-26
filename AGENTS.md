@@ -3,8 +3,9 @@
 When entering a product, read [this checkout’s AMCore instructions](docs/amcore.md). Recheck local rules when switching products.
 
 [Agent development, owner previews and Playwright](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews.
-For every owner preview, prepare both computer and phone links when the screen
-supports mobile access. Open the phone QR in the owner's computer
+For owner previews, verify the portal and each enabled panel on one managed
+stand. Prepare computer and phone links and QR codes for all enabled screens
+under review. Keep credentials beside the QR and operator codes separate. Open the phone QR in the owner's computer
 browser as part of the [preview handoff](docs/operations/local-stands.md#handoff-a-preview-with-a-phone-qr).
 
 API e2e uses its own isolated Testcontainers as described in that guide.

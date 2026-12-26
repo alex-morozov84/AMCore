@@ -16,7 +16,9 @@ export async function refresh(m) {
     assertPreserveRequest(
       m.settingsPolicy,
       m.fixtureProfile,
-      m.mobileNames && m.settingsPolicy === 'preserve' ? choices.topology : m.topology,
+      (m.mobileNames || m.desktopTls) && m.settingsPolicy === 'preserve'
+        ? choices.topology
+        : m.topology,
       choices
     )
     const current = await sourceSettings(m.worktree)

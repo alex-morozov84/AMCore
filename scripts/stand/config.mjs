@@ -178,7 +178,12 @@ export async function configuration(m) {
   }
   if (m.mobileNames) {
     environments.web.AMCORE_PREVIEW_DEV_HOSTS = Object.entries(m.origins)
-      .filter(([surface]) => ['product', 'staff', 'console'].includes(surface))
+      .filter(
+        ([surface]) =>
+          surface === 'product' ||
+          (surface === 'staff' && m.productAdminHost) ||
+          (surface === 'console' && m.consoleEnabled && m.consoleTopology === 'host')
+      )
       .map(([, origin]) => new URL(origin).hostname)
       .join(',')
   }
@@ -369,7 +374,7 @@ export function validateModel(m) {
     throw new Error('Invalid managed ports')
   if (
     m.mobileNames !== undefined &&
-    (m.mobileNames !== true || m.purpose !== 'preview' || m.topology !== 'host')
+    (![true, 'flat'].includes(m.mobileNames) || m.purpose !== 'preview' || m.topology !== 'host')
   )
     throw new Error('Invalid mobile hostname configuration')
   if (

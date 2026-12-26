@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { operatorMfaEnvironment, operatorMfaWanted, prepareOperatorMfa } from './operator-mfa.mjs'
+import {
+  fullPreview,
+  operatorMfaEnvironment,
+  operatorMfaWanted,
+  prepareOperatorMfa,
+} from './operator-mfa.mjs'
 
 const base = {
   purpose: 'preview',
@@ -11,16 +16,16 @@ const base = {
   fixtureProfile: 'default',
 }
 
-test('operator MFA is wanted only for a Docker preview with a path-mode Console and an operator', () => {
+test('operator MFA is wanted only for a Docker preview with an enabled Console and an operator', () => {
   assert.equal(operatorMfaWanted(base), true)
   assert.equal(operatorMfaWanted({ ...base, fixtureProfile: 'scheduled-jobs' }), true)
+  for (const fixtureProfile of ['user', 'default', 'passkeys-user'])
+    assert.equal(operatorMfaWanted({ ...base, consoleTopology: 'host', fixtureProfile }), true)
   for (const change of [
     { purpose: 'e2e' },
     { mocked: true },
     { consoleEnabled: false },
-    { consoleTopology: 'host' },
     { fixtureProfile: 'account-mfa-ui' },
-    { fixtureProfile: 'user' },
   ])
     assert.equal(operatorMfaWanted({ ...base, ...change }), false, JSON.stringify(change))
 })
@@ -53,4 +58,14 @@ test('the protocol is seeded only for opted-in stands and an unexpected result i
     prepareOperatorMfa({ operatorMfa: true }, async () => 'prepared:2\n'),
     /Unsupported operator MFA protocol/
   )
+})
+
+test('a retained full preview needs existing operator preparation only for an enabled Console', () => {
+  for (const fixtureProfile of ['user', 'default', 'passkeys-user']) {
+    const old = { ...base, fixtureProfile, mobileNames: true, operatorMfa: false }
+    assert.throws(() => fullPreview(old), /fresh preview ID/)
+    assert.equal(fullPreview({ ...old, operatorMfa: true }), true)
+    assert.equal(fullPreview({ ...old, consoleEnabled: false }), true)
+  }
+  assert.equal(fullPreview({ ...base, fixtureProfile: 'passkeys-user' }), false)
 })

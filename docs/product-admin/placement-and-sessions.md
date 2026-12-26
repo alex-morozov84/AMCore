@@ -6,6 +6,8 @@ Organization membership and permissions still control access on the API.
 The public login form does not grant administrative access.
 
 See [local panel hostnames](../operations/local-stands.md#local-panel-hostnames) for managed stands.
+For review on a second device, use the [Wi-Fi preview](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
+Check the printed panel address and its session on the same stand as the portal.
 
 ## Public addresses
 

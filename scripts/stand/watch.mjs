@@ -65,7 +65,8 @@ export async function watchStand(stand, onReady) {
   ])
   if ((await snapshot(stand.worktree)) !== stand.sourceHash)
     throw new Error('Source changed during startup. Rerun the same command to include the changes.')
-  await onReady?.()
+  // Check the source before opening Wi-Fi or starting the name publishers.
+  const mobile = await onReady?.()
   console.log('Auto-update ready. Press Ctrl+C to stop watching and keep the stand running.')
-  await watch
+  await (mobile ? Promise.race([watch, mobile.failed]) : watch)
 }
