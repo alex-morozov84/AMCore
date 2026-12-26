@@ -204,19 +204,19 @@ Test files run sequentially by default because they share the host network:
 Docker network changes can interrupt Chromium's transport checks. Deliberate
 concurrent scenarios within a test retain their own process and stand orchestration.
 
-| Goal                                | Command                                      | Data lifetime                                           |
-| ----------------------------------- | -------------------------------------------- | ------------------------------------------------------- |
-| Start a preview from a snapshot     | `pnpm stand up`                              | Persistent preview data                                 |
-| Prepare accounts and prove login    | `pnpm stand preview`                         | Persistent; repeated preview verifies existing accounts |
-| Browser mocks and server MSW        | `pnpm stand e2e --lane mocked`               | Per-run source/output, no Docker                        |
-| Full product/browser stack          | `pnpm stand e2e --lane real-stack`           | Fresh disposable database                               |
-| HTTPS Console host stack            | `pnpm stand e2e --lane console-real-stack`   | Fresh disposable host-mode database                     |
-| Inspect selected preview            | `pnpm stand status`                          | Read-only                                               |
-| Current operator sign-in code       | `pnpm stand code --id <stand-id>`            | Read-only; prints one code, never the secret            |
-| List records and labelled resources | `pnpm stand list`                            | Read-only, includes missing-source orphans              |
-| Stop preview                        | `pnpm stand down`                            | Retains named volumes                                   |
-| Delete preview data explicitly      | `pnpm stand down --purge`                    | Deletes only proved-owned resources, built images too   |
-| Recover interrupted run             | `pnpm stand recover --id <stand-id> --purge` | Requires stopped children and resource ownership        |
+| Goal                                | Command                                    | Data lifetime                                         |
+| ----------------------------------- | ------------------------------------------ | ----------------------------------------------------- |
+| Start a preview from a snapshot     | `pnpm stand up`                            | Persistent preview data                               |
+| Prepare accounts and prove login    | `pnpm stand preview`                       | Persistent. A ready Wi-Fi preview reuses its links.   |
+| Browser mocks and server MSW        | `pnpm stand e2e --lane mocked`             | Per-run source/output, no Docker                      |
+| Full product/browser stack          | `pnpm stand e2e --lane real-stack`         | Fresh disposable database                             |
+| HTTPS Console host stack            | `pnpm stand e2e --lane console-real-stack` | Fresh disposable host-mode database                   |
+| Inspect selected preview            | `pnpm stand status`                        | Read-only                                             |
+| Current operator sign-in code       | `pnpm stand code --id <stand-id>`          | Read-only; prints one code, never the secret          |
+| List records and labelled resources | `pnpm stand list`                          | Read-only, includes missing-source orphans            |
+| Stop preview                        | `pnpm stand down`                          | Retains named volumes                                 |
+| Recover interrupted run             | `pnpm stand recover --id <stand-id>`       | Keeps data. Can restart a Wi-Fi preview.              |
+| Delete preview data explicitly      | `pnpm stand down --id <stand-id> --purge`  | Deletes the selected stand's volumes and built images |
 
 `--id <stand-id>` selects a recorded identity, never an arbitrary URL or Compose
 project. Default preview ID is `preview` within this checkout; e2e uses a fresh ID.
@@ -560,10 +560,11 @@ printed addresses. Choose **Portal**, **Product administration** or
 **Operations Console** as appropriate. Check the exact screen on the Mac
 and use its full address for the phone QR. The printed Console link opens Users. The listener
 serves the enabled web addresses. Only the portal forwards public file reads without credentials.
-The preview log stays in the stand directory. Ctrl-C while waiting for the
-mobile URL cancels the command's wait. An owner that already started can
-continue. Check its state by ID. Use `pnpm stand down --id mobile-review`
-to stop that owner.
+A timeout or Ctrl-C can end the wait while the preview continues to start.
+Check `pnpm resources`, `pnpm stand status --id mobile-review --diagnostics`
+and `.amcore/stands/mobile-review/mobile-preview.log`. Once ready, repeat the
+same preview command to retrieve the links. To stop the running preview,
+use `pnpm stand down --id mobile-review`.
 
 On a Mac that has never used this CA, add `--install-preview-ca` with the
 reviewer's approval. The command checks current trust first. If macOS requests
@@ -631,17 +632,25 @@ process has released its lock.
 
 If `preview` reports the stand as busy or interrupted and its process has
 exited, run `pnpm stand recover --id mobile-review`. Recovery uses the lock
-left by the interrupted process. Pass the current private IP if the Mac no
-longer has the recorded address.
+left by the interrupted process. To restart a compatible preview after an IP
+change, pass the current private IP.
 
 ```sh
 pnpm stand recover --id mobile-review --mobile-ip 192.168.1.60
 ```
 
-For a managed Wi-Fi preview, `recover` stops any remaining Watch and name
-publisher after verifying that they belong to the stand. It keeps the URL and
-data, starts preview, and reports **Portal** when Wi-Fi and Watch are
-ready. If ownership is unclear, stop and inspect the stand.
+Once the Wi-Fi supervisor exits, you can run `recover` even if Watch or
+name publishers remain. Recovery refuses a live supervisor and verifies
+ownership before stopping remaining processes.
+If ownership is unclear, stop and inspect the stand. Never remove the lock by hand.
+
+Recovery keeps the data and restarts a compatible preview on the same URLs.
+If an older stand lacks operator MFA preparation for an enabled Console,
+recovery stops the stand without reopening Wi-Fi. This needs no `--mobile-ip`,
+even if the old IP is gone.
+Check `pnpm stand status --id mobile-review` for a stopped stand and Watch.
+Keep the record and [use a new ID](#update-or-roll-back-a-preview) for the next preview.
+Do not add `--purge` to recovery when you need the data. It deletes the volumes.
 
 Use `pnpm stand down --id mobile-review` to close Wi-Fi access and stop Watch
 and the containers. This keeps the data for the next run.
@@ -1110,8 +1119,8 @@ The wrapper record also names its runner's recovery manifest; wrapper recovery
 or closeout refuses an unfinished runner, including one in an external fixture.
 Active groups retire only after a complete process census proves their absence;
 a bounded count/digest audit records those retirements. Signalling requires a live
-member's recorded PID and birth identity. Recovery refuses surviving recorded
-members and ambiguous group identities. A foreign leader with the same numeric
+member's recorded PID and birth identity. After the [Wi-Fi recovery step](#review-a-preview-from-a-phone-on-the-same-wi-fi),
+recovery refuses any remaining recorded processes and ambiguous group identities. A foreign leader with the same numeric
 ID is distinguishable only with a different recorded leader birth; it is never
 adopted or signalled. New leases also record the supervisor birth. Legacy leases
 with a live numeric occupant but no supervisor birth still refuse recovery.

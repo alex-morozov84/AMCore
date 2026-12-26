@@ -10,10 +10,14 @@ import { loadFactor, saveFactor, totp } from './operator-totp.mjs'
 // enforcement stays on and the real sign-in path is exercised. `pnpm stand code --id <id>` prints the
 // current code. Host placement uses the Console's own login and browser session.
 
+export function missingOperatorMfa(m) {
+  return m.consoleEnabled && !m.operatorMfa
+}
+
 export function fullPreview(m, profile = m.fixtureProfile ?? 'default') {
   const full =
     ['default', 'user'].includes(profile) || (profile === 'passkeys-user' && Boolean(m.mobileNames))
-  if (full && m.consoleEnabled && !m.operatorMfa)
+  if (full && missingOperatorMfa(m))
     throw new Error('Operator MFA unavailable; use a fresh preview ID')
   return full
 }

@@ -50,3 +50,20 @@ export async function organizationFixture(m, api) {
 function requireLogout(response) {
   if (!response.ok()) throw new Error('Temporary organization login logout failed')
 }
+
+// Observe the selected page's own session-bound read, independent of list order and names.
+export async function verifyPreviewOrganization(page, staff, id) {
+  const segment = encodeURIComponent(id)
+  const target = staff + '/organizations/' + segment
+  const context = new URL('/api/product-access/organizations/' + segment + '/context', staff)
+  const [response, document] = await Promise.all([
+    page.waitForResponse((res) => res.url() === context.href && res.request().method() === 'GET'),
+    page.goto(target),
+  ])
+  if (!document?.ok() || page.url() !== target || !response.ok())
+    throw new Error('Preview organization access not proved')
+  const binding = await response.request().headerValue('x-amcore-context-session')
+  const body = await response.json()
+  if (!binding || body.binding !== binding || body.data?.organization?.id !== id)
+    throw new Error('Preview organization or session changed')
+}

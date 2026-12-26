@@ -1,4 +1,4 @@
-import { fullPreview } from './stand/operator-mfa.mjs'
+import { fullPreview, missingOperatorMfa } from './stand/operator-mfa.mjs'
 import { previewAddresses, previewOrigins } from './stand/preview-addresses.mjs'
 import { registerGroup, releaseStandStartup, withResources } from './resources/scope.mjs'
 import { isMobileOwner, managedMobilePreview, stopMobileOwner } from './stand/mobile-owner.mjs'
@@ -233,8 +233,10 @@ async function execute() {
     const address = mobileIp ?? m.mobilePreview?.address
     if (mobileIp && (!m.mobilePreview || purge))
       throw new Error('--mobile-ip requires a managed mobile recovery without purge')
-    if (!purge && address) {
-      fullPreview(m)
+    // Every mobile profile includes the enabled Console. A legacy stand can
+    // still release its lease and keep its volumes even if its old IP is gone.
+    const stopOnly = !purge && address && missingOperatorMfa(m)
+    if (!purge && address && !stopOnly) {
       try {
         assertMobileInterface(address)
       } catch {
@@ -244,6 +246,12 @@ async function execute() {
       }
     }
     await recover(id, purge, { ...cleanupOptions, expected: m })
+    if (stopOnly) {
+      console.log(
+        'Stand stopped with data retained. Operator MFA unavailable. Use a fresh preview ID.'
+      )
+      return
+    }
     if (!purge && address) {
       const options = [
         '--lane',

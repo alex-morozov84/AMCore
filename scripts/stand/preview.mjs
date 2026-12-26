@@ -8,6 +8,7 @@ import { cleanEnvironment } from './process.mjs'
 import { sql } from './ownership.mjs'
 import { relay } from './relay.mjs'
 import { save } from './state.mjs'
+import { organizationFixture, verifyPreviewOrganization } from './organization-fixture.mjs'
 import { fixtureAccounts } from './fixture-accounts.mjs'
 import { fullPreview, operatorSignIn, prepareOperatorMfa, signInForm } from './operator-mfa.mjs'
 import {
@@ -127,7 +128,6 @@ export async function preview(m, profile = 'default') {
           m.organization.role !== 'ADMIN')
       )
         throw new Error('Preview organization owner changed; refusing reassignment')
-      const { organizationFixture } = await import('./organization-fixture.mjs')
       await organizationFixture(m, api)
     }
     if (
@@ -224,12 +224,7 @@ export async function preview(m, profile = 'default') {
               (url) => url.origin === m.origins.staff && !url.pathname.endsWith('/login')
             )
           }
-          await page.goto(staff + '/organizations?view=list')
-          const name = await sql(m, "SELECT name FROM core.organizations WHERE id = :'id';", {
-            id: m.organization.id,
-          })
-          if (!name.trim()) throw new Error('Preview organization missing')
-          await page.getByText(name.trim(), { exact: true }).first().waitFor()
+          await verifyPreviewOrganization(page, staff, m.organization.id)
         }
         if (account.role === 'SUPER_ADMIN') {
           const base = previewAddresses(m).console
