@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile, rm, access } from 'node:fs/promises'
-import { root, directory, load } from './state.mjs'
+import { root, directory, load, save } from './state.mjs'
 import { run } from './process.mjs'
 import { recover } from './recovery.mjs'
 
@@ -37,6 +37,11 @@ test('hard crash keeps its lease; concurrent explicit recovery has one writer an
     process.kill(pid, 'SIGKILL')
     await ended
     await access(`${dir}/lease/owner.json`)
+    const stale = await load(id)
+    const builds = [{ invocation: randomUUID(), state: 'pending' }]
+    await save({ ...stale, builds })
+    await assert.rejects(() => recover(id, true, { expected: stale }), /record changed/)
+    assert.deepEqual((await load(id)).builds, builds)
     const verdicts = await Promise.allSettled([recover(id, true), recover(id, true)])
     assert.equal(
       verdicts.filter((v) => v.status === 'fulfilled').length,
@@ -44,6 +49,7 @@ test('hard crash keeps its lease; concurrent explicit recovery has one writer an
       verdicts.map((v) => v.reason?.message).join(' | ')
     )
     assert.equal((await load(id)).state, 'purged')
+    assert.deepEqual((await load(id)).builds, builds)
     await assert.rejects(() => access(`${dir}/lease`), { code: 'ENOENT' })
     await assert.rejects(() => access(`${dir}/recovery`), { code: 'ENOENT' })
   } finally {

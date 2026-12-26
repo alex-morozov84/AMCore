@@ -5,6 +5,7 @@ import { mkdtemp, cp, readFile, writeFile, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import defaultConfig from 'lighthouse/core/config/default-config.js'
+import lighthouse from 'lighthouse/package.json' with { type: 'json' }
 import { auditPlan, auditCatalogue, digest } from './lighthouse-plan.mjs'
 import { checkCoverage } from './lighthouse-coverage.mjs'
 import { evaluateResult, validateResult } from './lighthouse-policy.mjs'
@@ -42,16 +43,15 @@ function result() {
   }))
     audits[id] = { id, score: 1, scoreDisplayMode: 'numeric', numericValue: 0, numericUnit: unit }
   return {
-    lighthouseVersion: '13.9.0',
+    lighthouseVersion: lighthouse.version,
     categories,
     audits,
     finalDisplayedUrl: 'https://example.test/login',
   }
 }
 
-test('policy fixture matches the pinned Lighthouse dependency', async () => {
-  const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-  assert.equal(result().lighthouseVersion, manifest.devDependencies.lighthouse)
+test('policy accepts the installed Lighthouse version and refuses a different engine', () => {
+  assert.doesNotThrow(() => validateResult(result()))
   const mismatched = result()
   mismatched.lighthouseVersion = '0.0.0'
   assert.throws(() => validateResult(mismatched), /invalid-engine-result/)

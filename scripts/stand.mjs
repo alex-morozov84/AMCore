@@ -18,10 +18,13 @@ import { randomUUID } from 'node:crypto'
 import { create } from './stand/create.mjs'
 import { root, directory, validId, load, lease, save } from './stand/state.mjs'
 import { boot } from './stand/boot.mjs'
+import { reconcileBuilds } from './stand/build-intent.mjs'
 import { cleanup, dataAdmission } from './stand/ownership.mjs'
 import { test } from './stand/playwright.mjs'
 import {
   stopChildren,
+  drainActiveBuild,
+  standCancellationSignal,
   setJournal,
   requestCancellation,
   allowCleanup,
@@ -136,12 +139,29 @@ if (id === localDispatchId) throw new Error('Use pnpm local recover for the loca
 // recorded in the manifest as acceptance, never as proof (see local-stands guide).
 const cleanupOptions = { acceptReason: value('--accept-unresolved-build') }
 let interrupted = false
+let draining = false
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
-  process.once(signal, async () => {
+  process.on(signal, async () => {
+    // Concurrent mobile down commands request the same stop by SIGTERM.
+    if (draining && isMobileOwner && signal === 'SIGTERM') return
+    const first = !interrupted
     interrupted = true
     requestCancellation()
     process.exitCode = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 }[signal]
     try {
+      if (
+        first &&
+        epoch === undefined &&
+        process.env.GITHUB_ACTIONS !== 'true' &&
+        ['up', 'preview'].includes(action) &&
+        drainActiveBuild()
+      ) {
+        draining = true
+        console.error(
+          `Stand ${id}: waiting for the current build. Application startup cancelled. ${isMobileOwner ? 'SIGINT forces interruption.' : 'Signal again to force interruption.'} Docker may require recovery.`
+        )
+        return
+      }
       await stopChildren()
     } catch (error) {
       console.error(`Cancellation incomplete; retain lease/recovery: ${error.message}`)
@@ -211,7 +231,7 @@ async function execute() {
         )
       }
     }
-    await recover(id, purge, cleanupOptions)
+    await recover(id, purge, { ...cleanupOptions, expected: m })
     if (!purge && address) {
       const options = [
         '--lane',
@@ -224,7 +244,14 @@ async function execute() {
         address,
       ]
       await withResources('stand-preview', () =>
-        managedMobilePreview(id, options, address, m.settingsPolicy, m.mobilePreview.lane)
+        managedMobilePreview(
+          id,
+          options,
+          address,
+          m.settingsPolicy,
+          m.mobilePreview.lane,
+          standCancellationSignal()
+        )
       )
     }
     return
@@ -235,8 +262,12 @@ async function execute() {
   if (args.includes('--proxy-smoke') && topology !== 'host')
     throw new Error('Proxy smoke unavailable in this fork')
   if (mobileNames && !isMobileOwner)
-    return managedMobilePreview(id, args, mobileIp, settingsPolicy, lane)
-  if (action === 'down' && !args.includes('--orphan')) await stopMobileOwner(id)
+    return managedMobilePreview(id, args, mobileIp, settingsPolicy, lane, standCancellationSignal())
+  const stoppedOwner =
+    action === 'down' && !args.includes('--orphan')
+      ? await stopMobileOwner(id, standCancellationSignal())
+      : undefined
+  standCancellationSignal().throwIfAborted()
   const watch =
     action === 'preview' || (action === 'up' && Boolean(value('--local-dispatch-token')))
   if (action === 'preview') await engine({ watch: true })
@@ -253,6 +284,14 @@ async function execute() {
   try {
     if (action === 'down') {
       m = await load(id, args.includes('--orphan'))
+      standCancellationSignal().throwIfAborted()
+      if (
+        stoppedOwner &&
+        ((m.mobilePreview && m.mobilePreview.token !== stoppedOwner.token) ||
+          m.uuid !== stoppedOwner.uuid ||
+          m.attempt !== stoppedOwner.attempt)
+      )
+        throw new Error('Mobile preview allocation changed; retry down')
       await cleanup(m, args.includes('--purge'), cleanupOptions)
       return
     }
@@ -380,9 +419,15 @@ async function execute() {
     if (epoch !== undefined)
       setProcessDeadline(standDeadline(Number(epoch), 'cleanup', Boolean(auditOwner)))
     let cleanupError
-    if (m && action === 'e2e' && lane !== 'mocked') {
+    if (m) {
       try {
-        await cleanup(m, !auditOnly) // Local audits stop for review/reuse; CI E2E still purges.
+        if (action === 'e2e' && lane !== 'mocked') await cleanup(m, !auditOnly)
+        else if (action !== 'down') {
+          const current = await load(id)
+          if (current.uuid === m.uuid && current.attempt === m.attempt)
+            await reconcileBuilds(current)
+          else cleanupError = new Error('Stand allocation changed; retry recovery')
+        }
       } catch (e) {
         cleanupError = e
       }
@@ -402,7 +447,11 @@ async function launch() {
 }
 
 launch().catch((error) => {
-  if (interrupted) return
+  if (interrupted) {
+    if (error !== standCancellationSignal().reason && error.message !== 'Stand interrupted')
+      console.error(error.message)
+    return
+  }
   console.error(error.message)
   process.exitCode = error.exitCode ?? 1
 })

@@ -1,3 +1,4 @@
+import manifest from '../../package.json' with { type: 'json' }
 import { assertRequiredAudits } from './lighthouse-required.mjs'
 import defaultConfig from 'lighthouse/core/config/default-config.js'
 import { invariant } from './lighthouse-plan.mjs'
@@ -10,7 +11,10 @@ const metrics = {
   'cumulative-layout-shift': 'unitless',
 }
 export function validateResult(lhr) {
-  invariant(lhr?.lighthouseVersion === '13.9.0' && !lhr.runtimeError, 'invalid-engine-result')
+  invariant(
+    lhr?.lighthouseVersion === manifest.devDependencies.lighthouse && !lhr.runtimeError,
+    'invalid-engine-result'
+  )
   for (const key of categories) {
     const category = lhr.categories?.[key]
     invariant(

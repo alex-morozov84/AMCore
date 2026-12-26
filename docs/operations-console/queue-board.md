@@ -114,6 +114,7 @@ empty here.
 Numeric progress is shown only within 0–100. Object progress and hidden concurrency are labelled
 **Not displayed** (localized), rather than reported as zero or unset. Rate-limit, scheduler and flow
 controls are hidden; the board does not assert that those features are absent from Redis.
+The board disables the upstream queue search and rejects its API routes.
 Queue info does not fetch default job options for read-only queues. That API channel remains
 closed. The installed UI assets used for this behavior and flow concealment are checked by
 size, SHA256 and exact structural seams before the board mounts; a Bull Board upgrade must

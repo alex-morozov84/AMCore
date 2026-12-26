@@ -1,19 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import { builtServices } from './config.mjs'
-import { signalsSent } from './process.mjs'
+import { standBuildOperation, updateStandBuild } from '../resources/scope.mjs'
+import { signalsSent, standCancellationSignal } from './process.mjs'
 import { save } from './state.mjs'
 
-// Write-ahead record of every `compose build` invocation. A build that is not proved
-// terminal stays `pending`: a host-side exit code, process death or elapsed time says
-// nothing about whether the Docker daemon is still exporting an image for this stand.
-// Only a successful, unsignalled `compose build` return (exit 0) settles an entry here;
-// everything else needs engine-side evidence (not implemented) or recorded risk
-// acceptance. Entries are append-only and never replaced by a later build.
-export const unresolvedBuilds = (m) => (m.builds ?? []).filter((b) => b.state === 'pending')
+// A prepared attempt has not been dispatched. A pending attempt may be writing
+// images even after the host-side command exits. Only an unsignalled success
+// or a proved pre-dispatch refusal settles it. Risk acceptance stays separate.
+export const unresolvedBuilds = (m) =>
+  (m.builds ?? []).filter((b) => b.state === 'pending' || b.state === 'prepared')
 
 function unresolved(m, entries) {
   const error = new Error(
-    `Build attempt ${entries.map((b) => b.invocation).join(', ')} has no proof that Docker ` +
+    `Build attempt ${entries.map((b) => (b.operation ? `${b.invocation} (queue ${b.operation})` : b.invocation)).join(', ')} has no proof that Docker ` +
       `finished exporting its images; stand record and source are kept and closeout is ` +
       `incomplete. Resolve it with: pnpm stand down --id ${m.id} --purge ` +
       `--accept-unresolved-build "<reason>" (or recover --id ${m.id} --purge for a retained ` +
@@ -27,45 +26,90 @@ function unresolved(m, entries) {
 export async function beginBuild(m, persist = save) {
   const entry = {
     invocation: randomUUID(),
-    state: 'pending',
+    state: 'prepared',
+    operation: standBuildOperation(),
     services: [...builtServices],
     startedAt: new Date().toISOString(),
     sourceHash: m.sourceHash,
     engine: m.engine,
   }
-  m.builds = [...(m.builds ?? []), entry]
-  await persist(m)
+  const builds = [...(m.builds ?? []), entry]
+  await persist({ ...m, builds })
+  m.builds = builds
   return entry
 }
 
 export async function settleBuild(m, entry, persist = save) {
-  Object.assign(entry, {
-    state: 'settled',
-    outcome: 'succeeded',
-    evidence: 'compose-build-exit-0',
-    settledAt: new Date().toISOString(),
-  })
-  await persist(m)
+  await recordBuild(
+    m,
+    entry,
+    {
+      state: 'settled',
+      outcome: 'succeeded',
+      evidence: 'compose-build-exit-0',
+      settledAt: new Date().toISOString(),
+    },
+    persist
+  )
 }
 
-// Persist intent, run the build, settle only if it returned. A rejection (non-zero exit,
-// signal, spawn error) leaves the entry pending on purpose; nothing here classifies it.
+function buildIdentity(m, entry) {
+  return JSON.stringify([m.worktree, m.id, m.uuid, m.attempt, entry.invocation])
+}
+
+async function recordBuild(m, entry, fields, persist) {
+  const builds = m.builds.map((build) => (build === entry ? { ...build, ...fields } : build))
+  await persist({ ...m, builds })
+  Object.assign(entry, fields)
+}
+
+export async function reconcileBuilds(m, persist = save) {
+  for (const entry of m.builds ?? []) {
+    if (entry.state === 'prepared')
+      await recordBuild(m, entry, { state: 'settled', evidence: 'not-dispatched' }, persist)
+    if (entry.state === 'settled') await updateStandBuild(entry.operation, buildIdentity(m, entry))
+  }
+}
+
+// A sent build settles only after an unsignalled return. A known pre-spawn
+// rejection is the only failure that can settle without a Docker response.
 export async function runBuild(m, build, persist = save, signals = signalsSent) {
   assertBuildsResolved(m)
   const entry = await beginBuild(m, persist)
-  const before = signals()
-  await build()
-  // E1 is a successful, UNSIGNALLED return. A build that exits 0 after this process
-  // signalled any managed group while it ran (cancellation) proves nothing about the
-  // daemon-side export, so the entry stays pending.
-  if (signals() !== before) {
-    const error = new Error(
-      `Build attempt ${entry.invocation} was signalled while it ran; its completion is unproved`
-    )
-    error.code = 'BUILD_SIGNALLED'
+  const identity = buildIdentity(m, entry)
+  await updateStandBuild(entry.operation, identity, true)
+  try {
+    await dispatchBuild(m, entry, build, persist, signals)
+  } catch (error) {
+    if (!error.beforeBuildSpawn) {
+      if (entry.state === 'pending')
+        console.error(
+          `Stand ${m.id}: Docker outcome unconfirmed for build ${entry.invocation}${entry.operation ? ` (queue ${entry.operation})` : ''}. Check stand and queue recovery separately.`
+        )
+      throw error
+    }
+    await recordBuild(m, entry, { state: 'settled', evidence: 'not-dispatched' }, persist)
+    await updateStandBuild(entry.operation, identity)
     throw error
   }
   await settleBuild(m, entry, persist)
+  await updateStandBuild(entry.operation, identity)
+}
+
+async function dispatchBuild(m, entry, build, persist, signals) {
+  const signal = standCancellationSignal()
+  if (!signal.aborted) await recordBuild(m, entry, { state: 'pending' }, persist)
+  if (signal.aborted)
+    throw Object.assign(new Error('Stand interrupted'), { beforeBuildSpawn: true })
+  const before = signals()
+  await build()
+  if (signals() !== before)
+    throw Object.assign(
+      new Error(`Build attempt ${entry.invocation} was signalled; export unconfirmed`),
+      {
+        code: 'BUILD_SIGNALLED',
+      }
+    )
 }
 
 export async function acceptBuildRisk(m, reason, persist = save) {
@@ -78,12 +122,12 @@ export async function acceptBuildRisk(m, reason, persist = save) {
     error.code = 'BUILD_REASON_REQUIRED'
     throw error
   }
-  for (const entry of pending)
-    Object.assign(entry, {
-      state: 'accepted-risk',
-      acceptance: { reason: reason.trim(), at: new Date().toISOString() },
-    })
-  await persist(m)
+  const acceptance = { reason: reason.trim(), at: new Date().toISOString() }
+  const builds = m.builds.map((entry) =>
+    pending.includes(entry) ? { ...entry, state: 'accepted-risk', acceptance } : entry
+  )
+  await persist({ ...m, builds })
+  m.builds = builds
 }
 
 // Used both before starting another build (never overwrite an unresolved attempt) and

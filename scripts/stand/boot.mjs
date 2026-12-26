@@ -1,6 +1,8 @@
 import { start } from './start.mjs'
 import { create } from './create.mjs'
 import { cleanup } from './ownership.mjs'
+import { standCancellationSignal } from './process.mjs'
+import { unresolvedBuilds } from './build-intent.mjs'
 
 const defaults = { start, create, cleanup }
 
@@ -16,6 +18,8 @@ export async function boot(m, fresh, steps = defaults) {
       return
     } catch (error) {
       if (
+        standCancellationSignal().aborted ||
+        unresolvedBuilds(m).length ||
         !fresh ||
         !/port is already allocated|address already in use|Bind for .* failed/i.test(
           error.stderr ?? ''

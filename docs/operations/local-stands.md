@@ -539,7 +539,10 @@ The managed process runs outside the launching terminal. Wait for the
 **Mobile portal** URL before sharing it. Check the exact screen through
 that URL on the Mac and use the same URL for the phone QR. The listener
 serves the portal and forwards public file reads without credentials.
-The preview log stays in the stand directory.
+The preview log stays in the stand directory. Ctrl-C while waiting for the
+mobile URL cancels the command's wait. An owner that already started can
+continue. Check its state by ID. Use `pnpm stand down --id mobile-review`
+to stop that owner.
 
 On a Mac that has never used this CA, add `--install-preview-ca` with the
 reviewer's approval. The command checks current trust first. If macOS requests
@@ -990,16 +993,31 @@ step outside the managed commands. Image removal frees the engine's image record
 the disk actually recovered depends on shared layers, and the BuildKit build cache
 (including the pnpm cache mounts below) is a separate store these commands do not touch.
 
-Before `compose build` runs, the stand records the attempt in its manifest. Only a
-successful, unsignalled return of the command (exit 0) settles it; an exit 0 that
-follows a signal this process sent to any managed group while the build ran (for
-example Ctrl-C) does not count. A non-zero exit, a signal such as Ctrl-C, a spawn or
-transport error, or a crash leaves the attempt
-**unresolved**, because a host-side result does not show whether the Docker daemon is
-still exporting an image for this stand. Purge still removes everything it can
-prove, but reports cleanup incomplete, keeps the stand record and its source, and
-`closeout` refuses until the attempt is resolved. A new build for the same stand
-is refused while an attempt is unresolved, and a later successful build never hides
+The stand records its explicit build before sending the command to Docker.
+Managed startup uses the resulting local image IDs. If a required image is
+missing, startup reports an error instead of triggering a new build from
+`compose up` or the seed command.
+
+To stop a foreground stand during its build, press Ctrl-C once. Application
+startup stops and the current build may take minutes to finish. Press Ctrl-C
+again to force interruption. The queue retains the slot if Docker's outcome
+is uncertain. Once Watch is ready, Ctrl-C stops Watch and keeps the stand.
+E2E interruption and configured deadlines can stop the build without waiting
+for its result.
+
+For a detached mobile preview, `pnpm stand down --id <stand-id>` requests the
+same stop. It can wait more than 30 seconds for an active build. Ctrl-C cancels
+the wait and any pending cleanup in that command. The owner still handles
+the stop request. Check `pnpm stand status --id <stand-id>` before restarting
+or recovering the same ID.
+
+The stand accepts a successful Compose return if it sent no signal to the build.
+It also records cases where the command could not have been sent. If the stand
+exits after saving proof but before closing the queue entry, `down` or `recover`
+applies that proof before cleanup. An uncertain error or interruption leaves the
+attempt unresolved. Purge removes what it can prove, reports incomplete cleanup
+and keeps the recovery data. Closeout refuses while an attempt is unresolved.
+A new build is refused while an attempt is unresolved, and a later successful build never hides
 an older one. Resolve it by explicit risk acceptance:
 
 ```sh
@@ -1015,9 +1033,7 @@ as usual and reports every accepted attempt and its reason separately (`ACCEPTED
 lines, the manifest's `closeout.acceptedRisk`, and a final message that says only
 physical absence was verified): acceptance does not prove that no late image export
 remains. It is a maintainer decision: agents must not pass the flag on their own
-authority. Engine-side build status (a Docker build-history record per service)
-could prove that a build finished, but it needs a newer buildx plugin and has short
-retention, so it is not used yet.
+authority. The [queue has a separate recovery decision](local-resources.md#recover-after-an-interruption).
 
 An ordinary removal failure is a different case and is never resolved by accepting
 risk: a foreign tag or alias on a stand image, a foreign container that still uses it,

@@ -39,6 +39,7 @@ const RESERVED_JOB_SEGMENTS: ReadonlySet<string> = new Set([
   'rate-limit',
   'resume',
   'retry',
+  'search',
   'workers',
 ])
 

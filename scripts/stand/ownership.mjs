@@ -8,7 +8,7 @@ import { label, validateModel } from './config.mjs'
 import { save } from './state.mjs'
 import { assertNoSurvivors } from './survivors.mjs'
 import { disposeImages } from './image-census.mjs'
-import { acceptBuildRisk, assertBuildsResolved } from './build-intent.mjs'
+import { acceptBuildRisk, assertBuildsResolved, reconcileBuilds } from './build-intent.mjs'
 
 export function owned(m, resource, kind) {
   const tags = resource.Config?.Labels ?? resource.Labels
@@ -177,6 +177,7 @@ export async function cleanup(m, purge, { acceptReason } = {}) {
 
 async function removeOwned(m, purge, acceptReason) {
   await assertNoSurvivors(m)
+  await reconcileBuilds(m)
   await discover(m)
   for (const id of m.resources.network) {
     const network = await inspect(m, 'network', id)

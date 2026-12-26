@@ -270,6 +270,35 @@ export async function withDockerAttempt(execute, signal) {
   }
 }
 
+export const standBuildOperation = () => (bypass() ? undefined : process.env[contextKey])
+
+export async function updateStandBuild(id, identity, register = false) {
+  if (!id || bypass()) return
+  const db = await connect()
+  try {
+    transaction(db, () => {
+      if (register) {
+        const row = active(db, id)
+        if (JSON.parse(row.decision ?? '{}').standBuild)
+          throw new Error('Resource operation already has an open stand build')
+        db.prepare(
+          `UPDATE operations SET docker = docker + 1,
+          decision = json_set(COALESCE(decision, '{}'), '$.standBuild', ?) WHERE id = ?`
+        ).run(identity, id)
+        return
+      }
+      db.prepare(
+        `UPDATE operations SET docker = docker - 1,
+        decision = json_remove(decision, '$.standBuild')
+        WHERE id = ? AND state IN ('running', 'recovering') AND docker > 0
+        AND json_extract(decision, '$.standBuild') = ?`
+      ).run(id, identity)
+    })
+  } finally {
+    db.close()
+  }
+}
+
 export async function releaseStandStartup() {
   const id = process.env[contextKey]
   if (!id || bypass()) return

@@ -181,6 +181,7 @@ export function pickQueue(raw: unknown, context: ProjectionContext): Json {
     pagination: pickPagination(source.pagination),
     // Fixed capabilities: the board is read-only whatever the adapter says.
     readOnlyMode: true,
+    searchable: false,
     allowRetries: false,
     allowCompletedRetries: false,
     isPaused: source.isPaused === true,

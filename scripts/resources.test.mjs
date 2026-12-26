@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -655,3 +656,88 @@ test(
     assert.equal(resolved.code, 0, resolved.stderr)
   }
 )
+
+test(
+  'a saved stand build closes only its own debt, once, without changing T181 registration',
+  { skip },
+  async (t) => {
+    const { home, start } = await fixture(t)
+    const script = join(home, 'record-build.mjs')
+    await writeFile(
+      script,
+      `
+    import assert from 'node:assert/strict'
+    import { withResources, withDockerAttempt, updateStandBuild, standBuildOperation } from ${JSON.stringify(new URL('./resources/scope.mjs', import.meta.url).href)}
+    import { connect } from ${JSON.stringify(new URL('./resources/store.mjs', import.meta.url).href)}
+    import { runBuild, reconcileBuilds } from ${JSON.stringify(new URL('./stand/build-intent.mjs', import.meta.url).href)}
+    await withResources('stand-preview', async () => {
+      const id = standBuildOperation()
+      const db = await connect()
+      const row = () => db.prepare('SELECT * FROM operations WHERE id = ?').get(id)
+      try {
+        await assert.rejects(() => withDockerAttempt(() => { throw Error('opaque') }), /opaque/)
+        db.prepare("UPDATE operations SET decision = ? WHERE id = ?").run('{"registration":"fixture","phase":"Docker build"}', id)
+        const m = { id:'preview', uuid:'allocation', attempt:'generation', worktree:process.cwd() }
+        let saved, saves = 0
+        await assert.rejects(() => runBuild(m, async () => assert.equal(row().docker, 2), async (draft) => {
+          saved = structuredClone(draft)
+          if (++saves === 3) throw Error('lost acknowledgement during save')
+        }), /lost acknowledgement/)
+        assert.equal(m.builds[0].state, 'pending')
+        assert.equal(row().docker, 2)
+        await updateStandBuild(id, 'foreign')
+        assert.equal(row().docker, 2)
+        await reconcileBuilds(saved)
+        await reconcileBuilds(saved)
+        assert.equal(row().docker, 1)
+        assert.deepEqual(JSON.parse(row().decision), { registration:'fixture', phase:'Docker build' })
+      } finally { db.close() }
+    })
+  `
+    )
+    const result = await start([], { script }).result
+    assert.equal(result.code, 0, result.stderr)
+  }
+)
+
+test('queue status identifies only well-formed linked stand builds', { skip }, async (t) => {
+  const { home, status } = await fixture(t)
+  await status()
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(join(home, '.amcore/resources/queue.sqlite'))
+  t.after(() => db.close())
+  const insert = db.prepare(`INSERT INTO operations
+    (id,label,project,cwd,pid,time,state,docker,decision)
+    VALUES (?, 'stand-preview', 'fixture', ?, -1, 1, 'recovering', 1, ?)`)
+  const checkoutA = join(home, 'checkout-a')
+  const checkoutB = join(home, 'checkout b')
+  await mkdir(checkoutA)
+  await mkdir(checkoutB)
+  const first = randomUUID()
+  const second = randomUUID()
+  const linked = (worktree, invocation, stand = 'preview') =>
+    JSON.stringify({
+      standBuild: JSON.stringify([worktree, stand, randomUUID(), randomUUID(), invocation]),
+    })
+  insert.run('first', checkoutA, linked(checkoutA, first))
+  insert.run('second', checkoutA, linked(checkoutB, second))
+  insert.run('legacy', home, 'opaque decision')
+  insert.run('unknown', home, linked(checkoutB, second, 'unsafe/id'))
+  insert.run('unsafe-path', home, linked(checkoutB + '\x1b[2J\n', second))
+  insert.run('relative-path', home, linked('checkout-b', second))
+  insert.run('unlinked', home, null)
+  const output = (await status()).split('\n')
+  for (const [id, invocation, location] of [
+    ['first', first, ''],
+    ['second', second, ` | Stand checkout: ${JSON.stringify(checkoutB)}`],
+  ]) {
+    const line = output.find((entry) => entry.includes(`| ${id} |`))
+    assert.ok(line?.includes(` | ${checkoutA} | stand-preview |`), line)
+    assert.ok(line.endsWith(`Stand: preview${location} | Build attempt: ${invocation}`), line)
+  }
+  assert.ok(!output.join('\n').includes('\x1b'))
+  for (const id of ['legacy', 'unknown', 'unsafe-path', 'relative-path', 'unlinked']) {
+    const line = output.find((entry) => entry.includes(`| ${id} |`))
+    assert.ok(line?.endsWith('Docker outcome unconfirmed'), line)
+  }
+})

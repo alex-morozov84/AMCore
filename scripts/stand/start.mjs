@@ -1,16 +1,17 @@
-import { waitForResourcePhase, withDockerAttempt } from '../resources/scope.mjs'
+import { waitForResourcePhase } from '../resources/scope.mjs'
 import { prepareDesktopPreviewTls } from './desktop-preview-tls.mjs'
 import { assertSettings } from './settings-policy.mjs'
 import { isOrganizationMailFixture } from './organization-setup-fixture.mjs'
 import { initializeMarker } from './bootstrap-marker.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { compose, docker, inspect } from './docker.mjs'
+import { compose, composeArguments, docker, inspect, withDockerEngine } from './docker.mjs'
 import { configuration, builtServices } from './config.mjs'
 import { dataAdmission, cleanup } from './ownership.mjs'
-import { assertBuildsResolved, runBuild } from './build-intent.mjs'
+import { assertBuildsResolved, reconcileBuilds, runBuild } from './build-intent.mjs'
 import { save } from './state.mjs'
 import { pullMigratorBase, pullWithRetry } from './registry-pull.mjs'
+import { ownedImage } from './image-census.mjs'
 import { standCancellationSignal } from './process.mjs'
 
 // The stand purges itself after a failed start, which removes the containers and
@@ -30,6 +31,7 @@ export async function start(m) {
   const signal = standCancellationSignal()
   const checkLoad = m.watchExpected && m.purpose === 'preview'
   await assertSettings(m)
+  await reconcileBuilds(m)
   // A changed source rebuild must not admit previous application image IDs.
   // Preserve only the already-owned volumes, then recreate the local services.
   if (!m.images && m.resources?.container?.length) await cleanup(m, false)
@@ -62,16 +64,20 @@ export async function start(m) {
     // settles it, and an unresolved earlier attempt blocks starting another.
     assertBuildsResolved(m)
     if (checkLoad) await waitForResourcePhase('Docker build', signal)
-    await withDockerAttempt(
-      () => runBuild(m, () => compose(m, ['build', ...builtServices])),
-      signal
+    await withDockerEngine(m, (execute) =>
+      runBuild(m, () =>
+        execute([...composeArguments(m), 'build', ...builtServices], { build: true })
+      )
     )
-    m.images = {}
+    signal.throwIfAborted()
+    const images = {}
     for (const service of builtServices) {
-      m.images[service] = JSON.parse(
-        await docker(m, ['image', 'inspect', `${m.project}-${service}`], { capture: true })
-      )[0].Id
+      const image = await inspect(m, 'image', `${m.project}-${service}`)
+      ownedImage(m, image)
+      images[service] = image.Id
     }
+    m.images = images
+    await configuration(m)
     await save(m)
   }
   await dataAdmission(m)
