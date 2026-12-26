@@ -7,7 +7,11 @@ import {
 import { withinContextDeadline } from './context-deadline'
 import { ContextRequestError } from './context-errors'
 import type { ContextExecutorDeps } from './context-executor'
-import { freshContextSession } from './context-session'
+import {
+  CONTEXT_SESSION_HEADER,
+  contextSessionBinding,
+  freshContextSession,
+} from './context-session'
 import { invitationFlowChanged } from './invitation-flow-authority'
 import {
   assertInvitationReadCurrent,
@@ -19,13 +23,14 @@ import { invitationBackend } from './invitation-upstream'
 import 'server-only'
 
 /** GET observes auth state; it never confirms a handoff, rebinds an actor or accepts membership. */
-export function invitationReadHandler(
+export async function invitationReadHandler(
   request: Request,
   flowId: string,
   kind: 'context' | 'inspect',
   deps: ContextExecutorDeps
 ) {
-  return invitationRoute(request, () =>
+  let binding: string | undefined
+  const response = await invitationRoute(request, () =>
     withinContextDeadline(
       request.signal,
       async (signal) => {
@@ -80,9 +85,19 @@ export function invitationReadHandler(
               )
         await assertInvitationReadCurrent(snapshot)
         signal.throwIfAborted()
+        if (
+          kind === 'inspect' &&
+          snapshot.session &&
+          session &&
+          'state' in result.data &&
+          result.data.state === 'ready'
+        )
+          binding = contextSessionBinding(snapshot.session.sessionId, session)
         return { binding: flow.binding, data: result.data }
       },
       10000
     )
   )
+  if (response.ok && binding) response.headers.set(CONTEXT_SESSION_HEADER, binding)
+  return response
 }

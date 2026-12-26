@@ -1,16 +1,17 @@
 'use client'
 
-import { useFormatter, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import type { InvitationInspectResponse } from '@amcore/shared'
 
 import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
 import { Button } from '@/shared/ui/button'
+import { useInstantText } from '@/shared/ui/timestamp'
 
 type ReadyInvitation = Extract<InvitationInspectResponse, { state: 'ready' }>
 export type InvitationConsentProps = {
   invitation: ReadyInvitation
   accountEmail: string
-  timeZone: string
+  timeZone?: string
   state: 'idle' | 'pending' | 'unknown'
   error?: unknown
   onAccept: () => void
@@ -30,7 +31,7 @@ export function InvitationConsent({
   onLeave,
 }: InvitationConsentProps) {
   const t = useTranslations('invitationRecipient')
-  const format = useFormatter()
+  const format = useInstantText()
 
   return (
     <section className="space-y-6" aria-busy={state === 'pending'}>
@@ -57,7 +58,7 @@ export function InvitationConsent({
         <p className="text-sm text-muted-foreground">{t('rolesHelp')}</p>
         <p className="text-sm text-muted-foreground">
           {t('expiresAt', {
-            date: format.dateTime(new Date(invitation.expiresAt), {
+            date: format(invitation.expiresAt, {
               dateStyle: 'medium',
               timeStyle: 'short',
               timeZone,

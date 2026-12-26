@@ -25,7 +25,7 @@ export async function ConsolePageFrame({ children, fallback }: ConsolePageFrameP
   const defaultSidebarOpen = sidebarCookie === undefined ? undefined : sidebarCookie === 'true'
   const user = await getConsoleAwareUser()
   return (
-    <ClientMessages namespaces={['accountMfa']}>
+    <ClientMessages namespaces={['accountMfa', 'timeMode']}>
       <ConsoleShell
         logoutIntent={await getConsoleLogoutIntent()}
         user={user}

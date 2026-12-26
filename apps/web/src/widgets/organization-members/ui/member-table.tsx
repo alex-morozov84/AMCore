@@ -1,5 +1,5 @@
 'use client'
-import { useFormatter, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import type { OrganizationMembersResponse } from '@amcore/shared'
 
 import { Card, CardContent } from '@/shared/ui/card'
@@ -8,6 +8,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@/shared/ui/dropdown-me
 import { RoleBadges } from '@/shared/ui/role-badges'
 import { RowActionsMenu } from '@/shared/ui/row-actions-menu'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
+import { useInstantText } from '@/shared/ui/timestamp'
 
 type Row = OrganizationMembersResponse['data'][number]
 export function MemberTable({
@@ -30,7 +31,7 @@ export function MemberTable({
   onKeys?: (userId: string, memberId: string, identity: Row['user']) => void
 }) {
   const t = useTranslations('organizationMembers')
-  const format = useFormatter()
+  const format = useInstantText()
   const roles = (row: Row) => (
     <>
       <RoleBadges
@@ -95,9 +96,7 @@ export function MemberTable({
               <TableRow key={row.memberId} className="border-line-soft">
                 <TableCell>{identity(row)}</TableCell>
                 <TableCell>{roles(row)}</TableCell>
-                <TableCell>
-                  {format.dateTime(new Date(row.joinedAt), { dateStyle: 'medium' })}
-                </TableCell>
+                <TableCell>{format(row.joinedAt, { dateStyle: 'medium' })}</TableCell>
                 <TableCell>{actions(row)}</TableCell>
               </TableRow>
             ))}
@@ -111,7 +110,7 @@ export function MemberTable({
               {identity(row)}
               {roles(row)}
               <p className="text-sm text-muted-foreground">
-                {t('joined')}: {format.dateTime(new Date(row.joinedAt), { dateStyle: 'medium' })}
+                {t('joined')}: {format(row.joinedAt, { dateStyle: 'medium' })}
               </p>
               {actions(row)}
             </CardContent>

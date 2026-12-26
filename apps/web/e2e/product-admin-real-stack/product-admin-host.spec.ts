@@ -57,6 +57,34 @@ test('one browser preserves product, staff and Console identities and contains c
     await login(page, consoleOrigin, operator)
     await login(page, staff, member)
     await recoverStaffMenu(page, staff)
+    const hydration: string[] = []
+    page.on('console', (message) => {
+      if (/hydration|hydrated|#418/i.test(message.text())) hydration.push(message.text())
+    })
+    const active = 'a[data-active]'
+    for (const path of ['/organizations?view=list', '/settings/api-keys']) {
+      const response = await page.goto(staff + productPath(path))
+      const html = await response!.text()
+      const expected = productPath(path)
+      expect(
+        await page.evaluate(
+          ({ html, active }) =>
+            Array.from(
+              new DOMParser().parseFromString(html, 'text/html').querySelectorAll(active),
+              (a) => a.getAttribute('href')
+            ),
+          { html, active }
+        )
+      ).toEqual([expected])
+      await expect(page.getByLabel(messages.account.menuLabel)).toBeVisible()
+      await expect(page.locator(active)).toHaveAttribute('href', expected)
+    }
+    await page.goBack()
+    await expect(page.locator(active)).toHaveAttribute(
+      'href',
+      productPath('/organizations?view=list')
+    )
+    expect(hydration).toEqual([])
     await login(page, product, buyer)
     for (const [origin, email] of [
       [product, buyer],

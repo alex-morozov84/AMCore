@@ -136,8 +136,8 @@ runtime already implements.
 
 ### Dates and numbers
 
-Use `useFormatter()` / `getFormatter()` from next-intl, not raw `Intl` — it
-keeps server and client rendering consistent. Named formats live in
+Use [Timestamp or useInstantText](shared-ui-and-shadcn.md#timestamps) for instants.
+For numbers use `useFormatter()` or `getFormatter()` from next-intl. Named formats live in
 `src/i18n/request.ts` and are type-checked.
 
 ## Recipe: add a backend error code, end to end

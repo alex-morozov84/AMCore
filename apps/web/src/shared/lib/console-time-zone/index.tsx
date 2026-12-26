@@ -1,38 +1,37 @@
 'use client'
 
 import { createContext, type ReactNode, useContext, useSyncExternalStore } from 'react'
+import type { TimeMode } from '@amcore/shared'
 
-import type { ConsoleTimeZoneMode } from './preference'
-import {
-  readConsoleBrowserTimeZone,
-  readConsoleTimeZone,
-  subscribeConsoleTimeZone,
-  writeConsoleTimeZone,
-} from './preference'
+export interface TimePreference {
+  mode?: TimeMode
+  browserZone?: string
+  status?: 'saving' | 'failed' | 'unknown' | 'unavailable' | 'changed'
+  setMode?: (mode: TimeMode, onSaved: () => void) => void
+  syncZone?: () => void
+  refresh?: () => void
+}
+const Context = createContext<TimePreference>({})
+const none = () => () => {}
+const client = () => true
+const server = () => false
 
-const Context = createContext(false)
-const serverSnapshot = (): ConsoleTimeZoneMode => 'utc'
-const serverZone = () => 'UTC'
-const noSubscription = () => () => {}
-
-export function ConsoleTimeZoneProvider({ children }: { children: ReactNode }) {
-  return <Context.Provider value={true}>{children}</Context.Provider>
+export function ConsoleTimeZoneProvider({
+  children,
+  value,
+}: {
+  children: ReactNode
+  value?: TimePreference
+}) {
+  return <Context.Provider value={value ?? {}}>{children}</Context.Provider>
 }
 
-/** Each streamed consumer hydrates against UTC before reading saved browser state. */
-export function useConsoleTimeZone() {
-  const enabled = useContext(Context)
-  const subscribe = enabled ? subscribeConsoleTimeZone : noSubscription
-  const mode = useSyncExternalStore(
-    subscribe,
-    enabled ? readConsoleTimeZone : serverSnapshot,
-    serverSnapshot
-  )
-  const browserZone = useSyncExternalStore(
-    subscribe,
-    enabled ? readConsoleBrowserTimeZone : serverZone,
-    serverZone
-  )
-  const zone = mode === 'local' ? browserZone : 'UTC'
-  return { mode, zone, browserZone, setMode: writeConsoleTimeZone }
+/** Late streamed consumers must start with the same UTC markup as the server. */
+export function useTimeZone() {
+  const pref = useContext(Context)
+  const hydrated = useSyncExternalStore(none, client, server)
+  const ready = hydrated && !!pref.mode && (pref.mode === 'utc' || !!pref.browserZone)
+  const mode = ready ? pref.mode! : 'utc'
+  return { ...pref, ready, hydrated, mode, zone: mode === 'local' ? pref.browserZone! : 'UTC' }
 }
+export const useConsoleTimeZone = useTimeZone

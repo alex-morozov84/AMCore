@@ -8,6 +8,8 @@ import {
 
 import type { OwnApiKeyController } from '@/entities/api-key'
 import { useLocalizedForm } from '@/shared/hooks/use-localized-form'
+import { formatInputInstant, parseInputInstant } from '@/shared/lib/console-time-zone/input'
+import { useInputZone } from '@/shared/lib/console-time-zone/use-input-zone'
 
 import 'client-only'
 
@@ -20,20 +22,9 @@ export function resolveOwnKeyExpiry(
 ): string | undefined {
   if (choice === 'none') return undefined
   if (choice !== 'custom') return new Date(now + Number(choice) * 86400000).toISOString()
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(custom)
-  if (!match) throw new Error('INVALID_EXPIRY')
-  const [, year, month, day, hour, minute] = match.map(Number)
-  const date = new Date(year!, month! - 1, day, hour, minute)
-  if (
-    date.getFullYear() !== year ||
-    date.getMonth() !== month! - 1 ||
-    date.getDate() !== day ||
-    date.getHours() !== hour ||
-    date.getMinutes() !== minute ||
-    date.getTime() <= now
-  )
-    throw new Error('INVALID_EXPIRY')
-  return date.toISOString()
+  const instant = parseInputInstant(custom, 'local')
+  if (!instant || Date.parse(instant) <= now) throw new Error('INVALID_EXPIRY')
+  return instant
 }
 export function useOwnKeyForm(
   controller: OwnApiKeyController,
@@ -44,7 +35,11 @@ export function useOwnKeyForm(
   const form = useLocalizedForm<{ name: string }>(formSchema, { defaultValues: { name: '' } })
   const [selected, setSelected] = useState<string[]>([])
   const [expiry, setExpiry] = useState('30')
-  const [custom, setCustom] = useState('')
+  const input = useInputZone()
+  const [draft, setDraft] = useState<{ text: string; zone: string; instant: string | null }>()
+  const custom = draft?.instant
+    ? formatInputInstant(draft.instant, input.mode).slice(0, 16)
+    : (draft?.text ?? '')
   const [riskAccepted, setRiskAccepted] = useState(false)
   const [invalidExpiry, setInvalidExpiry] = useState(false)
   const [previousTarget, setPreviousTarget] = useState(organizationId)
@@ -72,7 +67,11 @@ export function useOwnKeyForm(
     if (!valid) return
     let expiresAt
     try {
-      expiresAt = resolveOwnKeyExpiry(expiry, custom)
+      if (expiry === 'custom') {
+        if (!input.check() || !draft?.instant || Date.parse(draft.instant) <= Date.now())
+          throw new Error('INVALID_EXPIRY')
+        expiresAt = draft.instant
+      } else expiresAt = resolveOwnKeyExpiry(expiry, custom)
       setInvalidExpiry(false)
     } catch {
       setInvalidExpiry(true)
@@ -89,7 +88,7 @@ export function useOwnKeyForm(
     form.reset()
     setSelected([])
     setExpiry('30')
-    setCustom('')
+    setDraft(undefined)
     setRiskAccepted(false)
     setInvalidExpiry(false)
   }
@@ -109,8 +108,14 @@ export function useOwnKeyForm(
       setInvalidExpiry(false)
     },
     custom,
+    input,
+    draft,
     setCustom: (value: string) => {
-      setCustom(value)
+      setDraft({
+        text: value,
+        zone: input.zone,
+        instant: input.check() ? parseInputInstant(value, input.mode) : null,
+      })
       setInvalidExpiry(false)
     },
     riskAccepted,

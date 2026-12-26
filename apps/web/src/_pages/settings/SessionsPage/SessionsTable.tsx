@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { useFormatter, useLocale, useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import type { Session } from '@amcore/shared'
 import { createColumnHelper, type SortingState, useTable } from '@tanstack/react-table'
 
@@ -13,6 +13,7 @@ import { DataTableSurface } from '@/shared/ui/data-table-surface'
 import { PaginationButtons } from '@/shared/ui/pagination'
 import { RowActionsMenu } from '@/shared/ui/row-actions-menu'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
+import { useInstantText } from '@/shared/ui/timestamp'
 
 import { features } from './data-table-features'
 
@@ -35,7 +36,7 @@ const columnHelper = createColumnHelper<typeof features, Session>()
 export function SessionsTable() {
   const t = useTranslations('sessions')
   const tCommon = useTranslations('common')
-  const format = useFormatter()
+  const format = useInstantText()
   const locale = useLocale()
   const [page, setPage] = useState(1)
   const [sorting, setSorting] = useState<SortingState>([])
@@ -74,7 +75,7 @@ export function SessionsTable() {
         }),
         columnHelper.accessor('createdAt', {
           header: t('createdAt'),
-          cell: (info) => format.dateTime(new Date(info.getValue()), 'long'),
+          cell: (info) => format(info.getValue(), 'long'),
         }),
         columnHelper.accessor('current', {
           id: 'currentBadge',

@@ -1,4 +1,5 @@
 // User entity public API
+export { useTimePreference } from './api/time-mode'
 export {
   useCurrentUser,
   useDeleteAvatar,

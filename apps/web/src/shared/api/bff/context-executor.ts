@@ -57,6 +57,12 @@ export type ContextOperation<T> = ContextOperationBase &
   )
 
 export interface ContextExecutorDeps extends EnsureFreshSessionDeps {
+  checkAccess?: (
+    token: string,
+    source: Headers,
+    binding: Record<string, string>,
+    signal: AbortSignal
+  ) => Promise<void>
   webContext?: ProductWebContext
   bindingVersion?: 1 | 2
   readSessionId: () => Promise<string | undefined>
@@ -104,14 +110,16 @@ export async function executeContextOperation<T>(
       const session = await freshContextSession(captured, deps)
       signal.throwIfAborted()
       const headers = forwardRequestHeaders(input.headers, session.accessToken)
-      for (const [name, value] of Object.entries(
-        browserSessionHeaders(
-          input.headers,
-          deps.webContext?.audience ?? session.audience ?? 'product',
-          session
-        )
-      ))
-        headers.set(name, value)
+      const bindingHeaders = browserSessionHeaders(
+        input.headers,
+        deps.webContext?.audience ?? session.audience ?? 'product',
+        session
+      )
+      if (deps.checkAccess) {
+        await deps.checkAccess(session.accessToken, input.headers, bindingHeaders, signal)
+        signal.throwIfAborted()
+      }
+      for (const [name, value] of Object.entries(bindingHeaders)) headers.set(name, value)
       if (deps.webContext) {
         for (const [key, value] of frontendApiHeaders(deps.webContext)) headers.set(key, value)
       }

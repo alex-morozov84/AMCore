@@ -1,7 +1,7 @@
 # Account menu, profile and avatar
 
 The product shell shows the signed-in person in the header: a menu with their avatar and name
-(email when there is no name), a **Profile** item that opens a dialog, and **Log out**. The profile
+(email when there is no name), a **Profile** item that opens a dialog, **Account time** and **Log out**. The profile
 dialog shows name and email read-only and lets the person upload, replace or remove a photo. Every
 block is built from a public headless operation, so a downstream can move, restyle or replace it.
 
@@ -61,6 +61,28 @@ browser limits and a replacement view. Calling the hook directly skips image pre
 To move it (for example into your own sidebar footer or shell), render `<AccountMenu />` elsewhere. To restyle it, edit the
 JSX; it uses shared primitives and semantic tokens. To replace it, build your own UI over
 `useCurrentUser` and `useAvatarEditor` and pass it to `headerEnd`, or drop the slot.
+
+To move just the time choice in product administration, keep `ProductAdminHeader`
+and its staff security and logout options. Move `<TimeMenu />` from `AccountMenu`
+into another dropdown's content under the same `PortalTime`. Both time components
+come from `@/features/time-mode`. If the portal should retain the original placement,
+make the slot conditional in the shared menu and select it in `ProductAdminHeader`.
+
+For a settings page or sidebar, build your own radio group with `useTimeZone()`
+from `@/shared/lib/console-time-zone`. Read `mode` when `ready`. Disable changes
+when `setMode` is absent and local time when `browserZone` is missing.
+Call `setMode?.('utc', onSaved)` or `setMode?.('local', onSaved)` from the choice
+handler. `onSaved: () => void` runs after confirmation. Show the selected option
+only when ready. Keep UTC available when device zone detection fails and `setMode`
+is available. Announce `saving`, offer `refresh?.()` for `failed`, `unknown` or
+`unavailable` and ask for a reload on `changed`. Keep `timeMode` messages available.
+The shell checks the device zone on focus and return to a visible tab. The menu
+also calls `syncZone?.()` when opened.
+
+If you replace the shell, keep `PortalTime` inside the signed-in session and Query
+providers. Check this especially when supplying a custom portal `headerEnd` without
+`sessionLoginHref`. [New columns](../frontend/shared-ui-and-shadcn.md#timestamps)
+inherit the choice independently of where you place the control.
 
 ### Executed custom-UI example
 

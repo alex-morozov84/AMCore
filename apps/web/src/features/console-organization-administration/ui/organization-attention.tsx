@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useFormatter, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import type { ProductAccessBootstrap } from '@amcore/shared'
 import { useQuery } from '@tanstack/react-query'
 
@@ -13,12 +13,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Empty, EmptyTitle } from '@/shared/ui/empty'
 import { PaginationButtons } from '@/shared/ui/pagination'
 import { RouteProgressLink } from '@/shared/ui/route-progress-link'
+import { useInstantText } from '@/shared/ui/timestamp'
 
 import { AdministrationSession } from './administration-session'
 
 function BoundAttention({ admission }: { admission: ProductAccessBootstrap }) {
   const t = useTranslations('console.organizationAdministration')
-  const format = useFormatter()
+  const format = useInstantText()
   const [page, setPage] = useState(1)
   const query = useQuery<Awaited<ReturnType<typeof administrationClient.attention>>>({
     queryKey: ['organization-attention', admission.binding, page],
@@ -42,7 +43,7 @@ function BoundAttention({ admission }: { admission: ProductAccessBootstrap }) {
               ? t('attentionRefreshing')
               : query.dataUpdatedAt > 0 &&
                 t('attentionCheckedAt', {
-                  time: format.dateTime(query.dataUpdatedAt, {
+                  time: format(query.dataUpdatedAt, {
                     hour: '2-digit',
                     minute: '2-digit',
                     second: '2-digit',

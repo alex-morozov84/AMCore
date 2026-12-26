@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { useFormatter, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import type { ProvisioningProgress } from '@amcore/shared'
 
 import { Alert, AlertDescription } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { useInstantText } from '@/shared/ui/timestamp'
 
 import { ProvisioningActions } from './provisioning-actions'
 import type { ProvisioningFlow } from './provisioning-wizard'
@@ -21,7 +22,7 @@ export function ProvisioningOutcome({
 }) {
   const t = useTranslations('console.organizationProvisioning')
   const admin = useTranslations('console.organizationAdministration')
-  const format = useFormatter()
+  const format = useInstantText()
   const [checkedAt, setCheckedAt] = useState<number>()
   const awaiting = status.available && status.state === 'awaiting'
   const completed = status.available && status.state === 'completed'
@@ -104,7 +105,7 @@ export function ProvisioningOutcome({
                           : 'refreshMissing'
                 )}{' '}
                 {admin('checkedAt', {
-                  time: format.dateTime(new Date(flow.status.dataUpdatedAt), {
+                  time: format(flow.status.dataUpdatedAt, {
                     hour: '2-digit',
                     minute: '2-digit',
                     second: '2-digit',
