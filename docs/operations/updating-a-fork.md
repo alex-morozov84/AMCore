@@ -380,7 +380,7 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    - Verify access and routes beyond the compared product-admin paths. Even current edge files can omit a lost page.
      Save stale-map failures before [regenerating in the product](../product-admin/placement-and-sessions.md#configure-or-move-the-administration-area).
    - Review exact direct requirements by manifest and section. Types cannot replace runtime packages. Check imports, versions and the resolved graph.
-   - Inspect incoming tests, helpers and assertions. Review changed or lost groups even if every case has [valid replacements](ci-security.md#replace-a-mandatory-browser-case-in-a-fork).
+   - Compare incoming cases and assertions in each differing spec with the release, even if you kept the old file. Inspect helpers too. Review changed or lost groups even if every case has [valid replacements](ci-security.md#replace-a-mandatory-browser-case-in-a-fork).
      Verify skips (e.g. `requires:multiple-locales` only with one language), execution by ID and inherited exceptions against committed history. Provide separate runtime proof for `heavy-off`.
 
 4. **After edits**, refresh `R` and repeat from the two restore commands. Reinstall for changed dependencies and rebuild affected shared output.

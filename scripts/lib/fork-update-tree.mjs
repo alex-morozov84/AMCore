@@ -67,9 +67,7 @@ export function compareEntries(inputs, report) {
     const expected = p === b ? u : p
     if (r === undefined && (both ? p !== undefined && u !== undefined : expected !== undefined))
       report(2, `Missing ${key}`)
-    else if (key.startsWith('/') && p && u && r) {
-      if (both || r !== expected) report(1, `Check product and release edits to ${key}`)
-    } else if (both || r !== expected) {
+    else if (both || r !== expected) {
       const actual = r === undefined ? 'deleted' : r === p ? 'product' : r === u ? 'release' : 'new'
       const side = p === u ? 'both agree' : p === b ? 'release' : 'product'
       report(1, `${key} — ${both ? 'both changed' : side}, got ${actual}`)

@@ -28,6 +28,8 @@ export function checkOwners([b, p, u, r], root, base, report) {
   if (groups.web !== 'runtime') report(1, `${mode} has no runtime proof. Run browser checks.`)
   const incoming = changes(b.files, u.files, 'Incoming tests')
   const changed = changes(p.files, r.files, 'Product changes')
+  const adapted = incoming.filter((f) => r.files.has(f) && r.files.get(f) !== u.files.get(f))
+  if (adapted.length) report(1, `Check release cases in ${adapted.join('\n')}`)
   const head = git('.', 'rev-parse', 'HEAD')
   const source = { base, head, checkout: head }
   const additions = changed.filter((file) => !p.files.has(file))

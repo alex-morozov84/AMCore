@@ -62,11 +62,8 @@ test('a known case cannot acquire a foreign fixture or silently close a group', 
   write(`${config}/admin-console.json`, JSON.stringify(settings))
   write('scripts/product-admin-e2e-plan.mjs', 'export const productAdminE2ePlans={}')
   const lane = 'configured-standard'
-  const summary = item(
-    'summary',
-    'requires:console-summary',
-    'e2e/real-stack/admin-overview.spec.ts'
-  )
+  const overview = 'e2e/real-stack/admin-overview.spec.ts'
+  const summary = item('summary', 'requires:console-summary', overview)
   const baseline = {
     run: 'run',
     source: 'source',
@@ -99,24 +96,28 @@ test('a known case cannot acquire a foreign fixture or silently close a group', 
   assert.match((await check()).at(-1)[1], /Missing browser replacement successor/)
   const file = 'apps/web/e2e/unknown/new.spec.ts'
   const empty = { files: new Map(), mode: 'heavy-off' }
-  const added = { files: new Map([[file, '100644 blob']]) }
-  const run = (r, base = empty) =>
-    checkOwners([base, base, added, r], root, git('.', 'rev-parse', 'HEAD'), report)
+  const spec = (path, blob = '100644 blob') => ({ ...empty, files: new Map([[path, blob]]) })
+  const run = (r, base = empty, release = spec(file)) =>
+    checkOwners([base, base, release, r], root, git('.', 'rev-parse', 'HEAD'), report)
   run(empty)
   assert.match(reports[0][1], /no runtime/)
   assert.deepEqual(reports.pop(), [2, `Missing incoming spec ${file}`])
   const moved = `${real}/a.spec.ts`
-  const copy = { ...empty, files: new Map([[moved, '100644 blob']]) }
+  const copy = spec(moved)
   write(moved, '')
   assert.deepEqual(run(copy), [moved])
   assert.equal(reports.pop()[0], 1)
   run(copy, copy)
   assert.equal(reports.pop()[0], 2)
-  run(empty, { ...empty, files: new Map([[file, '100644 old']]) })
+  run(empty, spec(file, '100644 old'))
   assert.equal(reports.pop()[0], 1)
+  for (const product of [copy, empty]) {
+    run(copy, product, spec(moved, '100644 incoming'))
+    assert.deepEqual(reports.pop(), [1, `Check release cases in ${moved}`])
+  }
   mkdirSync(join(root, 'apps/web/e2e/unknown'))
   write(file, '')
-  run(added)
+  run(spec(file))
   assert.equal(reports.at(-1)[0], 2)
   assert.match(reports.pop()[1], /No configured/)
 })
