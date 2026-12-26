@@ -54,6 +54,8 @@ export {
   stepUpSchema,
   // Locale contract
   supportedLocaleSchema,
+  type TimeMode,
+  timeModeSchema,
   timezoneSchema,
   type UpdateProfileInput,
   updateProfileSchema,

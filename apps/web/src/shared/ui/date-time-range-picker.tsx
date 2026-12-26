@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import type { DateRange } from 'react-day-picker'
+import { type DateRange, TZDate } from 'react-day-picker'
 import { coerceSupportedLocale } from '@amcore/shared'
 import { CalendarDays, Clock3 } from 'lucide-react'
 
 import { calendarLocales } from '@/shared/lib/calendar-locales'
+import { useTimeZone } from '@/shared/lib/console-time-zone'
 import { Button } from '@/shared/ui/button'
 import { Calendar } from '@/shared/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover'
@@ -49,20 +50,29 @@ export function DateTimeRangePicker({
 }: DateTimeRangePickerProps) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<DateRange | undefined>()
-  const selected = draft ?? { from: fromDate, to: toDate }
+  const [draftZone, setDraftZone] = useState(timeZone)
+  const review = !!draft?.from && draftZone !== timeZone
+  const day = review ? new TZDate(draft!.from!, draftZone) : null
+  const selected = day
+    ? { from: new TZDate(day.getFullYear(), day.getMonth(), day.getDate(), timeZone) }
+    : (draft ?? { from: fromDate, to: toDate })
   const dateFormat = new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
     timeZone,
   })
+  const { hydrated } = useTimeZone()
+  const display = (date: Date) =>
+    hydrated ? dateFormat.format(date) : date.toISOString().slice(0, 10)
   const dates = [
-    fromDate && `${dateFormat.format(fromDate)}, ${fromTime}`,
-    toDate && `${dateFormat.format(toDate)}, ${toTime}`,
+    fromDate && `${display(fromDate)}, ${fromTime}`,
+    toDate && `${display(toDate)}, ${toTime}`,
   ].filter((date): date is string => !!date)
 
   function selectDates(range: DateRange) {
     if (!range.from || !range.to) {
+      setDraftZone(timeZone)
       setDraft(range)
       return
     }
@@ -104,7 +114,9 @@ export function DateTimeRangePicker({
             locale={calendarLocales[coerceSupportedLocale(locale)]}
             selected={selected}
             onSelect={selectDates}
-            defaultMonth={fromDate}
+            key={timeZone}
+            today={latestDate}
+            defaultMonth={selected.from}
             disabled={latestDate ? { after: latestDate } : undefined}
             numberOfMonths={2}
             captionLayout="dropdown"
@@ -114,6 +126,7 @@ export function DateTimeRangePicker({
             }}
           />
           <p role="status" className="min-h-7 px-3 pb-3 text-xs text-muted-foreground">
+            {review && draftZone + labels.rangeSeparator + timeZone + ' '}
             {draft?.from && !draft.to ? labels.chooseEndDate : null}
           </p>
           <div className="grid gap-3 border-t border-border p-3 sm:grid-cols-2">

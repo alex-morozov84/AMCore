@@ -52,6 +52,7 @@
 - Adding local or URL-backed search →
   [Frontend search](./search/README.md)
 - Adding copy, a locale, or an error message → [i18n and error localization](./i18n-and-errors.md)
+- Displaying or entering an instant → [Account time](shared-ui-and-shadcn.md#timestamps)
 - Reusing or adding a shared UI primitive → [Shared UI and shadcn](./shared-ui-and-shadcn.md)
 - Writing or reviewing a `shared/ui`/feature-flow story → [Storybook](./storybook.md)
 - Wondering whether an import or a colour is allowed → [Boundaries & guardrails](./fsd-boundaries-and-guardrails.md)

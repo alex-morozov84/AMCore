@@ -1,4 +1,4 @@
-import { useFormatter, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import type { MemberKeyList } from '@amcore/shared'
 import { Ban, Clock3, KeyRound } from 'lucide-react'
 
@@ -7,6 +7,7 @@ import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/shared/ui/empty'
+import { useInstantText } from '@/shared/ui/timestamp'
 
 const STATUS_VIEW = {
   unexpired: {
@@ -38,11 +39,9 @@ export function MemberKeyListView({
   onRevoke: (id: string, name: string) => void
 }) {
   const t = useTranslations('memberApiKeys')
-  const f = useFormatter()
+  const f = useInstantText()
   const date = (value: string | null) =>
-    value
-      ? f.dateTime(new Date(value), { dateStyle: 'medium', timeStyle: 'short' })
-      : t('notRecorded')
+    value ? f(value, { dateStyle: 'medium', timeStyle: 'short' }) : t('notRecorded')
   return (
     <>
       {!data.data.length && (

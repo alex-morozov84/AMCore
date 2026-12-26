@@ -61,6 +61,7 @@ describe('AuthController', () => {
     avatarGeneration: 0,
     phone: null,
     locale: 'ru',
+    displayTimeInUtc: false,
     timezone: 'Europe/Moscow',
     createdAt: new Date('2025-01-01'),
     updatedAt: new Date('2025-01-01'),

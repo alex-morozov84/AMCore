@@ -6,6 +6,7 @@ import { LogOut, Shield, UserRound } from 'lucide-react'
 
 import { useCurrentUser, UserAvatar } from '@/entities/user'
 import { useLogout } from '@/features/auth-logout'
+import { TimeMenu } from '@/features/time-mode'
 import type { AuthActionBase } from '@/shared/api/auth-api'
 import { Button } from '@/shared/ui/button'
 import {
@@ -67,7 +68,7 @@ export function AccountMenu({
           <UserAvatar name={user.name} avatarUrl={user.avatarUrl} size="sm" decorative />
           <span className="hidden w-36 truncate text-left text-sm sm:inline-block">{label}</span>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)]">
           <DropdownMenuGroup>
             <DropdownMenuLabel className="flex flex-col gap-0.5">
               <span className="truncate text-sm font-medium text-foreground">{label}</span>
@@ -83,6 +84,7 @@ export function AccountMenu({
             <Shield className="size-4" />
             {t('securityLink')}
           </DropdownMenuItem>
+          <TimeMenu />
           <DropdownMenuItem
             onClick={() => logout.mutate(data?.contextSession)}
             disabled={logout.isPending}

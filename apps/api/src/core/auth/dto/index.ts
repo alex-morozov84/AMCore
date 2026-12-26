@@ -18,6 +18,7 @@ import {
   signupPolicyResponseSchema,
   stepUpPendingSchema,
   stepUpSchema,
+  timeModeSchema,
   updateProfileSchema,
   verifyEmailSchema,
 } from '@amcore/shared'
@@ -28,6 +29,7 @@ import { createSchemaDto } from '../../../common/schemas/schema-dto.js'
 export class RegisterDto extends createSchemaDto(registerSchema) {}
 export class LoginDto extends createSchemaDto(loginSchema) {}
 export class OAuthExchangeDto extends createSchemaDto(oauthExchangeRequestSchema) {}
+export class TimeModeDto extends createSchemaDto(timeModeSchema) {}
 export class UpdateProfileDto extends createSchemaDto(updateProfileSchema) {}
 export class ChangePasswordDto extends createSchemaDto(changePasswordSchema) {}
 export class ForgotPasswordDto extends createSchemaDto(forgotPasswordSchema) {}

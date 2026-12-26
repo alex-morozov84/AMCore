@@ -4,10 +4,12 @@ import { z } from 'zod'
 
 import { fetchBackendResponse } from '@/shared/api/backend-transport'
 
+import { ContextRequestError } from './context-errors'
 import { type ContextExecutorDeps, executeContextOperation } from './context-executor'
 import { contextSessionBinding } from './context-session'
 import { FakeVaultStore, freshRefresh, makeEntry } from './test-fakes.testkit'
 import { SimpleLock } from './test-lock-fakes'
+import { timeModeRoute } from './time-mode'
 
 vi.mock('server-only', () => ({}))
 vi.mock('@/shared/api/backend-transport', () => ({
@@ -60,6 +62,62 @@ const operation = {
 }
 
 describe('typed context executor', () => {
+  it('rejects malformed or cross-origin preferences before session work and preserves access limits', async () => {
+    const { deps, expected } = fixture()
+    const origin = 'https://app.test'
+    const patch = (from: string, value: unknown) =>
+      timeModeRoute(
+        new Request(origin + '/api/time-mode', {
+          method: 'PATCH',
+          headers: boundHeaders({
+            origin: from,
+            'content-type': 'application/json',
+            'x-amcore-context-session': expected,
+          }),
+          body: JSON.stringify(value),
+        }),
+        deps,
+        origin
+      )
+    const valid = { mode: 'local' }
+    expect((await patch('https://other.test', valid)).status).toBe(403)
+    expect((await patch(origin, { ...valid, userId: 'other' })).status).toBe(400)
+    expect(deps.readSessionId).not.toHaveBeenCalled()
+    deps.checkAccess = vi
+      .fn()
+      .mockRejectedValueOnce(new ContextRequestError(403, 'FORBIDDEN'))
+      .mockRejectedValueOnce(new ContextRequestError(429, 'SERVICE_UNAVAILABLE', 42))
+    expect((await patch(origin, valid)).status).toBe(403)
+    const limited = await patch(origin, valid)
+    expect(limited.status).toBe(429)
+    expect(limited.headers.get('retry-after')).toBe('42')
+    expect(deps.fetch).not.toHaveBeenCalled()
+  })
+
+  it('rejects a time change after the cookie switched sessions', async () => {
+    const { deps, entry, expected } = fixture()
+    const origin = 'https://app.test'
+    const patch = (binding: string) =>
+      timeModeRoute(
+        new Request(origin + '/api/time-mode', {
+          method: 'PATCH',
+          headers: boundHeaders({
+            origin,
+            'content-type': 'application/json',
+            'x-amcore-context-session': binding,
+          }),
+          body: JSON.stringify({ mode: 'utc' }),
+        }),
+        deps,
+        origin
+      )
+    expect((await patch(contextSessionBinding('old-session', entry))).status).toBe(409)
+    expect(deps.fetch).not.toHaveBeenCalled()
+    vi.mocked(deps.fetch).mockResolvedValueOnce(Response.json({ mode: 'utc' }))
+    expect((await patch(expected)).status).toBe(200)
+    expect(deps.fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('checks a fresh captured entry once and repeats the primary check on the next request', async () => {
     const { deps, expected } = fixture()
     deps.fetch = vi

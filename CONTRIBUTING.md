@@ -158,6 +158,9 @@ Pure schema/lib contract tests for `packages/shared` live beside their source
 
 ### Web-specific test commands
 
+For [instant display and input](docs/frontend/shared-ui-and-shadcn.md#timestamps),
+check both account modes across a day boundary and preserve the screen format.
+
 | Command                                       | Description                                                                                                                                                        |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `pnpm --filter web test`                      | All unit/component/integration tests (mocked infra)                                                                                                                |

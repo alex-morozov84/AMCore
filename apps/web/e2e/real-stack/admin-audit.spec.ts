@@ -152,6 +152,16 @@ test('Audit event and name journeys keep filters useful', async ({ page }) => {
   await expect(row).toBeVisible()
   await page.getByRole('link', { name: messages.console.audit.clear }).click()
   await expect(page).toHaveURL((url) => url.pathname === consolePath('/audit') && !url.search)
+  const zone = page.getByRole('button').filter({ hasText: messages.console.superAdminRole })
+  const chooseZone = async (index: number) => {
+    await zone.click()
+    const option = page.getByRole('menuitemradio').nth(index)
+    await expect(option).toBeEnabled()
+    await option.click()
+    await expect(option).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('Escape')
+  }
+  await chooseZone(1)
   await page.getByRole('button', { name: messages.console.audit.recentDay }).click()
   await expect(page.getByText(messages.console.audit.rangePending, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: messages.console.audit.chooseDates }).click()
@@ -196,17 +206,8 @@ test('Audit event and name journeys keep filters useful', async ({ page }) => {
   await page.getByRole('button', { name: messages.console.audit.apply }).click()
   await expect(page).toHaveURL(/from=/)
   const utcBounds = new URL(page.url()).searchParams
-  const zone = page.getByRole('combobox', { name: messages.console.timeZone.label })
-  await zone.click()
-  await page
-    .getByRole('option', {
-      name: translate('console.timeZone.localOption', {
-        zone: 'Europe/Moscow',
-        offset: 'UTC+03:00',
-      }),
-    })
-    .click()
-  await expect(zone).toContainText(translate('console.timeZone.display', { zone: 'UTC+03:00' }))
+  await chooseZone(0)
+  await expect(zone).toContainText(translate('timeMode.offset', { offset: 'UTC+03:00' }))
   await page.getByRole('button', { name: messages.console.audit.apply }).click()
   await expect(page).toHaveURL(/from=/)
   const localBounds = new URL(page.url()).searchParams

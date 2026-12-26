@@ -423,6 +423,15 @@ self-check endpoint). Updating the profile is Bearer-only — see below.
 
 ---
 
+## Account time
+
+Use a user bearer token with `GET /api/v1/auth/me/time-mode` or `PATCH /api/v1/auth/me/time-mode`.
+Both return `{"mode":"local"}` or `{"mode":"utc"}`. Send exactly one of these
+objects to PATCH. Local follows the viewing device. Existing and new accounts
+start in local mode. The choice leaves the profile's `timezone` and stored instants
+unchanged. API keys cannot use these endpoints or update the profile via
+[PATCH /auth/me](#updating-the-current-user).
+
 ## Updating the current user
 
 **Endpoint:** `PATCH /api/v1/auth/me` (Bearer JWT only)

@@ -1,4 +1,22 @@
 {
+  "timeMode": {
+    "title": "Account time",
+    "local": "Device local time",
+    "utc": "UTC",
+    "offset": "Local · {offset}",
+    "zone": "{zone} · {offset}",
+    "loading": "Loading time setting…",
+    "saving": "Saving…",
+    "saved": "Time preference saved",
+    "failed": "Could not save. Check the setting and try again.",
+    "unknown": "No confirmation. Check the current setting.",
+    "unavailable": "Could not refresh the time setting.",
+    "changed": "Session changed. Reload this page.",
+    "check": "Check setting",
+    "retryAt": "Try again after {time}.",
+    "enterUtc": "Enter in UTC",
+    "review": "Check the time zone and enter the time again."
+  },
   "productAdmin": {
     "visitSite": "Go to website",
     "unavailableTitle": "Page unavailable",
@@ -208,6 +226,8 @@
     "invalid": "This value is not valid."
   },
   "common": {
+    "timeFallback": "Times temporarily use UTC. Reload the page to check your setting again.",
+    "invalidTime": "Time unavailable",
     "files": {
       "units": { "bytes": "B", "kb": "kB", "mb": "MB", "gb": "GB", "tb": "TB" },
       "maximum": "Up to {size} per file",

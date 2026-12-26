@@ -14,10 +14,14 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- [Account time](docs/operations-console/README.md#display-time-zone) defaults to device local time across the portal, administration and Console. Select UTC again if you used the old browser setting. Apply the user time mode migration before deploying the API, then deploy web. Retain the column on application rollback.
+
 - Product updates include a [local check before building](docs/operations/updating-a-fork.md#check-for-losses-during-an-update) for missing admin routes, direct dependencies and browser cases.
 - The included team process explains how to [transfer the next action](docs/contributing/team-workflow.md#transfer-the-next-action), including a review refusal when the reviewer cannot write to the task register.
 
 ### Fixed
+
+- Direct links to Organizations and My API keys on a separate administration host keep the active menu item through hydration.
 
 - A managed local stand or preview can finish its current Docker build during a normal stop. Stand recovery applies a saved build result to the [shared queue](docs/operations/local-resources.md#recover-after-an-interruption). Managed startup no longer triggers an untracked build for a missing image.
 

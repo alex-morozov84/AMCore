@@ -443,6 +443,13 @@ revocation features.
 
 ### Personal data and session changes
 
+Account time uses `useTimePreference` in `entities/account-time`. The query belongs to
+the current session and surface. The product and Console adapters validate the
+captured session and require the expected origin for writes. Console also checks access.
+Only a verified ready invitation inspection supplies the separate context header
+for this read. Keep its flow binding intact. Use the [shared display and input
+helpers](shared-ui-and-shadcn.md#timestamps) inside the shell.
+
 Own sessions, notification feeds/counts/preferences and AI reads use keys under
 `['personal', contextSession, userId, ...resourceInputs]`. `contextSession` is a
 non-secret server binding, not an access token. A user ID alone cannot distinguish

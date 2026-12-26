@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import type { UserResponse } from '@amcore/shared'
 import { ShieldCheckIcon } from 'lucide-react'
 
-import { ConsoleTimeZoneProvider } from '@/shared/lib/console-time-zone'
+import { AccountTime } from '@/entities/account-time'
 import {
   Sidebar,
   SidebarContent,
@@ -21,7 +21,6 @@ import {
 import { ConsoleBreadcrumb } from './ConsoleBreadcrumb'
 import { ConsoleLocaleSwitcher } from './ConsoleLocaleSwitcher'
 import { ConsoleNavigation } from './ConsoleNavigation'
-import { ConsoleTimeZoneSwitcher } from './ConsoleTimeZoneSwitcher'
 import { ConsoleUserBadge } from './ConsoleUserBadge'
 
 interface ConsoleShellProps {
@@ -42,7 +41,10 @@ export function ConsoleShell({
   const t = useTranslations('console')
 
   return (
-    <ConsoleTimeZoneProvider>
+    <AccountTime
+      source="console"
+      owner={user && logoutIntent ? { userId: user.id, contextSession: logoutIntent } : null}
+    >
       <SidebarProvider
         defaultOpen={defaultSidebarOpen}
         className="[--selection:var(--console-accent)] [--selection-foreground:var(--console-accent-foreground)]"
@@ -83,7 +85,6 @@ export function ConsoleShell({
               </div>
             </div>
             <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-              <ConsoleTimeZoneSwitcher />
               <ConsoleLocaleSwitcher />
               <ConsoleUserBadge user={user} logoutIntent={logoutIntent} />
             </div>
@@ -91,6 +92,6 @@ export function ConsoleShell({
           <div className="w-full p-4 sm:p-6">{children}</div>
         </SidebarInset>
       </SidebarProvider>
-    </ConsoleTimeZoneProvider>
+    </AccountTime>
   )
 }

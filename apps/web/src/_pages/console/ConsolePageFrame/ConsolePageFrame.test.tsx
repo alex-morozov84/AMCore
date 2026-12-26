@@ -54,7 +54,7 @@ describe('ConsolePageFrame', () => {
       fallback: <div>Loading</div>,
     })
 
-    expect(frame.props.namespaces).toEqual(['accountMfa'])
+    expect(frame.props.namespaces).toEqual(['accountMfa', 'timeMode'])
     expect(frame.props.children.props.defaultSidebarOpen).toBe(false)
   })
 })

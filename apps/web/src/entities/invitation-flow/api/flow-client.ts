@@ -1,4 +1,5 @@
 import {
+  contextSessionBindingSchema,
   type InvitationFlowAccept,
   invitationFlowAcceptResponseSchema,
   invitationFlowAcceptSchema,
@@ -38,9 +39,20 @@ export const invitationFlowClient = {
       .parse(await apiClient.get(path(flowId, 'context'), { signal }))
   },
   async inspect(flowId: string, signal: AbortSignal) {
-    return invitationFlowInspectResponseSchema
+    let contextSession: string | undefined
+    const response = invitationFlowInspectResponseSchema
       .or(invitationFlowPendingResponseSchema)
-      .parse(await apiClient.get(path(flowId, 'inspect'), { signal }))
+      .parse(
+        await apiClient.get(path(flowId, 'inspect'), {
+          signal,
+          onResponseHeaders(headers) {
+            contextSession = contextSessionBindingSchema.safeParse(
+              headers.get('x-amcore-context-session')
+            ).data
+          },
+        })
+      )
+    return { ...response, ...(contextSession ? { contextSession } : {}) }
   },
   async login(input: InvitationFlowLogin, signal: AbortSignal) {
     const parsed = invitationFlowLoginSchema.parse(input)

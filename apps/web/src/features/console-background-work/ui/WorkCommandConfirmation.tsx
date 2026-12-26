@@ -11,8 +11,8 @@ import {
 import { z } from 'zod'
 
 import { useLocalizedForm } from '@/shared/hooks'
-import { useConsoleTimeZone } from '@/shared/lib/console-time-zone'
 import { formatInputInstant, parseInputInstant } from '@/shared/lib/console-time-zone/input'
+import { useInputZone } from '@/shared/lib/console-time-zone/use-input-zone'
 import { ApiErrorAlert } from '@/shared/ui/api-error-alert'
 import { Button } from '@/shared/ui/button'
 import { CopyConsoleId } from '@/shared/ui/console-detail/CopyConsoleId'
@@ -61,8 +61,9 @@ export function WorkCommandConfirmation({
   finalFocus: ComponentProps<typeof DialogContent>['finalFocus']
 }) {
   const locale = useLocale()
-  const currentZone = useConsoleTimeZone()
-  const [inputZone] = useState(() => ({ mode: currentZone.mode, zone: currentZone.zone }))
+  const [previous, setPrevious] = useState('')
+  const inputZone = useInputZone(true)
+  const time = useTranslations('timeMode')
   const t = useTranslations('console.backgroundWork.control')
   const common = useTranslations('common')
   const form = useLocalizedForm<z.infer<typeof reasonSchema>>(reasonSchema, {
@@ -81,6 +82,14 @@ export function WorkCommandConfirmation({
         : {}),
     },
   })
+  function switchToUtc() {
+    const value = form.getValues('cutoff')
+    if (value && !z.iso.datetime().safeParse(value).success) {
+      setPrevious(value + ' ' + inputZone.zone)
+      form.setValue('cutoff', '')
+    }
+    inputZone.enterUtc()
+  }
   return (
     <Dialog
       open={open}
@@ -165,11 +174,28 @@ export function WorkCommandConfirmation({
         </Disclosure>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit(({ reason, cutoff }) => onConfirm(reason, cutoff))}
+            onSubmit={form.handleSubmit(({ reason, cutoff }) => {
+              if (operation !== 'cleanup' || inputZone.check()) onConfirm(reason, cutoff)
+            })}
             noValidate
             className="space-y-4"
           >
-            <fieldset disabled={pending || !!result} className="space-y-4">
+            {operation === 'cleanup' && inputZone.changed && (
+              <div role="alert">
+                {time('review')} {inputZone.zone}
+                <Button type="button" onClick={switchToUtc}>
+                  {time('enterUtc')}
+                </Button>
+              </div>
+            )}
+            <fieldset
+              disabled={
+                pending ||
+                !!result ||
+                (operation === 'cleanup' && (!inputZone.ready || inputZone.changed))
+              }
+              className="space-y-4"
+            >
               {!!targets.length && (
                 <ul className="space-y-3 text-sm">
                   {targets.map((row) => (
@@ -197,7 +223,9 @@ export function WorkCommandConfirmation({
                     render={({ field }) => (
                       <FormItem>
                         <div className="flex items-center gap-1.5">
-                          <FormLabel>{t('cutoff', { zone: inputZone.zone })}</FormLabel>
+                          <FormLabel>
+                            {t('cutoff', { zone: inputZone.changed ? 'UTC' : inputZone.zone })}
+                          </FormLabel>
                           <InfoTooltip label={t('cutoffHelp')} />
                         </div>
                         <FormControl>
@@ -208,18 +236,33 @@ export function WorkCommandConfirmation({
                             lang={locale}
                             value={
                               field.value && z.iso.datetime().safeParse(field.value).success
-                                ? formatInputInstant(field.value, inputZone.mode)
+                                ? formatInputInstant(
+                                    field.value,
+                                    inputZone.changed ? 'utc' : inputZone.mode
+                                  )
                                 : (field.value ?? '')
                             }
                             onChange={(event) =>
                               field.onChange(
-                                parseInputInstant(event.target.value, inputZone.mode) ??
-                                  event.target.value
+                                (inputZone.check()
+                                  ? parseInputInstant(event.target.value, inputZone.mode)
+                                  : null) ?? event.target.value
                               )
                             }
                           />
                         </FormControl>
                         <FormMessage />
+                        {previous && (
+                          <p>
+                            {previous} {time('review')}
+                          </p>
+                        )}
+                        {inputZone.mode === 'local' &&
+                          !z.iso.datetime().safeParse(field.value).success && (
+                            <Button type="button" onClick={switchToUtc}>
+                              {time('enterUtc')}
+                            </Button>
+                          )}
                       </FormItem>
                     )}
                   />

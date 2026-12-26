@@ -40,6 +40,23 @@ async function ruleIds(code: string, filePath: string) {
 }
 
 describe('custom ESLint guards fire on the defect they exist for', () => {
+  it('keeps instant formatting in the shared adapter without blocking numeric formats', async () => {
+    const code =
+      'f.dateTime(d); Intl.DateTimeFormat(); new Intl.DateTimeFormat(); d.toLocaleDateString(); d.toLocaleTimeString(); new Date().toLocaleString();'
+    const hits = async (text: string, path: string) =>
+      (await lint(text, path)).filter((m) => m.message.includes('useInstantText'))
+    expect(await hits(code, 'src/guard-fixture.ts')).toHaveLength(6)
+    expect(await hits('n.toLocaleString(); d.toISOString()', 'src/guard-fixture.ts')).toHaveLength(
+      0
+    )
+    // Lint fixtures prefix file names, so check the exact adapter exception in the policy.
+    const block = config.find((item) => item.name === 'project/message-boundary-runtime-time')
+    expect(block?.ignores).toContain('src/shared/lib/format-console-date-time.ts')
+    expect(await hits(code, 'src/shared/lib/another.ts')).toHaveLength(6)
+    expect(await ruleIds('z.config({})', 'src/shared/ui/calendar.tsx')).toContain(
+      'no-restricted-syntax'
+    )
+  })
   it('bans a global Zod locale in application code', async () => {
     const messages = await lint(
       `import { z } from 'zod'\nexport function boom() { z.config(z.locales.ru()) }\n`,

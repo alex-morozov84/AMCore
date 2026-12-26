@@ -9,6 +9,9 @@ Read PROJECT_CONTEXT.md and applicable checkout instructions. For screen changes
 label or isolated spacing fix, apply [amcore-ui-design](../amcore-ui-design/SKILL.md)
 before development and before showing the result.
 
+Before displaying or editing instants, read [Account time](../../../docs/frontend/shared-ui-and-shadcn.md#timestamps).
+Separate calendar values from instants and verify the same instant across account modes.
+
 When replacing a fork's portal home page, check the [passkey setup suggestion](../../../docs/auth/passkeys.md#keep-the-setup-suggestion-on-your-home-page).
 Place it after session admission and verify enabled and disabled behavior if the fork uses it.
 

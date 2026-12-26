@@ -160,7 +160,7 @@ can be recorded. A read failure of this page shows an error, never an empty
 list.
 
 Each job's schedule time zone is the one the worker's process uses (GeoIP is
-always UTC). The header's **Time** selector changes only how dates on this page
+always UTC). The [account time choice](README.md#display-time-zone) changes only how dates on this page
 are displayed.
 
 ## For developers
