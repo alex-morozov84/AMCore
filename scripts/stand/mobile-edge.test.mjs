@@ -19,7 +19,7 @@ test('one TLS listener pins the web site to SNI and Host and preserves separate 
   const settings = {
     locales: { enabled: ['en', 'ru'] },
     'admin-console': { mode: 'host', alias: 'ops' },
-    'product-admin': { mode: 'host', alias: 'staff' },
+    'product-admin': { mode: 'host', alias: 'users' },
   }
   for (const key of ['product', 'staff', 'console']) {
     const url = new URL(`https://${key}.local:8443`)
@@ -96,7 +96,8 @@ test('one TLS listener pins the web site to SNI and Host and preserves separate 
     })
   for (const [name, path] of [
     ['staff.local', '/api/product-admin/auth/login'],
-    ['console.local', '/api/console/access'],
+    ['console.local', '/api/access'],
+    ['console.local', '/ru/users'],
     ['product.local', '/ru/login'],
   ]) {
     const res = await call(name, path)
@@ -121,8 +122,7 @@ test('one TLS listener pins the web site to SNI and Host and preserves separate 
   assert.equal((await call('staff.local', '/api/v1/storage/public')).statusCode, 404)
   assert.equal((await call('staff.local', '/api/console/access')).statusCode, 404)
   assert.equal(
-    (await call('console.local', '/api/console/access', undefined, 'https://staff.local:8443'))
-      .statusCode,
+    (await call('console.local', '/api/access', undefined, 'https://staff.local:8443')).statusCode,
     404
   )
   assert.equal(received.length, 0)

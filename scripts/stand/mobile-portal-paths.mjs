@@ -3,13 +3,11 @@ import { join } from 'node:path'
 
 export function mobilePortalPaths(settings, site = 'product') {
   const locales = new Set(settings.locales.enabled.map((locale) => locale.toLowerCase()))
-  const panels = new Set([
-    'admin',
-    'manage',
-    settings['admin-console'].alias.toLowerCase(),
-    settings['product-admin'].alias.toLowerCase(),
-  ])
-  const handlers = new Set(['console', 'product-admin', ...panels])
+  const operations = settings['admin-console']
+  const staff = settings['product-admin']
+  if (site === 'console' && operations.mode !== 'host') return () => false
+  if (site === 'staff' && staff.mode !== 'host') return () => false
+  const panels = [operations, staff]
 
   return (target) => {
     const path = target.split('?', 1)[0]
@@ -26,22 +24,17 @@ export function mobilePortalPaths(settings, site = 'product') {
       return false
     if (locales.has(segments[0])) segments.shift()
     const [surface, handler] = segments
-    const operations = settings['admin-console']
-    const staff = settings['product-admin']
-    const active = (panel, key) =>
-      panel.mode === 'path' ? site === 'product' : panel.mode === 'host' && site === key
-    if (surface === 'api' && handlers.has(handler))
-      return (
-        (handler === 'console' && active(operations, 'console')) ||
-        (handler === 'product-admin' && active(staff, 'staff'))
-      )
-    if (panels.has(surface))
-      return (
-        site === 'product' &&
-        [operations, staff].some(
-          (panel) => panel.mode === 'path' && panel.alias.toLowerCase() === surface
-        )
-      )
+    // On dedicated hosts Caddy adds the page alias and the Console API prefix.
+    // A public section or handler can have the same name as another site's panel.
+    if (surface === 'api' && handler === 'console')
+      return site === 'product' && operations.mode === 'path'
+    if (surface === 'api' && handler === 'product-admin')
+      return staff.mode === 'host' ? site === 'staff' : staff.mode === 'path' && site === 'product'
+    if (site === 'product') {
+      const panel = panels.find((entry) => entry.alias.toLowerCase() === surface)
+      if (panel) return panel.mode === 'path'
+    }
+    if (surface === 'admin' || surface === 'manage') return false
     if (/^\/__nextjs_font\/geist(?:-mono)?-latin(?:-ext)?\.woff2$/.test(path)) return true
     if (surface?.startsWith('__next') || surface?.startsWith('__original-stack')) return false
     if (surface === '_next') return ['static', 'image', 'data'].includes(handler)

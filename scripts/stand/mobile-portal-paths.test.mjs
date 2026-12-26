@@ -20,7 +20,6 @@ test('portal Wi-Fi excludes configured and physical panel paths and dedicated ha
     '/en/manage/organizations',
     '/api/product-admin/auth/browser-context',
     '/api/console/access',
-    '/api/operations/access',
     '/ru/%6Danage',
     '/api%2fconsole/access',
     '/en/../manage',

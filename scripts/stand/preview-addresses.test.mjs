@@ -53,12 +53,12 @@ for (const staff of ['path', 'host'])
         assert.ok(!expected.includes(m.origins.api))
         for (const site of ['product', 'staff', 'console']) {
           const allows = mobilePortalPaths(m.exercisedSettings, site)
-          assert.equal(allows(prefix + '/team_space/login'), site === 'product' && staff === 'path')
-          assert.equal(allows(prefix + '/ops/users'), site === 'product' && operations === 'path')
-          assert.equal(
-            allows('/api/console/access'),
-            operations !== 'disabled' && site === (operations === 'host' ? 'console' : 'product')
-          )
+          if (site === 'product') {
+            assert.equal(allows(prefix + '/team_space/login'), staff === 'path')
+            assert.equal(allows(prefix + '/ops/users'), operations === 'path')
+          }
+          if (site === 'console') assert.equal(allows('/api/access'), operations === 'host')
+          assert.equal(allows('/api/console/access'), operations === 'path' && site === 'product')
           assert.equal(
             allows('/api/product-admin/auth/login'),
             site === (staff === 'host' ? 'staff' : 'product')
@@ -87,4 +87,19 @@ test('reject an unowned preview name, protocol or port before publication', () =
     m.origins.staff = invalid
     assert.throws(() => previewOrigins(m), /Invalid preview origin/)
   }
+})
+
+test('Console public routes are independent of the product panel alias', () => {
+  for (const mode of ['path', 'host'])
+    for (const prefix of ['', '/ru'])
+      for (const alias of ['manage', 'users', 'access']) {
+        const settings = stand(mode, 'host', prefix).exercisedSettings
+        settings['product-admin'].alias = alias
+        const allows = mobilePortalPaths(settings, 'console')
+        assert.equal(allows(prefix + '/users'), true)
+        assert.equal(allows('/api/access'), true)
+        assert.equal(allows('/api/console/access'), false)
+        assert.equal(allows('/api/product-admin/auth/login'), false)
+        assert.equal(mobilePortalPaths(settings)(prefix + '/' + alias), mode === 'path')
+      }
 })

@@ -168,9 +168,24 @@ begin with the reserved `xn--` prefix. Path mode supports aliases such as
 `xn__a` because the alias stays in the URL path.
 
 Open the panel HTTPS links printed by `pnpm local`. Follow the
-[Browser trust](#browser-trust) instructions on first use. An existing stand
-keeps its original addresses and data when you update its checkout, keep
-`.amcore` and retain the same product settings. A mobile preview publishes the portal and enabled panels on the private network.
+[Browser trust](#browser-trust) instructions on first use. A mobile preview publishes the portal and enabled
+panels on the private network.
+
+### Update or roll back a preview
+
+1. Before switching versions, stop the preview with the version running it.
+   Use `pnpm stand down --id <id>` with the printed stand ID, without `--purge`.
+   Check that Watch has stopped and all printed addresses are unreachable.
+   An older version may not recognize the new flat names or stop every publisher.
+2. Keep the worktree and `.amcore`. Repeat the original preview command with
+   the same ID, product settings, profile and placement. Compatible stands
+   keep their data and addresses, including older nested names.
+3. If you see `Running mobile preview uses different settings`, stop the old
+   process with its original version first. If the settings policy changed
+   (older local `default` or `user` previews used `variant` instead of `preserve`),
+   operator MFA is unavailable, or the version cannot read the record, keep
+   the old stand for a compatible version. Choose a new ID for independent
+   data and sessions. Never edit the record or disable MFA to reuse it.
 
 ## Prerequisites and commands
 
@@ -531,8 +546,8 @@ pnpm stand preview --id mobile-review --mobile-ip 192.168.1.59
 
 This command preserves the product's locales and panel placement. Use the same
 worktree and ID for the same application. Repeating the command on a healthy stand
-returns the existing URL. To apply dependency changes, run `stand down`,
-then start the same ID again. Keep local and network IDs separate. If the placement
+returns the existing URL. For dependency or version changes, follow
+[Update or roll back a preview](#update-or-roll-back-a-preview). Keep local and network IDs separate. If the placement
 or preview type changes, preserve the old data and start a fresh ID. A new
 stand has independent data and sessions.
 
@@ -914,12 +929,12 @@ https://app-<id>.localhost:<port>` and `SUPER_ADMIN: demo.super-admin@preview.am
 
 What goes wrong, and what to do:
 
-| What you see                                         | Cause                                                             | What to do                                                                                                                                                 |
-| ---------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in answers "MFA unavailable"                    | The stand predates operator preparation or uses a special fixture | Create a new stand with a new ID; a repeated `preview` cannot add it. Remove the old one with `pnpm stand down --id <old-id> --purge` when nobody needs it |
-| `pnpm stand code` says the stand has no operator MFA | Same as above                                                     | Same as above                                                                                                                                              |
-| The sign-in page says "Too many attempts"            | The sign-in start limit, see below                                | Wait about ten minutes, then sign in once                                                                                                                  |
-| The code is refused                                  | It expired or was already used                                    | Wait for the next code and run `pnpm stand code` again                                                                                                     |
+| What you see                                         | Cause                                                             | What to do                                                                                                             |
+| ---------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Sign-in answers "MFA unavailable"                    | The stand predates operator preparation or uses a special fixture | Keep the old stand and [choose a new ID](#update-or-roll-back-a-preview). Repeating `preview` cannot add operator MFA. |
+| `pnpm stand code` says the stand has no operator MFA | Same as above                                                     | Same as above                                                                                                          |
+| The sign-in page says "Too many attempts"            | The sign-in start limit, see below                                | Wait about ten minutes, then sign in once                                                                              |
+| The code is refused                                  | It expired or was already used                                    | Wait for the next code and run `pnpm stand code` again                                                                 |
 
 Check the stand's creation options, profile and topology, as well as `mode` in
 `admin-console.json`. A command can select a host topology independently of that source file.

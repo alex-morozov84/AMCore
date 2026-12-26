@@ -1,3 +1,4 @@
+import { fullPreview } from './stand/operator-mfa.mjs'
 import { previewAddresses, previewOrigins } from './stand/preview-addresses.mjs'
 import { registerGroup, releaseStandStartup, withResources } from './resources/scope.mjs'
 import { isMobileOwner, managedMobilePreview, stopMobileOwner } from './stand/mobile-owner.mjs'
@@ -233,6 +234,7 @@ async function execute() {
     if (mobileIp && (!m.mobilePreview || purge))
       throw new Error('--mobile-ip requires a managed mobile recovery without purge')
     if (!purge && address) {
+      fullPreview(m)
       try {
         assertMobileInterface(address)
       } catch {
@@ -331,6 +333,7 @@ async function execute() {
         throw new Error('Legacy stand has no settings policy; use a fresh stand ID for preserve')
       if (existing.settingsPolicy && existing.settingsPolicy !== settingsPolicy)
         throw new Error('Cannot switch the settings policy of an existing stand')
+      if (action === 'preview') fullPreview(existing)
       m = existing
       if (lane !== 'mocked' && !['stopped', 'allocated', 'configured'].includes(m.state))
         await dataAdmission(m)

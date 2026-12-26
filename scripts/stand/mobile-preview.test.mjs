@@ -118,6 +118,6 @@ test('mobile relay sends only exact public storage reads to the API without cred
     })
   }
   assert.equal(await call(publicPath + query, 'GET', api.host), 421)
-  assert.equal(await call('/api/operations/access', 'GET'), 404)
+  assert.equal(await call('/api/console/access', 'GET'), 404)
   assert.deepEqual(received, [])
 })

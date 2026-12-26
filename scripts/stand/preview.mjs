@@ -9,7 +9,7 @@ import { sql } from './ownership.mjs'
 import { relay } from './relay.mjs'
 import { save } from './state.mjs'
 import { fixtureAccounts } from './fixture-accounts.mjs'
-import { operatorSignIn, prepareOperatorMfa, signInForm } from './operator-mfa.mjs'
+import { fullPreview, operatorSignIn, prepareOperatorMfa, signInForm } from './operator-mfa.mjs'
 import {
   organizationRolesAddresses,
   organizationRolesFixture,
@@ -53,10 +53,7 @@ export async function preview(m, profile = 'default') {
   )
     throw new Error('Initial setup preview needs a fresh enabled-Console stand with this profile')
   if (!profiles.includes(profile)) throw new Error('Unknown fixture profile')
-  const full =
-    ['default', 'user'].includes(profile) || (profile === 'passkeys-user' && m.mobileNames)
-  if (full && m.consoleEnabled && !m.operatorMfa)
-    throw new Error('Operator MFA unavailable; use a fresh preview ID')
+  const full = fullPreview(m, profile)
   await admitInvocation(m)
   const labels = await previewLabels(m)
   const require = createRequire(join(m.worktree, 'apps/web/package.json'))
@@ -236,12 +233,11 @@ export async function preview(m, profile = 'default') {
         }
         if (account.role === 'SUPER_ADMIN') {
           const base = previewAddresses(m).console
-          await page.goto(full ? base + '/users' : base)
-          if (full)
-            await page
-              .getByText(m.accounts.find((a) => a.role === 'USER').email, { exact: true })
-              .first()
-              .waitFor()
+          if (full) {
+            const email = m.accounts.find((a) => a.role === 'USER').email
+            await page.goto(base + '/users?search=' + encodeURIComponent(email))
+            await page.getByRole('row').getByText(email, { exact: true }).waitFor()
+          } else await page.goto(base)
           if (page.url().includes('/login')) throw new Error('Admin preview access not proved')
           if (profile === 'organization-establishment') {
             await page.goto(`${base}/organizations`)

@@ -1,3 +1,4 @@
+import { fullPreview } from './operator-mfa.mjs'
 import { printPreviewAddresses } from './preview-addresses.mjs'
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
@@ -168,6 +169,8 @@ export async function managedMobilePreview(id, options, address, settingsPolicy,
         }
       }
     } else if (!child && !owner) {
+      const recorded = await load(id).catch(missing)
+      if (recorded) fullPreview(recorded)
       child = await startOwner(id, options, signal)
       child.once('error', (error) => {
         spawnError = error
