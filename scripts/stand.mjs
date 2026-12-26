@@ -1,3 +1,4 @@
+import { previewAddresses, previewOrigins } from './stand/preview-addresses.mjs'
 import { registerGroup, releaseStandStartup, withResources } from './resources/scope.mjs'
 import { isMobileOwner, managedMobilePreview, stopMobileOwner } from './stand/mobile-owner.mjs'
 import { mobileHealth } from './stand/mobile-health.mjs'
@@ -51,7 +52,9 @@ const group = value('--ci-group')
 const fixture = value('--fixture')
 const settingsPolicy = value(
   '--settings-policy',
-  action === 'preview' && args.includes('--mobile-ip') && lane === 'real-stack'
+  action === 'preview' &&
+    (args.includes('--mobile-ip') || ['default', 'user'].includes(value('--profile', 'default'))) &&
+    lane === 'real-stack'
     ? 'preserve'
     : 'variant'
 )
@@ -64,8 +67,8 @@ const mobileNames = action === 'preview' && Boolean(mobileIp)
 if (args.includes('--mobile-ip') && (!mobileIp || !['preview', 'recover'].includes(action)))
   throw new Error('--mobile-ip requires preview or recover and a private IPv4 address')
 if (args.includes('--mobile-ip')) assertMobileInterface(mobileIp)
-if (mobileNames && !['user', 'passkeys-user'].includes(value('--profile', 'default')))
-  throw new Error('Phone access requires a portal user preview profile.')
+if (mobileNames && !['default', 'user', 'passkeys-user'].includes(value('--profile', 'default')))
+  throw new Error('Unsupported network preview profile.')
 if (mobileIp && process.platform !== 'darwin')
   throw new Error('Managed Wi-Fi access requires macOS')
 const auditOnly = args.includes('--audit-only')
@@ -170,7 +173,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
 async function execute() {
   if (action === 'help') {
     console.log(
-      `pnpm stand up|preview|e2e|status|list|down|recover|closeout [--id ID] [--purge] [--accept-unresolved-build "<reason>"]\nstatus --id ID --diagnostics\npreview --mobile-ip <Mac Wi-Fi IPv4> --lane console-real-stack --profile user\ne2e --lane ${lanes.join('|')}\nManaged local stands; never owner .env. Manual host package commands are outside these guards.`
+      `pnpm stand up|preview|e2e|status|list|down|recover|closeout [--id ID] [--purge] [--accept-unresolved-build "<reason>"]\nstatus --id ID --diagnostics\npreview --mobile-ip <Mac Wi-Fi IPv4>\ne2e --lane ${lanes.join('|')}\nManaged local stands; never owner .env. Manual host package commands are outside these guards.`
     )
     return
   }
@@ -195,7 +198,14 @@ async function execute() {
           state: m.state,
           watch: localWatchStatus(m),
           ...(m.mobileNames && { mobile: await mobileHealth(m, true) }),
-          origins: m.origins,
+          origins: m.mobileNames
+            ? Object.fromEntries(
+                Object.entries(m.origins).filter(([, url]) =>
+                  previewOrigins(m).some((origin) => origin.origin === url)
+                )
+              )
+            : m.origins,
+          ...(m.mobileNames && m.exercisedSettings && { screens: previewAddresses(m) }),
           sourceHash: m.sourceHash,
           stale: (await snapshot(m.worktree)) !== m.sourceHash,
         },
@@ -239,7 +249,7 @@ async function execute() {
         '--settings-policy',
         m.settingsPolicy,
         '--profile',
-        'user',
+        m.fixtureProfile ?? 'default',
         '--mobile-ip',
         address,
       ]
@@ -299,7 +309,13 @@ async function execute() {
       if (e.code !== 'ENOENT') throw e
     })
     if (existing) {
-      if (mobileNames && !existing.mobileNames)
+      if (
+        action === 'preview' &&
+        (existing.fixtureProfile ?? 'default') !==
+          value('--profile', existing.fixtureProfile ?? 'default')
+      )
+        throw new Error('Preview profile changed; use a fresh stand ID')
+      if (mobileNames !== Boolean(existing.mobileNames))
         throw new Error('Mobile hostnames require a fresh stand ID')
       if (fixture) throw new Error('Organization setup fixture requires a fresh stand ID')
       if (Boolean(existing.mocked) !== (lane === 'mocked'))
@@ -336,11 +352,17 @@ async function execute() {
           m = allocated
         },
         settingsPolicy,
-        mobileNames
+        mobileNames && 'flat'
       )
     if (watch !== Boolean(m.watchExpected)) delete m.images
     if (isMobileOwner && mobileNames)
-      m.mobilePreview = { address: mobileIp, lane, token: held.token, ready: false }
+      m.mobilePreview = {
+        address: mobileIp,
+        lane,
+        token: held.token,
+        ready: false,
+        allPanels: true,
+      }
     m.watchExpected = watch
     if (lane !== 'mocked') await boot(m, !existing)
     if (interrupted) throw new Error('Interrupted startup')
@@ -375,43 +397,49 @@ async function execute() {
         throw new Error('--install-preview-ca requires an HTTPS preview')
       if (m.desktopTls) {
         const { checkMacPreviewTrust } = await import('./stand/preview-trust.mjs')
-        await checkMacPreviewTrust({
-          url: m.origins.product,
-          root: m.caFile,
-          install: installPreviewCa,
-        })
+        for (const url of previewOrigins(m))
+          await checkMacPreviewTrust({
+            url: url.origin,
+            root: m.caFile,
+            install: installPreviewCa,
+          })
       }
-      if (mobileIp) mobile = await startMobilePreview(m, mobileIp)
-      await preview(m, value('--profile', 'default'))
-      if (mobile) {
-        await mobile.verify()
-        const { checkMacPreviewTrust } = await import('./stand/preview-trust.mjs')
-        await checkMacPreviewTrust({
-          url: m.origins.product,
-          root: mobile.authority.root,
-          install: installPreviewCa,
-        })
-        console.log(`Mobile portal: ${m.origins.product}${m.localePrefix}`)
-        console.log(`Preview CA: ${mobile.authority.root}`)
-        console.log(`Preview CA SHA-256: ${mobile.authority.fingerprint}`)
-        const { writeDeviceSetup } = await import('./stand/preview-device-setup.mjs')
-        const setup = await writeDeviceSetup(mobile.authority, directory(m.id))
-        console.log(`Android CA: ${setup.android}`)
-        console.log(`iPhone CA profile: ${setup.iphone}`)
-      }
+      await preview(m, m.fixtureProfile ?? 'default')
     } else if (watch) console.log(localSummary(m))
     else console.log(`Stand ${id}: ${m.origins.product}`)
     if (watch)
-      await Promise.race([
-        watchStand(m, async () => {
-          if (m.mobilePreview?.token === held.token) {
-            m.mobilePreview.ready = true
-            await save(m)
-          }
-          await releaseStandStartup()
-        }),
-        ...(mobile ? [mobile.failed] : []),
-      ])
+      await watchStand(m, async () => {
+        standCancellationSignal().throwIfAborted()
+        if (mobileIp) {
+          console.warn(
+            'Trusted networks only. Anyone with the demo password can change demo organization data.'
+          )
+          mobile = await startMobilePreview(m, mobileIp)
+
+          await mobile.verify()
+          const { checkMacPreviewTrust } = await import('./stand/preview-trust.mjs')
+          for (const url of previewOrigins(m))
+            await checkMacPreviewTrust({
+              url: url.origin,
+              root: mobile.authority.root,
+              install: installPreviewCa,
+            })
+          console.log(`Mobile portal: ${m.origins.product}${m.localePrefix}`)
+          console.log(`Preview CA: ${mobile.authority.root}`)
+          console.log(`Preview CA SHA-256: ${mobile.authority.fingerprint}`)
+          const { writeDeviceSetup } = await import('./stand/preview-device-setup.mjs')
+          const setup = await writeDeviceSetup(mobile.authority, directory(m.id))
+          console.log(`Android CA: ${setup.android}`)
+          console.log(`iPhone CA profile: ${setup.iphone}`)
+          standCancellationSignal().throwIfAborted()
+          if (m.mobilePreview?.token !== held.token || localWatchStatus(m) !== 'running')
+            throw new Error('Mobile preview lost its owner or Watch during startup')
+          m.mobilePreview.ready = true
+          await save(m)
+        }
+        await releaseStandStartup()
+        return mobile
+      })
   } finally {
     await mobile?.close()
     await stopChildren()

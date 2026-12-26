@@ -8,7 +8,7 @@ import { loadFactor, saveFactor, totp } from './operator-totp.mjs'
 // both - in its own disposable database only - and the preview command enrolls the demo operator
 // through the real enrollment screen. Nothing changes in application code or in any deployment;
 // enforcement stays on and the real sign-in path is exercised. `pnpm stand code --id <id>` prints the
-// current code. The Console host topology has its own sign-in and is not covered here.
+// current code. Host placement uses the Console's own login and browser session.
 
 /** Decided once when the stand is created, so its environment never changes afterwards. */
 export function operatorMfaWanted({
@@ -22,8 +22,8 @@ export function operatorMfaWanted({
     purpose === 'preview' &&
     !mocked &&
     Boolean(consoleEnabled) &&
-    consoleTopology !== 'host' &&
-    !['account-mfa-ui', 'user'].includes(fixtureProfile)
+    fixtureProfile !== 'account-mfa-ui' &&
+    (consoleTopology !== 'host' || Boolean(fixtureProfile))
   )
 }
 
@@ -82,17 +82,38 @@ async function signInWithCode(page, factor, t) {
   await page.locator('form button[type="submit"]').first().click()
 }
 
-/** Signs the demo operator in through the product login page; enrolls on the first run. */
+/** Signs the demo operator in through the configured login page; enrolls on the first run. */
 export async function operatorSignIn(page, m, account, labels) {
-  await page.goto(`${m.localePrefix}/login`)
-  await page.getByLabel(labels.product.email, { exact: true }).fill(account.email)
-  await page.getByLabel(labels.product.password, { exact: true }).fill(account.password)
-  await page.getByRole('button', { name: labels.product.submit, exact: true }).click()
-  await page.waitForURL(
-    (url) => url.pathname === `${m.localePrefix}/mfa` && url.searchParams.has('flow')
-  )
   const factor = await loadFactor(m)
+  if (!factor) {
+    const saved = await sql(m, 'SELECT id FROM core.mfa_factors WHERE "userId" = :\'id\';', {
+      id: account.id,
+    })
+    if (saved.trim())
+      throw new Error('Saved operator factor missing. Preserve this stand and use a new ID.')
+  }
+  const host = m.consoleTopology === 'host'
+  const origin = host ? m.origins.console : m.origins.product
+  const form = host ? labels.console : labels.product
+  await signInForm(page, origin + m.localePrefix, account, form)
+  await page.waitForURL(
+    (url) =>
+      url.origin === origin &&
+      url.pathname === `${m.localePrefix}/mfa` &&
+      url.searchParams.has('flow')
+  )
   if (factor) await signInWithCode(page, factor, labels.mfa)
   else await enroll(page, m, labels.mfa)
-  await page.waitForURL((url) => url.origin === m.origins.product && homePath(m).test(url.pathname))
+  await page.waitForURL((url) => url.origin === origin && homePath(m).test(url.pathname))
+}
+
+// Server-rendered inputs are editable before React owns them. Wait for the
+// login form's hydration signal before supplying either credential.
+export async function signInForm(page, base, account, form) {
+  await page.goto(base + '/login')
+  const submit = page.getByRole('button', { name: form.submit, exact: true, disabled: false })
+  await submit.waitFor()
+  await page.getByLabel(form.email, { exact: true }).fill(account.email)
+  await page.getByLabel(form.password, { exact: true }).fill(account.password)
+  await submit.click()
 }

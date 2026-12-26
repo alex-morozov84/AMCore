@@ -11,16 +11,16 @@ const base = {
   fixtureProfile: 'default',
 }
 
-test('operator MFA is wanted only for a Docker preview with a path-mode Console and an operator', () => {
+test('operator MFA is wanted only for a Docker preview with an enabled Console and an operator', () => {
   assert.equal(operatorMfaWanted(base), true)
   assert.equal(operatorMfaWanted({ ...base, fixtureProfile: 'scheduled-jobs' }), true)
+  for (const fixtureProfile of ['user', 'default', 'passkeys-user'])
+    assert.equal(operatorMfaWanted({ ...base, consoleTopology: 'host', fixtureProfile }), true)
   for (const change of [
     { purpose: 'e2e' },
     { mocked: true },
     { consoleEnabled: false },
-    { consoleTopology: 'host' },
     { fixtureProfile: 'account-mfa-ui' },
-    { fixtureProfile: 'user' },
   ])
     assert.equal(operatorMfaWanted({ ...base, ...change }), false, JSON.stringify(change))
 })

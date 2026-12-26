@@ -1,3 +1,4 @@
+import { previewOrigins } from './preview-addresses.mjs'
 import { lookup } from 'node:dns/promises'
 import { lstat, readFile } from 'node:fs/promises'
 import { clearTimeout, setTimeout } from 'node:timers'
@@ -23,13 +24,16 @@ async function httpsHealth(m, address, origin, limit = 8000, caDir, signal) {
           ca,
           signal,
           family: 4,
-          lookup: (_name, options, answer) =>
-            options.all ? answer(null, [{ address, family: 4 }]) : answer(null, address, 4),
+          lookup: caDir
+            ? (_name, options, answer) =>
+                options.all ? answer(null, [{ address, family: 4 }]) : answer(null, address, 4)
+            : undefined,
         },
         (response) => {
+          const connected = response.socket.remoteAddress === address
           if (caDir) response.destroy()
           else response.resume()
-          resolve(response.statusCode)
+          resolve(connected ? response.statusCode : 'different-address')
         }
       )
       const timer = setTimeout(() => req.destroy(new Error('timeout')), limit)
@@ -45,25 +49,30 @@ async function httpsHealth(m, address, origin, limit = 8000, caDir, signal) {
 export async function mobileHealth(m, includeWeb = false, signal) {
   const address = m.mobilePreview?.address
   if (!address) return { https: 'unconfigured' }
-  const origin = new URL(m.origins.product)
+  const origins = previewOrigins(m)
   let interfaceReady = true
   try {
     assertMobileInterface(address)
   } catch {
     interfaceReady = false
   }
-  const [name, https, web] = await Promise.all([
-    lookup(origin.hostname, { family: 4, all: true })
-      .then((answers) =>
-        answers.some((answer) => answer.address === address) ? 'ready' : 'different-address'
-      )
-      .catch((error) => error.code ?? 'unknown'),
-    interfaceReady
-      ? httpsHealth(m, address, origin, undefined, undefined, signal)
-      : 'interface-unavailable',
-    includeWeb ? webState(m) : undefined,
-  ])
-  return { address, name, https, ...(includeWeb && { web }) }
+  const sites = await Promise.all(
+    origins.map(async (origin) => {
+      const name = await lookup(origin.hostname, { family: 4, all: true })
+        .then((rows) =>
+          rows.length && rows.every((row) => row.address === address)
+            ? 'ready'
+            : 'different-address'
+        )
+        .catch((error) => error.code ?? 'unknown')
+      const https = interfaceReady
+        ? await httpsHealth(m, address, origin, undefined, undefined, signal)
+        : 'interface-unavailable'
+      return { hostname: origin.hostname, name, https }
+    })
+  )
+  const failed = sites.find((site) => site.https !== 200 || site.name !== 'ready')
+  return { address, ...(failed ?? sites[0]), sites, ...(includeWeb && { web: await webState(m) }) }
 }
 
 async function webState(m) {

@@ -101,6 +101,7 @@ test('cancelling mobile preview never launches or signals an owner after cancell
       settingsPolicy: 'preserve',
       sourceSettings: {},
       mobilePreview: {
+        allPanels: true,
         token: owner.token,
         lane: 'normal',
         address: ['address change', 'after stop'].includes(phase) ? 'old' : 'new',
