@@ -51,7 +51,13 @@ describe('account time ownership', () => {
     expect(saved).not.toHaveBeenCalled()
     expect(result.current.mode).toBe('local')
   })
-  it.each(['initial', 'focus'])('supersedes a stale %s read on a storage signal', async (phase) => {
+  it.each([
+    ['initial', 'storage'],
+    ['focus', 'storage'],
+    ['initial', 'return'],
+    ['focus', 'return'],
+    ['initial', 'return without storage'],
+  ])('supersedes a stale %s read on %s', async (phase, trigger) => {
     const old = Promise.withResolvers<ReturnType<typeof reply>>()
     const get = vi.spyOn(apiClient, 'get')
     if (phase === 'focus') get.mockResolvedValueOnce(reply(owner, 'local'))
@@ -65,8 +71,20 @@ describe('account time ownership', () => {
     }
     const before = phase === 'focus' ? 2 : 1
     expect(get).toHaveBeenCalledTimes(before)
+    const hidden = vi.spyOn(document, 'hidden', 'get')
+    const visibility = (value: boolean) => {
+      hidden.mockReturnValue(value)
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
     act(() => {
-      window.dispatchEvent(new StorageEvent('storage', { key: 'amcore-time-mode-changed' }))
+      if (trigger !== 'storage') visibility(true)
+      if (trigger !== 'return without storage')
+        window.dispatchEvent(new StorageEvent('storage', { key: 'amcore-time-mode-changed' }))
+      if (trigger !== 'storage') {
+        expect(get).toHaveBeenCalledTimes(before)
+        visibility(false)
+        window.dispatchEvent(new Event('focus'))
+      }
     })
     await act(async () => {
       old.resolve(reply(owner, 'local'))
@@ -127,6 +145,7 @@ describe('account time ownership', () => {
     expect(saved).toHaveBeenCalledOnce()
     clock.mockReturnValue(now + 89999)
     act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
       window.dispatchEvent(new StorageEvent('storage', { key: 'amcore-time-mode-changed' }))
       result.current.refresh?.()
       result.current.setMode?.('local', saved)

@@ -74,8 +74,9 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
       if ('key' in event && event.key !== marker) return
       syncZone()
       if (!binding || Date.now() < deadline()) return
-      // A confirmed change must supersede even the initial GET, which refetch alone reuses.
-      if (event.type === 'storage') void client.cancelQueries({ queryKey })
+      // A hidden tab may miss a change. Even the initial GET can predate the new choice.
+      if (event.type === 'storage' || event.type === 'visibilitychange')
+        void client.cancelQueries({ queryKey, exact: true })
       void refetch({ cancelRefetch: false })
     }
     syncZone()
