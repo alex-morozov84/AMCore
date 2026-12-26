@@ -251,7 +251,7 @@ In your first assessment, [check the active agent instructions](../amcore.md#whe
 
 3. Resolve each conflict using the recipes below. Review the complete staged diff, including cleanly merged changes.
    Keep hooks enabled; they run at the commit in step 5.
-   Pinned lint-staged 17.6.0 selects added, copied, modified or renamed staged paths that differ from BOTH parents.
+   During a merge, the pinned `lint-staged` selects added, copied, modified or renamed staged paths that differ from both parents.
    A path taken whole from one parent is not selected, so a merge can select nothing.
    Combined edits, automatic or manual, can be selected and rewritten. A passing hook does not replace full validation.
 4. Install dependencies from the merged lockfile before running checks or committing.
@@ -326,8 +326,7 @@ obey mandatory intermediate releases or migrations. Break a difficult update int
 
 ## Check for losses during an update
 
-In the product root, [verify the product commit P and release U](#update-to-a-selected-release) first. Check even clean merges.
-Keep one shell. Stop on unexpected errors. Handle conflicts and exit codes as described below.
+In one shell at the product root, [verify product commit P and release U](#update-to-a-selected-release). Check even clean merges. Stop on unexpected errors.
 Use a private directory outside the checkout with space for two installs. Worktrees share Git data and do not sandbox code.
 Review scripts, dependencies and settings before execution. Keep lists and logs private. Use a shell without CI variables, live secrets or database access.
 
