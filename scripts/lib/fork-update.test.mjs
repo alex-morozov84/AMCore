@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { assertCompleteProfile } from '../stand/test-inventory.mjs'
+import { checkCases, checkOwners } from './fork-update-browser.mjs'
+import { compareEntries, config, git } from './fork-update-tree.mjs'
+
+test('both parents, one parent, losses, agreed removals and competing edits', () => {
+  function results(values, key = 'package.json dependencies library') {
+    const reports = []
+    const inputs = values.map((value) => ({ entries: new Map(value ? [[key, value]] : []) }))
+    compareEntries(inputs, (level, message) => {
+      assert(message.includes(key))
+      assert(!message.includes('private.invalid'))
+      reports.push(level)
+    })
+    return reports
+  }
+  assert.deepEqual(results(['a', 'a', 'a', null]), [2])
+  assert.deepEqual(results(['a', 'b', 'b', 'b']), [])
+  assert.deepEqual(results([null, 'a', null, null]), [2])
+  assert.deepEqual(results(['a', 'a', null, null]), [])
+  assert.deepEqual(results(['a', null, 'a', null]), [])
+  assert.deepEqual(results(['a', 'b', 'a', 'a']), [1])
+  assert.deepEqual(results(['a', 'a', 'b', 'a']), [1])
+  assert.deepEqual(results([null, null, null, 'https://private.invalid']), [1])
+  for (const result of ['b', 'c']) {
+    assert.deepEqual(results(['a', 'b', 'c', result]), [1])
+    assert.deepEqual(results(['a', 'b', 'c', result], '/page.tsx'), [1])
+  }
+  assert.deepEqual(results(['a', null, 'b', null], '/route.ts'), [1])
+})
+
+const item = (caseId, skipReason, file = 'e2e/real-stack/a.spec.ts') => ({
+  caseId,
+  file,
+  skipReason,
+  expectedStatus: skipReason ? 'skipped' : 'passed',
+})
+
+test('staff profiles require the declared files and every selected test', () => {
+  const plan = { lane: 'staff', fixture: 'staff', files: ['a.spec.ts'] }
+  const tests = [{ ...item('a', undefined, 'e2e/staff/a.spec.ts'), id: 'a' }]
+  assertCompleteProfile(tests, tests, plan)
+  const skipped = [
+    { ...tests[0], expectedStatus: 'skipped', skipReason: 'requires:disabled-console' },
+  ]
+  assert.throws(() => assertCompleteProfile(skipped, skipped, plan), /Skipped case/)
+  assert.throws(() => assertCompleteProfile(tests, skipped, plan), /Incomplete/)
+  plan.files.push('absent.spec.ts')
+  assert.throws(() => assertCompleteProfile(tests, tests, plan), /lost or added/)
+})
+
+test('a known case cannot acquire a foreign fixture or silently close a group', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'fork-cases-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const real = 'apps/web/e2e/real-stack'
+  for (const dir of [real, config, 'scripts']) mkdirSync(join(root, dir), { recursive: true })
+  const settings = { version: 1, mode: 'path', alias: 'admin' }
+  writeFileSync(join(root, config, 'admin-console.json'), JSON.stringify(settings))
+  writeFileSync(
+    join(root, 'scripts/product-admin-e2e-plan.mjs'),
+    'export const productAdminE2ePlans={}'
+  )
+  const lane = 'configured-standard'
+  const summary = item(
+    'summary',
+    'requires:console-summary',
+    'e2e/real-stack/admin-overview.spec.ts'
+  )
+  const baseline = {
+    run: 'run',
+    source: 'source',
+    attempt: '1',
+    settings: { 'admin-console': settings, locales: { enabled: ['en'] } },
+    lanes: {
+      [lane]: [item('a'), summary, item('b', 'requires:disabled-console')],
+      'configured-mocked': [item('m')],
+    },
+  }
+  const head = globalThis.structuredClone(baseline)
+  const reports = []
+  const report = (level, message) => reports.push([level, message])
+  const check = async () => {
+    await checkCases(root, root, 'source', baseline, head, [], report)
+    return reports.splice(0)
+  }
+  head.lanes[lane].push(item('new'))
+  assert.deepEqual(await check(), [])
+  head.lanes[lane][2].skipReason = 'requires:multiple-locales'
+  assert.match((await check())[0]?.[1] ?? '', /Check skip/)
+  head.lanes[lane][2].skipReason = 'requires:console-summary'
+  assert.match((await check()).find(([level]) => level === 2)[1], /Unassigned/)
+  head.lanes[lane][2] = item('b', 'requires:disabled-console')
+  baseline.lanes.staff = [item('old')]
+  const source = { lane: 'staff', id: 'old' }
+  head.replacements = [{ source, successors: [{ lane, id: 'new' }], guarantees: 'same action' }]
+  assert.deepEqual(await check(), [[1, 'Check removed or changed browser group staff']])
+  head.lanes[lane].pop()
+  assert.match((await check()).at(-1)[1], /Missing browser replacement successor/)
+  const file = 'apps/web/e2e/unknown/new.spec.ts'
+  const empty = { files: new Map(), mode: 'heavy-off' }
+  const added = { files: new Map([[file, '100644 blob']]) }
+  const run = (r) =>
+    checkOwners([empty, empty, added, r], root, git('.', 'rev-parse', 'HEAD'), report)
+  run(empty)
+  assert.match(reports[0][1], /no runtime/)
+  assert.match(reports.pop()[1], /Missing incoming/)
+  mkdirSync(join(root, 'apps/web/e2e/unknown'))
+  writeFileSync(join(root, file), '')
+  run(added)
+  assert.match(reports.pop()[1], /No configured/)
+})

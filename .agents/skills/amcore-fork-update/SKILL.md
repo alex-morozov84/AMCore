@@ -53,13 +53,14 @@ After merging and regenerating instructions, verify team choices and report chan
 1. Prepare the clone as above. Then follow
    [Update to a selected release](../../../docs/operations/updating-a-fork.md#update-to-a-selected-release)
    step by step. Read every intervening release note first.
+   Start the [local comparison](../../../docs/operations/updating-a-fork.md#check-for-losses-during-an-update) before merging when the release provides it. Check clean paths too.
 2. Resolve conflicts with [the conflict table](../../../docs/operations/updating-a-fork.md#resolve-common-conflicts).
    Preserve the product’s team process, queue references, [UI design choice](../../../docs/frontend/ui-design.md) and DESIGN.md. Never take a whole
    side for identity, permission, data or the lockfile.
 3. For any migration change, follow
    [Preserve database history](../../../docs/operations/updating-a-fork.md#preserve-database-history-and-rehearse-data-changes)
    on disposable databases before rollout.
-4. Commit with hooks enabled and compare the saved tree with `HEAD`, as the guide shows.
+4. Check the resolved tree before building. Keep hooks enabled. Repeat affected checks if the committed tree differs.
 5. Deliver through a product PR with a **merge commit**, then prove ancestry.
    Deployment is a separate operation.
 

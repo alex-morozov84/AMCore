@@ -293,7 +293,7 @@ closure or assignment on GitHub requires separate authorization.
   trunk (PR-only; a direct push is rejected). Branch off `main` (`<type>/<name>`)
   and open a PR into `main`. This is **GitHub Flow** — there is no long-lived
   `develop` branch.
-- **`strict` mode merges:** required CI checks must pass before merge. **Merge
+- **`strict` merges except product source updates:** required CI checks must pass. **Merge
   with Squash** (linear history; one commit per PR). The **PR title becomes the
   squash commit message**, so it is linted as a Conventional Commit by CI.
 - **`strict` mode releases:** cut an annotated `vX.Y.Z` tag / GitHub Release from
@@ -306,10 +306,10 @@ closure or assignment on GitHub requires separate authorization.
   or merge rules, but their own contributor docs become authoritative. Source-update
   PRs preserve true merge commits in every mode; never squash/rebase them. Eligible
   strict products run setup with `--fork-updates` on every reconciliation. See the
-  [fork update guide](docs/operations/updating-a-fork.md) and
+  [local checks before a product build](docs/operations/updating-a-fork.md#check-for-losses-during-an-update) and
   [CI after delivery](docs/operations/ci-security.md#ci-after-delivery).
 - First-time `strict` repo-protection setup (these settings do not travel with a
-  fork): `bash scripts/setup-repo-security.sh` — needs `gh` + `jq` and repo
+  fork): AMCore itself uses `bash scripts/setup-repo-security.sh` with `gh`, `jq` and repo
   admin; see
   [`docs/operations/ci-security.md` → What a fork inherits](docs/operations/ci-security.md#what-a-fork-inherits-and-what-it-doesnt). The security
   scripts require a Unix-like shell (macOS/Linux/WSL).

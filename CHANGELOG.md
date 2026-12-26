@@ -14,6 +14,7 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- Product updates include a [local check before building](docs/operations/updating-a-fork.md#check-for-losses-during-an-update) for missing admin routes, direct dependencies and browser cases.
 - The included team process explains how to [transfer the next action](docs/contributing/team-workflow.md#transfer-the-next-action), including a review refusal when the reviewer cannot write to the task register.
 
 ### Fixed

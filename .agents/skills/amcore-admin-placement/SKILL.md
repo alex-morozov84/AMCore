@@ -27,6 +27,7 @@ Adding a tab or page at unchanged placement is not a placement migration.
    cannot rename physical routes or change compiled placement.
 2. Follow the selected owner's existing validation and generator order. Preserve
    route-group ownership and children; do not leave an unreviewed redirecting copy.
+   During a [release update](../../../docs/operations/updating-a-fork.md#check-for-losses-during-an-update), compare incoming children before regenerating maps.
 3. Preserve the selected session realm, cookie/Origin/backend context and fail-closed
    admission. A moved URL must not turn a product session into staff or Console
    authority. Operational access still needs its current role and MFA proofs.

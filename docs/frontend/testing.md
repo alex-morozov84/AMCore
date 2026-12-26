@@ -176,6 +176,7 @@ seven days; inspect retries separately from clean passes. The unchanged mandator
 
 ### Write a browser test for the product settings
 
+During a [release update](../operations/updating-a-fork.md#check-for-losses-during-an-update), check group membership and skip reasons before building.
 When you split a mandatory case, follow [the fork replacement procedure](../operations/ci-security.md#replace-a-mandatory-browser-case-in-a-fork).
 
 Prepare a test account on the owned E2E stand when account creation is outside

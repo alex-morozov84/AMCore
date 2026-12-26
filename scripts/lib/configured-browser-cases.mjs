@@ -92,7 +92,7 @@ export function configuredBrowserCases(root, identity, collection) {
   )
 }
 
-function fixturePrerequisite({ expectedStatus, skipReason }) {
+export function fixturePrerequisite({ expectedStatus, skipReason }) {
   return (
     expectedStatus === 'skipped' &&
     ['requires:console-summary', 'requires:closed-signup-oauth'].includes(skipReason)
@@ -116,7 +116,7 @@ function requireRetainedFixtureCases(base, head, lane) {
   )
 }
 
-function isFixtureCase(item, fixture) {
+export function isFixtureCase(item, fixture) {
   return (
     fixture &&
     item.expectedStatus === 'skipped' &&

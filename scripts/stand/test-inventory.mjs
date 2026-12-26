@@ -125,6 +125,16 @@ export function assertProfileInventory(tests, plan) {
   )
 }
 
+export function assertCompleteProfile(full, selected, plan) {
+  assertProfileInventory(full, plan)
+  assertProfileInventory(selected, plan)
+  assert.deepEqual(selected, full, `Incomplete profile ${plan.fixture}`)
+  assert(
+    selected.every((c) => c.expectedStatus === 'passed'),
+    `Skipped case in ${plan.fixture}`
+  )
+}
+
 export async function profileInventory(m, lane, options, args) {
   const plan = Object.values(productAdminE2ePlans).find((plan) => plan.fixture === m.fixtureProfile)
   if (!plan) return

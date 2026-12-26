@@ -42,6 +42,8 @@ unavailable page; streamed Next responses can already have HTTP status 200.
 
 ## Configure or move the administration area
 
+For a [release update](../operations/updating-a-fork.md#check-for-losses-during-an-update), check incoming pages under the retained alias before regenerating the edge files.
+
 1. Choose `path` or `host` and a lowercase, single-segment alias in the JSON source.
    Preflight an alias with `node scripts/check-product-admin-placement.mjs --alias=office`.
    Locale names, API/assets roots, route collisions and Console collisions are refused.
