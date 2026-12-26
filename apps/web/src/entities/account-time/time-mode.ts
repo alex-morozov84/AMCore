@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { type TimeMode, timeModeSchema } from '@amcore/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -23,10 +23,13 @@ export type Source = 'product' | 'console' | 'invite'
 function lost(error: unknown) {
   return error instanceof ApiRequestError && [401, 403, 409].includes(error.status)
 }
+function uncertain(error: unknown) {
+  return !(error instanceof ApiRequestError) || error.status >= 500
+}
 export function useTimePreference(owner: QueryOwner | null, source: Source): TimePreference {
   const client = useQueryClient()
   const path = source === 'console' ? getConsolePublicApiPath('/time-mode') : '/time-mode'
-  const queryKey = [...personalKey(owner), 'time-mode', source]
+  const userId = owner?.userId
   const binding = owner?.contextSession ?? ''
   const headers = { 'x-amcore-context-session': binding }
   const parse = (result: unknown) => parseContextResponse(binding, timeModeSchema, result).mode
@@ -36,11 +39,17 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
     setZone(deviceZone())
     setOffset(new Date().getTimezoneOffset())
   }
-  const [until, setUntil] = useState(0)
-  const pause = (error: unknown) => {
-    if (error instanceof ApiRequestError && error.retryAfterSeconds)
-      setUntil(Date.now() + error.retryAfterSeconds * 1000)
-  }
+  // Overlapping requests share the latest deadline only within this query identity.
+  const { queryKey, deadline } = useMemo(() => {
+    const key = personalKey(userId ? { userId, contextSession: binding } : null)
+    let until = 0
+    function deadline(error?: unknown) {
+      if (error instanceof ApiRequestError && error.retryAfterSeconds)
+        until = Math.max(until, Date.now() + error.retryAfterSeconds * 1000)
+      return until
+    }
+    return { queryKey: [...key, 'time-mode', source], deadline }
+  }, [binding, source, userId])
   const query = useQuery({
     queryKey,
     enabled: !!owner,
@@ -53,34 +62,29 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
       try {
         return parse(await apiClient.get(path, { signal, headers }))
       } catch (error) {
-        pause(error)
+        if (!signal.aborted) deadline(error)
         throw error
       }
     },
   })
   const { refetch } = query
   useEffect(() => {
-    const refresh = () => {
-      if (document.hidden) return
+    const refresh = (event: Event) => {
+      if (document.hidden || ('persisted' in event && !event.persisted)) return
+      if ('key' in event && event.key !== marker) return
       syncZone()
-      if (binding && Date.now() >= until) void refetch({ cancelRefetch: false })
+      if (!binding || Date.now() < deadline()) return
+      // A confirmed change must supersede even the initial GET, which refetch alone reuses.
+      if (event.type === 'storage') void client.cancelQueries({ queryKey })
+      void refetch({ cancelRefetch: false })
     }
     syncZone()
-    const storage = (event: StorageEvent) => {
-      if (event.key === marker) refresh()
-    }
-    const show = (event: PageTransitionEvent) => {
-      if (event.persisted) refresh()
-    }
     const listeners = new AbortController()
-    const { signal } = listeners
-    window.addEventListener('storage', storage, { signal })
-    window.addEventListener('pageshow', show, { signal })
-    document.addEventListener('visibilitychange', refresh, { signal })
-    window.addEventListener('online', refresh, { signal })
-    window.addEventListener('focus', refresh, { signal })
+    for (const type of ['storage', 'pageshow', 'online', 'focus'])
+      window.addEventListener(type, refresh, { signal: listeners.signal })
+    document.addEventListener('visibilitychange', refresh, { signal: listeners.signal })
     return () => listeners.abort()
-  }, [binding, refetch, until])
+  }, [binding, client, deadline, queryKey, refetch])
   const mutation = useMutation({
     mutationKey: queryKey,
     networkMode: 'always',
@@ -103,13 +107,12 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
       await client.cancelQueries({ queryKey })
       if (valid()) {
         client.setQueryData(queryKey, saved)
-        if (Date.now() >= until) void client.invalidateQueries({ queryKey, exact: true })
         return saved
       }
     },
-    onError: (error) => {
-      pause(error)
-      if (!(error instanceof ApiRequestError) || (error.status >= 500 && !error.retryAfterSeconds))
+    onSettled: (saved, error) => {
+      const retryAt = deadline(error)
+      if (Date.now() >= retryAt && (saved || (error && uncertain(error))))
         void client.invalidateQueries({ queryKey, exact: true })
     },
   })
@@ -117,7 +120,7 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
   const refresh = () => {
     const version = writeVersion.current
     syncZone()
-    if (owner && Date.now() >= until) {
+    if (owner && Date.now() >= deadline()) {
       void refetch({ cancelRefetch: false }).then((result) => {
         if (result.isSuccess && version === writeVersion.current && !mutation.isPending)
           mutation.reset()
@@ -128,9 +131,7 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
     lost(query.error) ||
     lost(mutation.error) ||
     (mutation.error instanceof Error && mutation.error.message === 'CONTEXT_SESSION_CHANGED')
-  const unknown =
-    mutation.isError &&
-    (!(mutation.error instanceof ApiRequestError) || mutation.error.status >= 500)
+  const unknown = mutation.isError && uncertain(mutation.error)
   const status = changed
     ? 'changed'
     : mutation.isPending
@@ -144,7 +145,7 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
             : undefined
   return {
     syncZone,
-    retryAt: until,
+    retryAt: deadline(),
     browserZone,
     mode: changed ? undefined : query.data,
     status,
@@ -153,7 +154,7 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
       !owner || source === 'invite' || changed || unknown || mutation.isPending || !query.data
         ? undefined
         : (mode, onSaved) => {
-            if (Date.now() < until || mode === query.data) return
+            if (Date.now() < deadline() || mode === query.data) return
             writeVersion.current++
             mutation.mutate(mode, {
               onSuccess(saved) {
