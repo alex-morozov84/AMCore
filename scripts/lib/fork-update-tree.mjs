@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { parse } from 'yaml'
+import { createRequire } from 'node:module'
 import { parseCiPolicy, parseCiRole } from './ci-policy.mjs'
 import { terminal } from './product-admin-placement.mjs'
 import { validateProductAdminPlacement } from './settings-files.mjs'
@@ -40,7 +40,8 @@ export function snapshot(ref, role) {
   assert.equal(parseCiRole(read('PROJECT_CONTEXT.md')), role)
   const policy = 'ci/product.json'
   const { mode } = parseCiPolicy(files.has(policy) ? read(policy) : null)
-  const workspace = parse(read('pnpm-workspace.yaml')).packages
+  const { parse } = createRequire(import.meta.url)('yaml')
+  const workspace = parse(read('pnpm-workspace.yaml'), { prettyErrors: false }).packages
   assert.deepEqual(workspace, ['apps/*', 'packages/*', 'docker/migrator'], 'Review workspace scope')
   const admin = JSON.parse(read(`${config}/product-admin.json`))
   assert.deepEqual(validateProductAdminPlacement(admin), [], 'Invalid product-admin settings')

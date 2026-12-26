@@ -374,7 +374,7 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
 
    The first command collects fresh lists under identical settings. Old lists with the same HEAD cannot establish coverage.
    Exit 3 means the comparison failed. Repair the input or environment. Exit 2 requires correcting a violation.
-   Exit 1 requires review. Accept only justified changes under team rules. Record the decision, owner, reason, behavior check, result and lost coverage in the product PR.
+   Stop on startup errors. Exit 1 with `Review` findings requires review. Accept only justified changes under team rules. Record the decision, owner, reason, behavior check, result and lost coverage in the product PR.
    Keep the nonzero report. Escalate access or data risks to the owner. Never waive mandatory checks. Even exit 0 needs this review.
 
    - Verify access and routes beyond the compared product-admin paths. Even current edge files can omit a lost page.

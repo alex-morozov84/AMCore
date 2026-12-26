@@ -42,11 +42,10 @@ const item = (caseId, skipReason, file = 'e2e/real-stack/a.spec.ts') => ({
 
 test('staff profiles require the declared files and every selected test', () => {
   const plan = { lane: 'staff', fixture: 'staff', files: ['a.spec.ts'] }
-  const tests = [{ ...item('a', undefined, 'e2e/staff/a.spec.ts'), id: 'a' }]
+  const profile = (reason) => [{ ...item('a', reason, 'e2e/staff/a.spec.ts'), id: 'a' }]
+  const tests = profile()
   assertCompleteProfile(tests, tests, plan)
-  const skipped = [
-    { ...tests[0], expectedStatus: 'skipped', skipReason: 'requires:disabled-console' },
-  ]
+  const skipped = profile('requires:disabled-console')
   assert.throws(() => assertCompleteProfile(skipped, skipped, plan), /Skipped case/)
   assert.throws(() => assertCompleteProfile(tests, skipped, plan), /Incomplete/)
   plan.files.push('absent.spec.ts')
@@ -59,11 +58,9 @@ test('a known case cannot acquire a foreign fixture or silently close a group', 
   const real = 'apps/web/e2e/real-stack'
   for (const dir of [real, config, 'scripts']) mkdirSync(join(root, dir), { recursive: true })
   const settings = { version: 1, mode: 'path', alias: 'admin' }
-  writeFileSync(join(root, config, 'admin-console.json'), JSON.stringify(settings))
-  writeFileSync(
-    join(root, 'scripts/product-admin-e2e-plan.mjs'),
-    'export const productAdminE2ePlans={}'
-  )
+  const write = (path, data) => writeFileSync(join(root, path), data)
+  write(`${config}/admin-console.json`, JSON.stringify(settings))
+  write('scripts/product-admin-e2e-plan.mjs', 'export const productAdminE2ePlans={}')
   const lane = 'configured-standard'
   const summary = item(
     'summary',
@@ -110,7 +107,7 @@ test('a known case cannot acquire a foreign fixture or silently close a group', 
   assert.deepEqual(reports.pop(), [2, `Missing incoming spec ${file}`])
   const moved = `${real}/a.spec.ts`
   const copy = { ...empty, files: new Map([[moved, '100644 blob']]) }
-  writeFileSync(join(root, moved), '')
+  write(moved, '')
   assert.deepEqual(run(copy), [moved])
   assert.equal(reports.pop()[0], 1)
   run(copy, copy)
@@ -118,7 +115,7 @@ test('a known case cannot acquire a foreign fixture or silently close a group', 
   run(empty, { ...empty, files: new Map([[file, '100644 old']]) })
   assert.equal(reports.pop()[0], 1)
   mkdirSync(join(root, 'apps/web/e2e/unknown'))
-  writeFileSync(join(root, file), '')
+  write(file, '')
   run(added)
   assert.equal(reports.at(-1)[0], 2)
   assert.match(reports.pop()[1], /No configured/)
