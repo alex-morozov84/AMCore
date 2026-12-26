@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 
+import { PortalTime } from '@/features/time-mode'
 import { ClientMessages } from '@/i18n/client-message-boundary'
 import { SIDEBAR_COOKIE_NAME } from '@/shared/ui/sidebar-cookie'
 import { AccountMenu } from '@/widgets/account-menu'
@@ -40,7 +41,12 @@ export async function OrganizationAccessFrame({
       sessionsHref={sessionsHref}
       sidebarFooter={sidebarFooter}
       defaultSidebarOpen={value === undefined ? undefined : value === 'true'}
-      navigationAfterDashboard={<OrganizationNavigationEntry placement={placement} />}
+      navigationAfterDashboard={
+        <OrganizationNavigationEntry
+          staff={!!sessionLoginHref && placement === organizationAccessPlacement}
+          placement={placement}
+        />
+      }
     >
       {children}
     </AppShell>
@@ -52,13 +58,16 @@ export async function OrganizationAccessFrame({
         'nav',
         'sessions',
         'account',
+        'timeMode',
         'organizationAccess',
         'ownApiKeys',
         'dashboard',
       ]}
     >
       {!headerEnd || sessionLoginHref ? (
-        <PortalSessionBoundary loginHref={sessionLoginHref}>{shell}</PortalSessionBoundary>
+        <PortalSessionBoundary loginHref={sessionLoginHref}>
+          <PortalTime>{shell}</PortalTime>
+        </PortalSessionBoundary>
       ) : (
         shell
       )}

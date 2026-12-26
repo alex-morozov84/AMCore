@@ -78,7 +78,6 @@ export function ConsentJourney({
       <InvitationConsent
         invitation={invitation}
         accountEmail={user.email}
-        timeZone={user.timezone}
         state={
           state.status === 'pending' ? 'pending' : state.status === 'unknown' ? 'unknown' : 'idle'
         }

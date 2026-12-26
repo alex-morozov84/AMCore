@@ -82,12 +82,8 @@ sign-in histories; see [sign-in setup](users.md#understand-sign-in-setup).
 ## Choose the time zone and range
 
 The selected date range stays visible above the filters, including when the
-filter form is collapsed on a narrow screen. The **Time** selector in the Console
-header applies to dates throughout the Console. It starts at **UTC** and remembers
-your choice in this browser, including after reload. **Local time** uses your
-browser's time zone; its option shows the IANA zone and current UTC offset.
-The closed selector shows UTC or the selected local offset. Switching zones changes how the same interval
-is displayed, not which events belong to it.
+filter form is collapsed on a narrow screen. Use the [account menu](README.md#display-time-zone)
+to change the zone. The selected interval still covers the same events.
 
 The start of an interval is included; its end is excluded. A range can span
 at most 31 days and cannot end in the future. Future calendar days are
@@ -95,7 +91,7 @@ disabled, and today's time fields stop at the current time. New calendar
 selections start with seconds set to `00`; you can adjust them. Selecting
 dates or a preset changes the form, so choose **Apply filters** to load that
 interval. If a local time is ambiguous or does not exist during a clock
-change, the form shows an error.
+change, choose **Enter in UTC** and enter the intended UTC boundaries.
 
 ## Browse and recover
 

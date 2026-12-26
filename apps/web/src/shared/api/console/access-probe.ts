@@ -7,6 +7,7 @@ import {
   SessionStageTimeoutError,
   SessionVaultUnavailableError,
 } from '../bff/errors'
+import { parseRetryAfterSeconds } from '../retry-after'
 
 import { getConsoleAwareAccessToken } from './access-token'
 
@@ -17,14 +18,14 @@ const API_URL = getBackendBaseUrl()
 export type ConsoleAccessProbe =
   | { kind: 'admitted' }
   | { kind: 'denied'; status: 401 | 403 }
-  | { kind: 'upstream-unavailable' }
+  | { kind: 'upstream-unavailable'; retryAfterSeconds?: number; status?: 429 | 503 }
   | { kind: 'indeterminate' }
 
 /** A live, fail-closed policy probe shared by console pages and BFF handlers. */
 export async function probeConsoleAccess(): Promise<ConsoleAccessProbe> {
   try {
     const accessToken = await getConsoleAwareAccessToken()
-    return await probeConsoleAccessWithToken(
+    const result = await probeConsoleAccessWithToken(
       typeof accessToken === 'object' && accessToken !== null
         ? accessToken.accessToken
         : accessToken,
@@ -33,6 +34,8 @@ export async function probeConsoleAccess(): Promise<ConsoleAccessProbe> {
         ? accessToken.browserHeaders
         : undefined
     )
+    if (result.kind !== 'upstream-unavailable') return result
+    return result.status === 503 ? { kind: 'upstream-unavailable' } : { kind: 'indeterminate' }
   } catch (error) {
     // Logout retains an inert cookie; a missing vault entry is a known absence of authority.
     if (error instanceof SessionNotFoundError) return { kind: 'denied', status: 401 }
@@ -52,19 +55,27 @@ export async function probeConsoleAccess(): Promise<ConsoleAccessProbe> {
 export async function probeConsoleAccessWithToken(
   accessToken: string | null,
   source: Headers,
-  bindingHeaders?: Record<string, string>
+  bindingHeaders?: Record<string, string>,
+  signal?: AbortSignal
 ): Promise<ConsoleAccessProbe> {
   try {
     if (!accessToken) return { kind: 'denied', status: 401 }
     const upstream = await fetchBackendResponse(`${API_URL}/api/v1/admin/access`, source, {
       cache: 'no-store',
+      signal,
       headers: { Authorization: `Bearer ${accessToken}`, ...bindingHeaders },
     })
     if (upstream.status === 204) return { kind: 'admitted' }
     if (upstream.status === 401 || upstream.status === 403) {
       return { kind: 'denied', status: upstream.status }
     }
-    return upstream.status === 503 ? { kind: 'upstream-unavailable' } : { kind: 'indeterminate' }
+    return upstream.status === 503 || upstream.status === 429
+      ? {
+          kind: 'upstream-unavailable',
+          status: upstream.status,
+          retryAfterSeconds: parseRetryAfterSeconds(upstream.headers),
+        }
+      : { kind: 'indeterminate' }
   } catch {
     return { kind: 'indeterminate' }
   }

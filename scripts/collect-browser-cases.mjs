@@ -7,12 +7,13 @@ import { allocateControlSocket } from './stand/control-socket.mjs'
 import { browserCaseReplacements } from './lib/browser-case-replacements.mjs'
 import { fixedBrowserProfile } from './lib/fixed-browser-profiles.mjs'
 import { LOCALE_CATALOGUES } from './lib/settings-files.mjs'
-import { sourceSettings } from './stand/settings-policy.mjs'
+import { assertCompiledSettings, sourceSettings } from './stand/settings-policy.mjs'
 import { projectChoices } from './stand/project.mjs'
 import { runIdentity } from './lighthouse/identity.mjs'
 import { run } from './stand/process.mjs'
-import { collect, groupArguments } from './stand/test-inventory.mjs'
+import { assertCompleteProfile, collect, groupArguments } from './stand/test-inventory.mjs'
 
+const checkUpdate = process.argv.includes('--check-update')
 const worktree = process.cwd()
 // The verifier inside each checkout validates against its own manifest protocol.
 const { supervise } = await import(
@@ -61,9 +62,18 @@ const fixed = {}
 const { productAdminE2ePlans } = await import(
   pathToFileURL(join(worktree, 'scripts/product-admin-e2e-plan.mjs')).href
 )
+if (checkUpdate)
+  for (const [lane, profile] of Object.entries(productAdminE2ePlans))
+    if (profile.configured) assert(lanes.includes(lane), `Unplanned profile ${lane}`)
 for (const lane of lanes) {
   await collectLane(lane, productAdminE2ePlans[lane])
+  if (checkUpdate)
+    assert(
+      inventories[lane].some((c) => c.expectedStatus === 'passed'),
+      `Empty group ${lane}`
+    )
 }
+if (checkUpdate) assert.deepEqual(Object.keys(inventories), lanes, 'Browser groups differ')
 if (process.env.AMCORE_CI_ROLE === 'upstream-starter') {
   for (const lane of basePlanner.ciLanes(worktree)) {
     const profile = fixedBrowserProfile(lane, productAdminE2ePlans)
@@ -140,8 +150,15 @@ async function collectLane(lane, profile, profileInventory = inventories) {
           AMCORE_STAND_TOKEN: token,
         },
       }
+      if (checkUpdate)
+        await assertCompiledSettings(
+          { ...manifest, sourceSettings: settings, exercisedSettings: settings },
+          true
+        )
       if (profile) {
         const cases = await collect(options, profile.files ?? [], project)
+        if (checkUpdate && preservedProfile)
+          assertCompleteProfile(await collect(options, [], project), cases, profile)
         profileInventory[lane] =
           profile.fixture === 'organization-setup'
             ? cases.map((item) => ({
@@ -168,7 +185,23 @@ async function collectLane(lane, profile, profileInventory = inventories) {
         }
         await groupArguments(manifest, group, options)
         const inventory = JSON.parse(await readFile(join(directory, 'inventory.json'), 'utf8'))
+        if (checkUpdate)
+          assert.deepEqual(
+            [...new Set(inventory.selected.map((test) => test.file))].sort(),
+            basePlanner.selectedFiles(worktree, group)
+          )
         inventories[lane] = inventory.selected
+      }
+      const fixture = checkUpdate && !legacy && basePlanner.consoleFixture?.(worktree)
+      if (
+        fixture &&
+        lane === (fixture.project === 'real-stack' ? 'configured-standard' : 'configured-console')
+      ) {
+        const selected = await collect(options, fixture.args, fixture.project)
+        const expected = inventories[lane].filter(
+          (c) => c.file === fixture.file && c.skipReason === fixture.prerequisite
+        )
+        assert.deepEqual(selected, expected, `Check selection for ${fixture.name}`)
       }
     } finally {
       await close()

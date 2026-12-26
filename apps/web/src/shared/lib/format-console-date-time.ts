@@ -1,3 +1,4 @@
+import type { DateTimeFormatOptions } from 'next-intl'
 import type { getFormatter } from 'next-intl/server'
 
 type Formatter = Awaited<ReturnType<typeof getFormatter>>
@@ -17,4 +18,17 @@ export function formatConsoleTime(
     timeStyle: options?.seconds ? 'medium' : 'short',
     timeZone: options?.timeZone,
   })
+}
+
+export type InstantFormat = DateTimeFormatOptions | 'long' | 'short'
+
+export function formatInstant(
+  formatter: Formatter,
+  value: Date,
+  options: InstantFormat,
+  zone: string
+) {
+  return typeof options === 'string'
+    ? formatter.dateTime(value, options, { timeZone: zone })
+    : formatter.dateTime(value, { ...options, timeZone: options.timeZone ?? zone })
 }

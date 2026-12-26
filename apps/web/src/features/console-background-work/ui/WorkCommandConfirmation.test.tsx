@@ -3,6 +3,8 @@ import { DEFAULT_LOCALE, type WorkJob, type WorkSummary } from '@amcore/shared'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { ConsoleTimeZoneProvider } from '@/shared/lib/console-time-zone'
+
 import messages from './work-confirmation-copy.fixture.json'
 import { WorkCommandConfirmation } from './WorkCommandConfirmation'
 
@@ -38,14 +40,16 @@ function view(operation: 'retry' | 'cancel' | 'cleanup' | 'pause' | 'resume') {
   const confirm = vi.fn()
   render(
     <NextIntlClientProvider locale={DEFAULT_LOCALE} messages={messages}>
-      <WorkCommandConfirmation
-        work={work}
-        operation={operation}
-        targets={operation === 'pause' || operation === 'resume' ? [] : [row]}
-        finalFocus={false}
-        onClose={vi.fn()}
-        onConfirm={confirm}
-      />
+      <ConsoleTimeZoneProvider value={{ mode: 'utc' }}>
+        <WorkCommandConfirmation
+          work={work}
+          operation={operation}
+          targets={operation === 'pause' || operation === 'resume' ? [] : [row]}
+          finalFocus={false}
+          onClose={vi.fn()}
+          onConfirm={confirm}
+        />
+      </ConsoleTimeZoneProvider>
     </NextIntlClientProvider>
   )
   return confirm

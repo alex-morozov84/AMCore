@@ -7,6 +7,9 @@ authentication, assets or Operations Console routes.
 
 ## Ordinary placement
 
+You can [move the account time control](account-menu-and-profile.md#place-or-replace-the-menu)
+without changing the routes or formatting individual tables.
+
 For the bundled administration area, configure the
 [shared placement source and matching physical subtree](placement-and-sessions.md).
 Its default path is `/manage`; host mode exposes the same pages at the staff host root.

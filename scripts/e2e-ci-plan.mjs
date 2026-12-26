@@ -3,7 +3,7 @@ import { productAdminCiLanes, productAdminE2ePlans } from './product-admin-e2e-p
 import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-const specPattern = /\.(spec|test)\.[cm]?[jt]sx?$/
+export const specPattern = /\.(spec|test)\.[cm]?[jt]sx?$/
 export function specFiles(root, directory = 'apps/web/e2e/real-stack') {
   const base = join(root, directory)
   if (!existsSync(base)) throw new Error(`Missing E2E directory: ${directory}`)

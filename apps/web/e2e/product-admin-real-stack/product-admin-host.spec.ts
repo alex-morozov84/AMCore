@@ -2,10 +2,18 @@ import { PRODUCT_ADMIN_CONFIG } from '@amcore/shared'
 import { expect, type Page, test } from '@playwright/test'
 
 import { setSystemRole } from '../real-stack/admin-helpers'
-import { loginViaUi, logoutViaApi, registerViaUi, uniqueEmail } from '../real-stack/helpers'
+import {
+  loginViaUi,
+  logoutViaApi,
+  registerViaUi,
+  TEST_PASSWORD,
+  uniqueEmail,
+} from '../real-stack/helpers'
 import { expectNoAxeViolations } from '../shared/axe'
 import { messages, productPath } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
+import { resetBrowserProbeDomainBudget } from '../support/mfa-domain-fixture.mjs'
+import { preparePasswordAccount } from '../support/password-account'
 import { settingsProof } from '../support/runtime-settings-proof'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
@@ -36,6 +44,93 @@ async function recoverStaffMenu(page: Page, staff: string) {
   }
 }
 
+test('the same account shares its time mode across hosts on return, another account stays local', async ({
+  browser,
+}) => {
+  const { product, staff } = activeTarget().origins
+  if (!staff) throw new Error('Staff host required')
+  const context = await browser.newContext({ baseURL: product, ignoreHTTPSErrors: true })
+  try {
+    const page = await context.newPage()
+    const member = uniqueEmail('time-member')
+    const buyer = uniqueEmail('time-buyer')
+    await registerViaUi(page, member)
+    expect((await logoutViaApi(context.request, product)).status()).toBe(200)
+    await registerViaUi(page, buyer)
+    const staffPage = await context.newPage()
+    await login(staffPage, staff, member)
+    const openTime = async (target: Page, index: number) => {
+      await target.getByLabel(messages.account.menuLabel).click()
+      const choices = target.getByRole('menuitemradio')
+      await expect(choices.nth(index)).toHaveAttribute('aria-checked', 'true')
+      return choices
+    }
+    const staffTime = await openTime(staffPage, 0)
+    await expectNoAxeViolations(staffPage)
+    await staffTime.last().click()
+    await expect(staffTime.last()).toHaveAttribute('aria-checked', 'true')
+    await staffPage.keyboard.press('Escape')
+    await page.bringToFront()
+    await page.reload()
+    await openTime(page, 0)
+    await page.keyboard.press('Escape')
+    expect((await logoutViaApi(context.request, product)).status()).toBe(200)
+    await login(page, product, member)
+    const productTime = await openTime(page, 1)
+    await productTime.first().click()
+    await expect(productTime.first()).toHaveAttribute('aria-checked', 'true')
+    // Headless Chromium keeps both pages visible and omits the native window focus event.
+    const read = staffPage.waitForResponse(staff + '/api/time-mode')
+    await staffPage.bringToFront()
+    await staffPage.evaluate(() => window.dispatchEvent(new Event('focus')))
+    const response = await read
+    expect(response.status()).toBe(200)
+    expect((await response.json()).data.mode).toBe('local')
+    await openTime(staffPage, 0)
+  } finally {
+    await context.close()
+  }
+})
+
+// Full document loads exercise navigation independently of the three-session journey.
+test('staff navigation keeps the server-selected link through hydration and back navigation', async ({
+  page,
+}) => {
+  const { staff } = activeTarget().origins
+  if (!staff) throw new Error('Staff host required')
+  const member = uniqueEmail('navigation-member')
+  await preparePasswordAccount(member, TEST_PASSWORD, { emailVerified: false })
+  await login(page, staff, member)
+  const hydration: string[] = []
+  page.on('console', (message) => {
+    if (/hydration|hydrated|#418/i.test(message.text())) hydration.push(message.text())
+  })
+  const active = 'a[data-active]'
+  for (const path of ['/organizations?view=list', '/settings/api-keys']) {
+    const response = await page.goto(staff + productPath(path))
+    const html = await response!.text()
+    const expected = productPath(path)
+    expect(
+      await page.evaluate(
+        ({ html, active }) =>
+          Array.from(
+            new DOMParser().parseFromString(html, 'text/html').querySelectorAll(active),
+            (a) => a.getAttribute('href')
+          ),
+        { html, active }
+      )
+    ).toEqual([expected])
+    await expect(page.getByLabel(messages.account.menuLabel)).toBeVisible()
+    await expect(page.locator(active)).toHaveAttribute('href', expected)
+  }
+  await page.goBack()
+  await expect(page.locator(active)).toHaveAttribute(
+    'href',
+    productPath('/organizations?view=list')
+  )
+  expect(hydration).toEqual([])
+})
+
 test('one browser preserves product, staff and Console identities and contains copied cookies', async ({
   browser,
 }) => {
@@ -54,6 +149,8 @@ test('one browser preserves product, staff and Console identities and contains c
       expect((await logoutViaApi(context.request, product)).status()).toBe(200)
     }
     setSystemRole(operator, 'SUPER_ADMIN')
+    // Isolate setup traffic before the first sign-in. Keep one budget across all three sessions.
+    resetBrowserProbeDomainBudget(target)
     await login(page, consoleOrigin, operator)
     await login(page, staff, member)
     await recoverStaffMenu(page, staff)

@@ -63,7 +63,6 @@ export function OwnApiKeyCreate({
 }) {
   const t = useTranslations('ownApiKeys')
   useEffect(() => () => controller.closeDraft(), [controller])
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const attempt = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -174,10 +173,7 @@ export function OwnApiKeyCreate({
             {attempt.input && (confirmed ? attempt.expiresAt : attempt.input.expiresAt) && (
               <div>
                 <p className="text-sm text-muted-foreground">{t('expires')}</p>
-                <Timestamp
-                  value={(confirmed ? attempt.expiresAt : attempt.input.expiresAt)!}
-                  timeZone={timeZone}
-                />
+                <Timestamp value={(confirmed ? attempt.expiresAt : attempt.input.expiresAt)!} />
               </div>
             )}
             {attempt.input && !(confirmed ? attempt.expiresAt : attempt.input.expiresAt) && (

@@ -110,10 +110,56 @@ and [loading boundaries](../../apps/web/src/test/storybook/mobile-form/catalogue
 
 ### Timestamps
 
-Use `Timestamp` from `@/shared/ui/timestamp` for the common numeric date and smaller
-clock below it. Supply an ISO value and an optional time zone; `inline` and `date`
-variants support compact detail contexts. ConsoleTimestamp delegates to it and
-retains the Console's time-zone preference. Other consumers need no Console state.
+For an instant, pass an ISO timestamp with `Z` or an explicit offset. The signed-in
+shell applies the account's choice of device time or UTC. A table column can render
+`<Timestamp value={row.createdAt} />` from `@/shared/ui/timestamp`. The default puts
+the clock below the date. Use `variant="inline"`, `variant="date"` or `seconds` as needed.
+
+Keep an existing design with the same module's client hook. For example, a session
+cell can keep the long format and its own typography.
+
+```tsx
+'use client'
+
+import { useInstantText } from '@/shared/ui/timestamp'
+
+export function SessionDate({ createdAt }: { createdAt: string }) {
+  const format = useInstantText()
+  return <span>{format(createdAt, 'long')}</span>
+}
+```
+
+The hook also accepts epoch milliseconds and next-intl options. A fixed reference
+such as UTC can use `timeZone="UTC"` on `Timestamp` or `{ timeStyle: 'short', timeZone: 'UTC' }`
+in the hook. Identify that exception to the reader. A date-only view of an instant
+can change day. Keep a calendar date such as a birthday as a calendar value.
+Keep durations, cron rules, raw diagnostics and API values in their own units.
+
+Server markup and the first browser render use stable UTC digits. Until the preference
+is available, or outside a signed-in shell, the fallback is UTC. Check `ready` from
+`useTimeZone()` before relying on a choice for input. ESLint catches direct
+`dateTime`, `Intl.DateTimeFormat` and common locale date calls in application code.
+It cannot catch every alias or hand-built string. Check a midnight crossing in the browser.
+
+#### Enter an instant
+
+1. Read `useInputZone()` from `@/shared/lib/console-time-zone/use-input-zone`.
+   Show its `zone` beside the field. Disable entry until `ready`.
+2. Call `check()` before parsing a local edit. The parser reads the device zone
+   at that moment. If the check fails, keep the text for review without converting it.
+   Use `formatInputInstant(iso, mode)` and `parseInputInstant(text, mode)` from
+   `@/shared/lib/console-time-zone/input`. Keep valid drafts as instants across
+   zone changes. Preserve invalid text for correction.
+3. For a null result, ask for a correction. A local clock reading can occur twice
+   or never. Offer `enterUtc()` to enter a precise UTC value in this form alone.
+   Require a new valid entry before submission. Call `resetZone()` when cancelling
+   or finishing a draft if the same form stays mounted.
+4. Call `check()` again before submitting. If it fails, keep the draft and review the zone.
+   For a fixed confirmation boundary see `WorkCommandConfirmation`. For ordinary
+   editing see `useOwnKeyForm`.
+
+See [moving the control](../product-admin/account-menu-and-profile.md#place-or-replace-the-menu)
+and [session ownership](api-consumption.md#personal-data-and-session-changes).
 
 ### Password fields and page titles
 

@@ -44,6 +44,8 @@ unavailable page; streamed Next responses can already have HTTP status 200.
 
 ## Configure or move the administration area
 
+For a [release update](../operations/updating-a-fork.md#check-for-losses-during-an-update), check incoming pages under the retained alias before regenerating the edge files.
+
 1. Choose `path` or `host` and a lowercase, single-segment alias in the JSON source.
    Preflight an alias with `node scripts/check-product-admin-placement.mjs --alias=office`.
    Locale names, API/assets roots, route collisions and Console collisions are refused.
@@ -81,6 +83,12 @@ regenerate both areas' edge files before rebuilding, as described in
 [Choose the served locales](../frontend/i18n-and-errors.md#task-choose-the-served-locales).
 
 ## Session and account behavior
+
+Check direct loads of Organizations and My API keys in the active locale.
+The same item should be active before and after hydration. The staff host
+hides the physical alias. Custom placements use their own public paths.
+Account time follows the signed-in person across hosts. Return focus to a
+previously open page to refresh its choice.
 
 Path mode shares the website's session and browser binding cookies and the
 associated backend session.

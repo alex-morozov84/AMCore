@@ -58,7 +58,7 @@ export function AuditFilters({ baseHref, query, copy, locale }: Props) {
     event.preventDefault()
     const start = range.from.instant
     const end = range.to.instant
-    if (!start || !end || auditRangeError(start, end)) return
+    if (!range.input.check() || !start || !end || auditRangeError(start, end)) return
     navigate({
       actorId: actorId.trim() || undefined,
       actorType: query.actorType,

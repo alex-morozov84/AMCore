@@ -484,7 +484,7 @@ under Additional restrictions; the default excludes records completed in the
 last24 hours. Mandatory registration retention and safety checks always apply.
 Cleanup uses a date/time input in the displayed Console time zone, captured
 when the confirmation opens. The API still receives an exact UTC instant.
-Nonexistent or ambiguous local times are rejected. The cutoff checks completion
+For a skipped or repeated local time, choose **Enter in UTC** and review the cutoff. The cutoff checks completion
 time for each selected record, in addition to mandatory retention and safety
 predicates; cleanup does not delete business output.
 

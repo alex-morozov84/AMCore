@@ -10,7 +10,14 @@ describe('permission model field grammar', () => {
       [
         Subject.User,
         Prisma.UserScalarFieldEnum,
-        ['emailCanonical', 'passwordHash', 'avatarGeneration', 'avatarKey', 'passkeyRegistration'],
+        [
+          'emailCanonical',
+          'passwordHash',
+          'avatarGeneration',
+          'avatarKey',
+          'passkeyRegistration',
+          'displayTimeInUtc',
+        ],
       ],
       [Subject.Organization, Prisma.OrganizationScalarFieldEnum, []],
       [Subject.Role, Prisma.RoleScalarFieldEnum, []],

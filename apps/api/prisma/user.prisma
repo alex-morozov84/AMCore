@@ -88,6 +88,7 @@ model User {
   // never backfilled when these defaults change: a stored value cannot be told
   // apart from a preference the user actually chose.
   locale           String  @default("en")
+  displayTimeInUtc Boolean @default(false)
   timezone         String  @default("UTC")
 
   // Timestamps

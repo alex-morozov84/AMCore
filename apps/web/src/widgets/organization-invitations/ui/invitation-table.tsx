@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef } from 'react'
-import { useFormatter, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import type { InviteListItem } from '@amcore/shared'
 
 import { Card, CardContent } from '@/shared/ui/card'
@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table'
+import { useInstantText } from '@/shared/ui/timestamp'
 
 type Action = 'repeat' | 'replace' | 'revoke'
 export function InvitationTable({
@@ -30,16 +31,15 @@ export function InvitationTable({
   onAction(row: InviteListItem, action: Action, trigger: HTMLElement): void
 }) {
   const t = useTranslations('organizationInvitations')
-  const format = useFormatter()
+  const format = useInstantText()
   const dates = (row: InviteListItem) => (
     <div className="space-y-1 text-sm">
       <p>
-        {t('issued')}: {format.dateTime(new Date(row.issuedAt), { dateStyle: 'medium' })}
+        {t('issued')}: {format(row.issuedAt, { dateStyle: 'medium' })}
         {row.issuedAtEstimated && ` (${t('estimated')})`}
       </p>
       <p>
-        {t('expires')}:{' '}
-        {format.dateTime(new Date(row.expiresAt), { dateStyle: 'medium', timeStyle: 'short' })}
+        {t('expires')}: {format(row.expiresAt, { dateStyle: 'medium', timeStyle: 'short' })}
       </p>
     </div>
   )
