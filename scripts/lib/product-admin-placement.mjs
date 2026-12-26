@@ -9,7 +9,7 @@ import {
   readProductAdminPlacement,
 } from './settings-files.mjs'
 
-const terminal = /^(?:page|route)\.[cm]?[jt]sx?$/
+export const terminal = /^(?:page|route)\.[cm]?[jt]sx?$/
 const metadata =
   /^(?:robots|sitemap|manifest|icon|apple-icon|opengraph-image|twitter-image|favicon)(?:\.|$)/
 const group = /^\([^)]*\)$/

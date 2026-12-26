@@ -149,6 +149,7 @@ The mocked and server-mocked projects share the configured mocked job.
 It uses the source settings and prepares local HTTPS when a surface uses a
 separate host.
 
+The [local update check](updating-a-fork.md#check-for-losses-during-an-update) compares browser lists before CI. Only execution proves the selected cases passed.
 When a product merges an AMCore update, CI checks the Git history and contents
 of changed browser specs. An existing spec may pass the executor check without
 a configured lane when its base contents match the common AMCore ancestor and
