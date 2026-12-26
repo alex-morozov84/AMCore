@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
@@ -11,6 +12,7 @@ import {
   fixturePrerequisite,
   isFixtureCase,
   requireConfiguredBaseCases,
+  retainedCaseId,
 } from './configured-browser-cases.mjs'
 
 const role = 'downstream-product'
@@ -22,12 +24,35 @@ function changes(from, to, label) {
   return files.filter((f) => specPattern.test(f) && to.has(f))
 }
 
-export function checkOwners([b, p, u, r], root, base, report) {
+function adaptations(args, [b, p, u, r], incoming) {
+  const links = new Map()
+  for (const arg of args) {
+    const [, file, id] = /^--adapt=(.+)=([^=]+)$/.exec(arg) ?? []
+    assert(
+      file && !links.has(file) && ![...links.values()].includes(id),
+      'Use unique --adapt=path=id'
+    )
+    assert(
+      incoming.includes(file) &&
+        u.files.get(file).startsWith('100') &&
+        !b.files.has(file) &&
+        !p.files.has(file) &&
+        !r.files.has(file),
+      `Expected a new release spec absent from the result: ${file}`
+    )
+    links.set(file, id)
+  }
+  return links
+}
+
+export function checkOwners(trees, root, base, report, args = []) {
+  const [b, p, u, r] = trees
   const { mode } = p
   const groups = selectCiGroups({ role, mode, areas: {}, integration: true, diffComplete: true })
   if (groups.web !== 'runtime') report(1, `${mode} has no runtime proof. Run browser checks.`)
   const incoming = changes(b.files, u.files, 'Incoming tests')
   const changed = changes(p.files, r.files, 'Product changes')
+  const links = adaptations(args, trees, incoming)
   const adapted = incoming.filter((f) => r.files.has(f) && r.files.get(f) !== u.files.get(f))
   if (adapted.length) report(1, `Check release cases in ${adapted.join('\n')}`)
   const head = git('.', 'rev-parse', 'HEAD')
@@ -37,6 +62,7 @@ export function checkOwners([b, p, u, r], root, base, report) {
   for (const file of new Set([...incoming, ...changed])) {
     const blob = r.files.get(file)
     if (!blob) {
+      if (links.has(file)) continue
       const sourceBlob = u.files.get(file)
       const moved =
         sourceBlob.startsWith('100') && additions.find((dest) => r.files.get(dest) === sourceBlob)
@@ -56,7 +82,7 @@ export function checkOwners([b, p, u, r], root, base, report) {
       }
     }
   }
-  return required
+  return { required, links }
 }
 
 async function plans(root) {
@@ -77,7 +103,23 @@ function checkSkips(lane, before, cases, fixture, report) {
   }
 }
 
-export async function checkCases(base, root, source, before, after, required, report) {
+function checkAdaptations({ required, links }, before, collected, report) {
+  const previous = Object.values(before.lanes).flat()
+  for (const [file, id] of links) {
+    const test = collected.find((c) => c.stableId === id)
+    const path = `apps/web/${test?.file}`
+    if (
+      !test?.caseId ||
+      test.expectedStatus !== 'passed' ||
+      !required.includes(path) ||
+      previous.some((c) => c.caseId === test.caseId || retainedCaseId(c, true) === `case-id:${id}`)
+    )
+      report(2, `Expected a new selected case-id:${id} for ${file}`)
+    else report(1, `Verify ${file} → ${path} case-id:${id}`)
+  }
+}
+
+export async function checkCases(base, root, source, before, after, selection, report) {
   const identity = ({ run }) => ({ source, run, attempt: '1' })
   const fixture = consoleFixture(root)
   const old = await plans(base)
@@ -90,7 +132,8 @@ export async function checkCases(base, root, source, before, after, required, re
     checkSkips(lane, before.lanes[lane] ?? [], cases, fixture, report)
   const collected = Object.values(after.lanes).flat()
   const listed = new Set(collected.map(({ file }) => `apps/web/${file}`))
-  for (const file of required) if (!listed.has(file)) report(2, `Unlisted spec ${file}`)
+  checkAdaptations(selection, before, collected, report)
+  for (const file of selection.required) if (!listed.has(file)) report(2, `Unlisted spec ${file}`)
   try {
     configuredBrowserCases(root, identity(after), after)
     configuredConsoleFixtureDigest(root, after)

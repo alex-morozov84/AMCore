@@ -237,7 +237,7 @@ In your first assessment, [check the active agent instructions](../amcore.md#whe
    git merge-base --all "$P" "$U"
    ```
 
-   Continue only with full history and exactly one common ancestor. If it equals `U`, stop here.
+   Require full history (`git rev-parse --is-shallow-repository` must print `false`) and exactly one common ancestor. If it equals `U`, stop here.
    Never use `--allow-unrelated-histories`. Use an unused branch name below.
    For releases shipping `scripts/check-fork-update.mjs`, [prepare the comparison](#check-for-losses-during-an-update) before merging.
 
@@ -379,9 +379,19 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
 
    - Verify access and routes beyond the compared product-admin paths. Even current edge files can omit a lost page.
      Save stale-map failures before [regenerating in the product](../product-admin/placement-and-sessions.md#configure-or-move-the-administration-area).
-   - Review exact direct requirements by manifest and section. Types cannot replace runtime packages. Check imports, versions and the resolved graph.
+   - Compare direct requirements by manifest and section. Types cannot replace runtime packages. Check imports, versions and the resolved graph.
+     A missing route or requirement violates the check if either parent added it or both retain it. Review a deletion against a competing edit.
    - Compare incoming cases and assertions in each differing spec with the release, even if you kept the old file. Inspect helpers too. Review changed or lost groups even if every case has [valid replacements](ci-security.md#replace-a-mandatory-browser-case-in-a-fork).
      Verify skips (e.g. `requires:multiple-locales` only with one language), execution by ID and inherited exceptions against committed history. Provide separate runtime proof for `heavy-off`.
+
+   Keep new release tests with a working executor whenever applicable. Preserve the first failure if a test needs incompatible settings. For example, `organization-access` needs its own fixture, open signup and path administration.
+   For a spec present only in `U`, write a product test in a changed or new file with a configured executor.
+   Give it a unique `case-id` annotation. Both that ID and its Playwright ID must be new across all projected product groups, including skipped cases.
+   Refresh the copies as in step 4. Append one option per distinct file and ID to the first command on each comparison, for example
+   `--adapt=apps/web/e2e/organization-setup/organization-access.spec.ts=invited-staff-access`.
+   This local link requires review (exit 1). It verifies selection only. Run the test and compare setup, actions, assertions and outcomes with every release case.
+   Record the link, execution evidence and any lost guarantees in the product PR. Keep mandatory base cases under the [replacement procedure](ci-security.md#replace-a-mandatory-browser-case-in-a-fork).
+   Never add a release-only source to `case-replacements.json`. An unchanged move to a new selected spec needs review without the option.
 
 4. **After edits**, refresh `R` and repeat from the two restore commands. Reinstall for changed dependencies and rebuild affected shared output.
    After a hook changes the tree, require a clean checkout and exactly `P U` from `git show -s --format=%P HEAD`. Use `R=$(git rev-parse 'HEAD^{tree}')`.

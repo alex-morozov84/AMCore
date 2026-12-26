@@ -49,7 +49,7 @@ const legacyStableIds = {
   ]),
 }
 
-function retainedCaseId(item, legacy = false) {
+export function retainedCaseId(item, legacy = false) {
   const stableId =
     item.stableId ?? (legacy ? legacyStableIds[item.file]?.get(item.title) : undefined)
   return stableId ? `case-id:${stableId}` : item.caseId

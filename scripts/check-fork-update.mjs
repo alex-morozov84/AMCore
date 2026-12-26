@@ -7,7 +7,7 @@ import { compareEntries, config, git, snapshot } from './lib/fork-update-tree.mj
 import { checkCases, checkOwners } from './lib/fork-update-browser.mjs'
 import { sourceSettings } from './stand/settings-policy.mjs'
 
-const [product, release, result, base] = process.argv.slice(2)
+const [product, release, result, base, ...args] = process.argv.slice(2)
 const root = process.cwd()
 const candidate = resolve(import.meta.dirname, '..')
 const settings = ['locales', 'admin-console', 'product-admin'].map((key) => `${config}/${key}.json`)
@@ -18,7 +18,7 @@ function report(level, detail) {
 }
 
 function inputs() {
-  assert.equal(process.argv.length, 6, 'Supply product release tree /absolute/base')
+  assert(base, 'Supply product release tree /absolute/base')
   assert(isAbsolute(base), 'Use the absolute path to the projected product')
   assert.equal(git(root, 'rev-parse', '--is-shallow-repository'), 'false', 'Fetch full history')
   for (const [index, id] of [product, release, result].entries()) {
@@ -94,7 +94,7 @@ try {
     snapshot(id, i % 2 ? 'downstream-product' : 'upstream-starter')
   )
   compareEntries(trees, report)
-  const files = checkOwners(trees, candidate, product, report)
+  const selection = checkOwners(trees, candidate, product, report, args)
   const expected = await sourceSettings(candidate)
   const temp = realpathSync(tmpdir())
   for (const path of [root, base, candidate])
@@ -104,7 +104,7 @@ try {
     const previous = collect(base, directory, expected)
     const current = collect(candidate, directory, expected)
     assert.notEqual(previous.run, current.run)
-    await checkCases(base, candidate, product, previous, current, files, report)
+    await checkCases(base, candidate, product, previous, current, selection, report)
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
