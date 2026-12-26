@@ -2,10 +2,18 @@ import { PRODUCT_ADMIN_CONFIG } from '@amcore/shared'
 import { expect, type Page, test } from '@playwright/test'
 
 import { setSystemRole } from '../real-stack/admin-helpers'
-import { loginViaUi, logoutViaApi, registerViaUi, uniqueEmail } from '../real-stack/helpers'
+import {
+  loginViaUi,
+  logoutViaApi,
+  registerViaUi,
+  TEST_PASSWORD,
+  uniqueEmail,
+} from '../real-stack/helpers'
 import { expectNoAxeViolations } from '../shared/axe'
 import { messages, productPath } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
+import { resetBrowserProbeDomainBudget } from '../support/mfa-domain-fixture.mjs'
+import { preparePasswordAccount } from '../support/password-account'
 import { settingsProof } from '../support/runtime-settings-proof'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
@@ -84,6 +92,45 @@ test('the same account shares its time mode across hosts on return, another acco
   }
 })
 
+// Full document loads exercise navigation independently of the three-session journey.
+test('staff navigation keeps the server-selected link through hydration and back navigation', async ({
+  page,
+}) => {
+  const { staff } = activeTarget().origins
+  if (!staff) throw new Error('Staff host required')
+  const member = uniqueEmail('navigation-member')
+  await preparePasswordAccount(member, TEST_PASSWORD, { emailVerified: false })
+  await login(page, staff, member)
+  const hydration: string[] = []
+  page.on('console', (message) => {
+    if (/hydration|hydrated|#418/i.test(message.text())) hydration.push(message.text())
+  })
+  const active = 'a[data-active]'
+  for (const path of ['/organizations?view=list', '/settings/api-keys']) {
+    const response = await page.goto(staff + productPath(path))
+    const html = await response!.text()
+    const expected = productPath(path)
+    expect(
+      await page.evaluate(
+        ({ html, active }) =>
+          Array.from(
+            new DOMParser().parseFromString(html, 'text/html').querySelectorAll(active),
+            (a) => a.getAttribute('href')
+          ),
+        { html, active }
+      )
+    ).toEqual([expected])
+    await expect(page.getByLabel(messages.account.menuLabel)).toBeVisible()
+    await expect(page.locator(active)).toHaveAttribute('href', expected)
+  }
+  await page.goBack()
+  await expect(page.locator(active)).toHaveAttribute(
+    'href',
+    productPath('/organizations?view=list')
+  )
+  expect(hydration).toEqual([])
+})
+
 test('one browser preserves product, staff and Console identities and contains copied cookies', async ({
   browser,
 }) => {
@@ -102,37 +149,11 @@ test('one browser preserves product, staff and Console identities and contains c
       expect((await logoutViaApi(context.request, product)).status()).toBe(200)
     }
     setSystemRole(operator, 'SUPER_ADMIN')
+    // Isolate setup traffic before the first sign-in. Keep one budget across all three sessions.
+    resetBrowserProbeDomainBudget(target)
     await login(page, consoleOrigin, operator)
     await login(page, staff, member)
     await recoverStaffMenu(page, staff)
-    const hydration: string[] = []
-    page.on('console', (message) => {
-      if (/hydration|hydrated|#418/i.test(message.text())) hydration.push(message.text())
-    })
-    const active = 'a[data-active]'
-    for (const path of ['/organizations?view=list', '/settings/api-keys']) {
-      const response = await page.goto(staff + productPath(path))
-      const html = await response!.text()
-      const expected = productPath(path)
-      expect(
-        await page.evaluate(
-          ({ html, active }) =>
-            Array.from(
-              new DOMParser().parseFromString(html, 'text/html').querySelectorAll(active),
-              (a) => a.getAttribute('href')
-            ),
-          { html, active }
-        )
-      ).toEqual([expected])
-      await expect(page.getByLabel(messages.account.menuLabel)).toBeVisible()
-      await expect(page.locator(active)).toHaveAttribute('href', expected)
-    }
-    await page.goBack()
-    await expect(page.locator(active)).toHaveAttribute(
-      'href',
-      productPath('/organizations?view=list')
-    )
-    expect(hydration).toEqual([])
     await login(page, product, buyer)
     for (const [origin, email] of [
       [product, buyer],
