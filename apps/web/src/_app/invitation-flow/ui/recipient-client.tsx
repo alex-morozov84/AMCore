@@ -9,13 +9,13 @@ import {
 } from '@amcore/shared'
 
 import { RecipientAuth, RecipientSkeleton, RecipientStatus } from '@/_pages/invitation-recipient'
+import { AccountTime } from '@/entities/account-time'
 import {
   type InvitationAcceptDescriptor,
   invitationFlowClient,
   useInvitationFlow,
 } from '@/entities/invitation-flow'
 import type { OAuthActionProvider } from '@/features/auth-oauth'
-import { AccountTime } from '@/features/time-mode'
 import { authActions } from '@/shared/api/auth-api'
 import { getErrorCode } from '@/shared/api/errors'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'

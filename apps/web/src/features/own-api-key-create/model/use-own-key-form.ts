@@ -17,13 +17,12 @@ export const ownKeyOptions = apiKeyScopeOptions(CAPABILITY_CATALOGUE)
 const formSchema = createApiKeySchema.pick({ name: true })
 export function resolveOwnKeyExpiry(
   choice: string,
-  custom: string,
+  instant: string | null | undefined,
   now = Date.now()
 ): string | undefined {
   if (choice === 'none') return undefined
   if (choice !== 'custom') return new Date(now + Number(choice) * 86400000).toISOString()
-  const instant = parseInputInstant(custom, 'local')
-  if (!instant || Date.parse(instant) <= now) throw new Error('INVALID_EXPIRY')
+  if (!instant || !(Date.parse(instant) > now)) throw new Error('INVALID_EXPIRY')
   return instant
 }
 export function useOwnKeyForm(
@@ -65,13 +64,10 @@ export function useOwnKeyForm(
     }
     const { name } = parsed.data
     if (!valid) return
+    const instant = expiry === 'custom' && input.check() ? draft?.instant : null
     let expiresAt
     try {
-      if (expiry === 'custom') {
-        if (!input.check() || !draft?.instant || Date.parse(draft.instant) <= Date.now())
-          throw new Error('INVALID_EXPIRY')
-        expiresAt = draft.instant
-      } else expiresAt = resolveOwnKeyExpiry(expiry, custom)
+      expiresAt = resolveOwnKeyExpiry(expiry, instant)
       setInvalidExpiry(false)
     } catch {
       setInvalidExpiry(true)
@@ -86,6 +82,7 @@ export function useOwnKeyForm(
   }
   const reset = () => {
     form.reset()
+    input.resetZone()
     setSelected([])
     setExpiry('30')
     setDraft(undefined)

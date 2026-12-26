@@ -13,6 +13,7 @@
     "unavailable": "Could not refresh the time setting.",
     "changed": "Session changed. Reload this page.",
     "check": "Check setting",
+    "retryAt": "Try again after {time}.",
     "enterUtc": "Enter in UTC",
     "review": "Check the time zone and enter the time again."
   },
@@ -225,6 +226,7 @@
     "invalid": "This value is not valid."
   },
   "common": {
+    "timeFallback": "Times temporarily use UTC. Reload the page to check your setting again.",
     "invalidTime": "Time unavailable",
     "files": {
       "units": { "bytes": "B", "kb": "kB", "mb": "MB", "gb": "GB", "tb": "TB" },

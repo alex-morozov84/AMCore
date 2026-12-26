@@ -443,7 +443,7 @@ revocation features.
 
 ### Personal data and session changes
 
-Account time uses `useTimePreference` in `entities/user`. The query belongs to
+Account time uses `useTimePreference` in `entities/account-time`. The query belongs to
 the current session and surface. The product and Console adapters validate the
 captured session and require the expected origin for writes. Console also checks access.
 Only a verified ready invitation inspection supplies the separate context header

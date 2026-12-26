@@ -145,13 +145,16 @@ It cannot catch every alias or hand-built string. Check a midnight crossing in t
 
 1. Read `useInputZone()` from `@/shared/lib/console-time-zone/use-input-zone`.
    Show its `zone` beside the field. Disable entry until `ready`.
-2. Use `formatInputInstant(iso, mode)` and `parseInputInstant(text, mode)` from
+2. Call `check()` before parsing a local edit. The parser reads the device zone
+   at that moment. If the check fails, keep the text for review without converting it.
+   Use `formatInputInstant(iso, mode)` and `parseInputInstant(text, mode)` from
    `@/shared/lib/console-time-zone/input`. Keep valid drafts as instants across
    zone changes. Preserve invalid text for correction.
 3. For a null result, ask for a correction. A local clock reading can occur twice
    or never. Offer `enterUtc()` to enter a precise UTC value in this form alone.
-   Require a new valid entry before submission.
-4. Call `check()` before committing. If it fails, keep the draft and review the zone.
+   Require a new valid entry before submission. Call `resetZone()` when cancelling
+   or finishing a draft if the same form stays mounted.
+4. Call `check()` again before submitting. If it fails, keep the draft and review the zone.
    For a fixed confirmation boundary see `WorkCommandConfirmation`. For ordinary
    editing see `useOwnKeyForm`.
 

@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import type { UserResponse } from '@amcore/shared'
 import { ShieldCheckIcon } from 'lucide-react'
 
-import { AccountTime } from '@/features/time-mode'
+import { AccountTime } from '@/entities/account-time'
 import {
   Sidebar,
   SidebarContent,

@@ -36,6 +36,54 @@ async function recoverStaffMenu(page: Page, staff: string) {
   }
 }
 
+test('the same account shares its time mode across hosts on return, another account stays local', async ({
+  browser,
+}) => {
+  const { product, staff } = activeTarget().origins
+  if (!staff) throw new Error('Staff host required')
+  const context = await browser.newContext({ baseURL: product, ignoreHTTPSErrors: true })
+  try {
+    const page = await context.newPage()
+    const member = uniqueEmail('time-member')
+    const buyer = uniqueEmail('time-buyer')
+    await registerViaUi(page, member)
+    expect((await logoutViaApi(context.request, product)).status()).toBe(200)
+    await registerViaUi(page, buyer)
+    const staffPage = await context.newPage()
+    await login(staffPage, staff, member)
+    const openTime = async (target: Page, index: number) => {
+      await target.getByLabel(messages.account.menuLabel).click()
+      const choices = target.getByRole('menuitemradio')
+      await expect(choices.nth(index)).toHaveAttribute('aria-checked', 'true')
+      return choices
+    }
+    const staffTime = await openTime(staffPage, 0)
+    await expectNoAxeViolations(staffPage)
+    await staffTime.last().click()
+    await expect(staffTime.last()).toHaveAttribute('aria-checked', 'true')
+    await staffPage.keyboard.press('Escape')
+    await page.bringToFront()
+    await page.reload()
+    await openTime(page, 0)
+    await page.keyboard.press('Escape')
+    expect((await logoutViaApi(context.request, product)).status()).toBe(200)
+    await login(page, product, member)
+    const productTime = await openTime(page, 1)
+    await productTime.first().click()
+    await expect(productTime.first()).toHaveAttribute('aria-checked', 'true')
+    // Headless Chromium keeps both pages visible and omits the native window focus event.
+    const read = staffPage.waitForResponse(staff + '/api/time-mode')
+    await staffPage.bringToFront()
+    await staffPage.evaluate(() => window.dispatchEvent(new Event('focus')))
+    const response = await read
+    expect(response.status()).toBe(200)
+    expect((await response.json()).data.mode).toBe('local')
+    await openTime(staffPage, 0)
+  } finally {
+    await context.close()
+  }
+})
+
 test('one browser preserves product, staff and Console identities and contains copied cookies', async ({
   browser,
 }) => {

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { parseContextResponse } from '@/shared/api/context-response'
 import { apiClient, ApiRequestError } from '@/shared/api/http-client'
+import { markSessionChanged } from '@/shared/api/portal-session-marker'
 import {
   captureQuerySession,
   isCurrentQuerySession,
@@ -18,7 +19,7 @@ import { deviceZone } from '@/shared/lib/console-time-zone/preference'
 import 'client-only'
 
 const marker = 'amcore-time-mode-changed'
-type Source = 'product' | 'console' | 'invite'
+export type Source = 'product' | 'console' | 'invite'
 function lost(error: unknown) {
   return error instanceof ApiRequestError && [401, 403, 409].includes(error.status)
 }
@@ -35,10 +36,10 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
     setZone(deviceZone())
     setOffset(new Date().getTimezoneOffset())
   }
-  const until = useRef(0)
+  const [until, setUntil] = useState(0)
   const pause = (error: unknown) => {
     if (error instanceof ApiRequestError && error.retryAfterSeconds)
-      until.current = Date.now() + error.retryAfterSeconds * 1000
+      setUntil(Date.now() + error.retryAfterSeconds * 1000)
   }
   const query = useQuery({
     queryKey,
@@ -62,7 +63,7 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
     const refresh = () => {
       if (document.hidden) return
       syncZone()
-      if (binding && Date.now() >= until.current) void refetch({ cancelRefetch: false })
+      if (binding && Date.now() >= until) void refetch({ cancelRefetch: false })
     }
     syncZone()
     const storage = (event: StorageEvent) => {
@@ -71,19 +72,15 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
     const show = (event: PageTransitionEvent) => {
       if (event.persisted) refresh()
     }
-    window.addEventListener('storage', storage)
-    window.addEventListener('pageshow', show)
-    document.addEventListener('visibilitychange', refresh)
-    window.addEventListener('online', refresh)
-    window.addEventListener('focus', refresh)
-    return () => {
-      window.removeEventListener('storage', storage)
-      window.removeEventListener('pageshow', show)
-      document.removeEventListener('visibilitychange', refresh)
-      window.removeEventListener('online', refresh)
-      window.removeEventListener('focus', refresh)
-    }
-  }, [binding, refetch])
+    const listeners = new AbortController()
+    const { signal } = listeners
+    window.addEventListener('storage', storage, { signal })
+    window.addEventListener('pageshow', show, { signal })
+    document.addEventListener('visibilitychange', refresh, { signal })
+    window.addEventListener('online', refresh, { signal })
+    window.addEventListener('focus', refresh, { signal })
+    return () => listeners.abort()
+  }, [binding, refetch, until])
   const mutation = useMutation({
     mutationKey: queryKey,
     networkMode: 'always',
@@ -102,21 +99,17 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
       await client.cancelQueries({ queryKey })
       if (!valid() || source === 'invite') throw new Error('CONTEXT_SESSION_CHANGED')
       const saved = parse(await apiClient.patch(path, { mode }, { headers }))
-      try {
-        localStorage.setItem(marker, String(Date.now()))
-      } catch {
-        /* Recheck on return. */
-      }
+      markSessionChanged(marker)
       await client.cancelQueries({ queryKey })
       if (valid()) {
         client.setQueryData(queryKey, saved)
-        if (Date.now() >= until.current) void client.invalidateQueries({ queryKey, exact: true })
+        if (Date.now() >= until) void client.invalidateQueries({ queryKey, exact: true })
         return saved
       }
     },
     onError: (error) => {
       pause(error)
-      if (!(error instanceof ApiRequestError) || error.status >= 500)
+      if (!(error instanceof ApiRequestError) || (error.status >= 500 && !error.retryAfterSeconds))
         void client.invalidateQueries({ queryKey, exact: true })
     },
   })
@@ -124,7 +117,7 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
   const refresh = () => {
     const version = writeVersion.current
     syncZone()
-    if (owner && Date.now() >= until.current) {
+    if (owner && Date.now() >= until) {
       void refetch({ cancelRefetch: false }).then((result) => {
         if (result.isSuccess && version === writeVersion.current && !mutation.isPending)
           mutation.reset()
@@ -137,7 +130,6 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
     (mutation.error instanceof Error && mutation.error.message === 'CONTEXT_SESSION_CHANGED')
   const unknown =
     mutation.isError &&
-    query.dataUpdatedAt <= mutation.submittedAt &&
     (!(mutation.error instanceof ApiRequestError) || mutation.error.status >= 500)
   const status = changed
     ? 'changed'
@@ -152,6 +144,7 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
             : undefined
   return {
     syncZone,
+    retryAt: until,
     browserZone,
     mode: changed ? undefined : query.data,
     status,
@@ -160,7 +153,7 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
       !owner || source === 'invite' || changed || unknown || mutation.isPending || !query.data
         ? undefined
         : (mode, onSaved) => {
-            if (Date.now() < until.current || mode === query.data) return
+            if (Date.now() < until || mode === query.data) return
             writeVersion.current++
             mutation.mutate(mode, {
               onSuccess(saved) {

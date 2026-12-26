@@ -72,16 +72,42 @@ describe('account time ownership', () => {
     await waitFor(() => expect(result.current.mode).toBe('utc'))
     expect(result.current.setMode).toBeUndefined()
   })
-  it('respects Retry-After on repeated attempts and focus', async () => {
+  it.each(['utc', 'local'] as const)(
+    'keeps an uncertain write neutral after reading %s',
+    async (mode) => {
+      const get = vi
+        .spyOn(apiClient, 'get')
+        .mockResolvedValueOnce(reply(owner, 'local'))
+        .mockResolvedValue(reply(owner, mode))
+      const patch = vi.spyOn(apiClient, 'patch').mockRejectedValue(new Error('lost response'))
+      const saved = vi.fn()
+      const { result, client } = setup()
+      await waitFor(() => expect(result.current.mode).toBe('local'))
+      act(() => result.current.setMode?.('utc', saved))
+      await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(client.isFetching()).toBe(0))
+      await waitFor(() => expect(result.current.status).toBe('unknown'))
+      expect(result.current.mode).toBe(mode)
+      act(() => result.current.refresh?.())
+      await waitFor(() => expect(result.current.status).toBeUndefined())
+      expect(patch).toHaveBeenCalledOnce()
+      expect(saved).not.toHaveBeenCalled()
+    }
+  )
+  it.each([429, 503])('respects Retry-After on %i until the deadline', async (status) => {
+    const now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue(reply(owner, 'local'))
     const patch = vi
       .spyOn(apiClient, 'patch')
-      .mockRejectedValue(new ApiRequestError(429, undefined, 60))
+      .mockRejectedValue(new ApiRequestError(status, undefined, 60))
     const { result } = setup()
     await waitFor(() => expect(result.current.mode).toBe('local'))
     const saved = vi.fn()
     act(() => result.current.setMode?.('utc', saved))
-    await waitFor(() => expect(result.current.status).toBe('failed'))
+    await waitFor(() => expect(result.current.status).toBe(status === 429 ? 'failed' : 'unknown'))
+    expect(result.current.retryAt).toBe(now + 60000)
+    clock.mockReturnValue(now + 59999)
     act(() => {
       window.dispatchEvent(new Event('focus'))
       result.current.refresh?.()
@@ -89,6 +115,11 @@ describe('account time ownership', () => {
     })
     expect(patch).toHaveBeenCalledOnce()
     expect(get).toHaveBeenCalledOnce()
+    clock.mockReturnValue(now + 60000)
+    act(() => result.current.refresh?.())
+    await waitFor(() => expect(result.current.status).toBeUndefined())
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(patch).toHaveBeenCalledOnce()
     expect(saved).not.toHaveBeenCalled()
   })
 })

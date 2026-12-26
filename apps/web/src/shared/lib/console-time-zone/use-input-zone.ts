@@ -25,6 +25,7 @@ export function useInputZone(fixed = false) {
     changed,
     override: !!locked && mode !== current.mode,
     check,
+    resetZone: () => setLocked(undefined),
     enterUtc: () => setLocked({ mode: 'utc', zone: 'UTC' }),
   }
 }

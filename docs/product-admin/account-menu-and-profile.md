@@ -76,6 +76,8 @@ handler. `onSaved: () => void` runs after confirmation. Show the selected option
 only when ready. Keep UTC available when device zone detection fails and `setMode`
 is available. Announce `saving`, offer `refresh?.()` for `failed`, `unknown` or
 `unavailable` and ask for a reload on `changed`. Keep `timeMode` messages available.
+While `retryAt` is in the future, show the retry time and disable retry and save.
+A read after a lost response shows the current choice without confirming the write.
 The shell checks the device zone on focus and return to a visible tab. The menu
 also calls `syncZone?.()` when opened.
 

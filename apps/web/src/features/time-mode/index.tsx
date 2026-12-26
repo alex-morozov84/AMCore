@@ -1,11 +1,14 @@
 'use client'
 
-import { type ReactNode, useEffect, useEffectEvent } from 'react'
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslations } from 'next-intl'
 
-import { useCurrentUser, useTimePreference } from '@/entities/user'
-import { type QueryOwner, queryOwner } from '@/shared/api/query-session'
-import { ConsoleTimeZoneProvider, useTimeZone } from '@/shared/lib/console-time-zone'
+import { AccountTime } from '@/entities/account-time'
+import { useCurrentUser } from '@/entities/user'
+import { queryOwner } from '@/shared/api/query-session'
+import { useRetryDeadline } from '@/shared/hooks/use-retry-deadline'
+import { useTimeZone } from '@/shared/lib/console-time-zone'
 import { zoneOffset } from '@/shared/lib/console-time-zone/preference'
 import {
   DropdownMenuGroup,
@@ -15,6 +18,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
 } from '@/shared/ui/dropdown-menu'
+import { useInstantText } from '@/shared/ui/timestamp'
 import { toast } from '@/shared/ui/toast'
 
 export function PortalTime({ children }: { children: ReactNode }) {
@@ -24,19 +28,6 @@ export function PortalTime({ children }: { children: ReactNode }) {
       {children}
     </AccountTime>
   )
-}
-
-export function AccountTime({
-  owner,
-  source,
-  children,
-}: {
-  owner: QueryOwner | null
-  source: 'console' | 'product' | 'invite'
-  children: ReactNode
-}) {
-  const value = useTimePreference(owner, source)
-  return <ConsoleTimeZoneProvider value={value}>{children}</ConsoleTimeZoneProvider>
 }
 
 export function TimeBadge() {
@@ -51,16 +42,37 @@ export function TimeBadge() {
 
 export function TimeMenu() {
   const t = useTranslations('timeMode')
-  const { browserZone, mode, status, setMode, refresh, ready, syncZone } = useTimeZone()
+  const { browserZone, mode, status, setMode, refresh, ready, syncZone, retryAt } = useTimeZone()
+  const paused = useRetryDeadline(retryAt)
+  const format = useInstantText()
   const opened = useEffectEvent(() => syncZone?.())
   useEffect(() => {
     opened()
   }, [])
+  const [group, setGroup] = useState<HTMLElement | null>(null)
+  const outside = group?.closest('[role="menu"]')?.parentElement
+  const message = (
+    <>
+      {status ? t(status) : !ready ? t('loading') : null}
+      {paused && retryAt ? (
+        <span className="block">
+          {t('retryAt', { time: format(retryAt, { timeStyle: 'medium' }) })}
+        </span>
+      ) : null}
+    </>
+  )
   const retry = status === 'failed' || status === 'unknown' || status === 'unavailable'
   return (
     <>
       <DropdownMenuSeparator />
-      <DropdownMenuGroup>
+      {outside &&
+        createPortal(
+          <span role="status" className="sr-only">
+            {message}
+          </span>,
+          outside
+        )}
+      <DropdownMenuGroup ref={setGroup}>
         <DropdownMenuLabel>{t('title')}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           aria-label={t('title')}
@@ -73,7 +85,7 @@ export function TimeMenu() {
           <DropdownMenuRadioItem
             className="min-h-11"
             closeOnClick={false}
-            disabled={!setMode || !browserZone}
+            disabled={paused || !setMode || !browserZone}
             value="local"
           >
             <span>
@@ -86,23 +98,21 @@ export function TimeMenu() {
           <DropdownMenuRadioItem
             className="min-h-11"
             closeOnClick={false}
-            disabled={!setMode}
+            disabled={paused || !setMode}
             value="utc"
           >
             {t('utc')}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
-        <span role="status" className="block max-w-60 px-2 text-xs text-muted-foreground">
-          {status ? t(status) : !ready ? t('loading') : null}
-        </span>
+        <span className="block max-w-60 px-2 text-xs text-muted-foreground">{message}</span>
         {retry && (
           <DropdownMenuItem
             closeOnClick={false}
-            onClick={(event) => {
-              event.currentTarget
-                .closest('[role="menu"]')
-                ?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]')
-                ?.focus()
+            disabled={paused}
+            onClick={() => {
+              const selected = group?.querySelector<HTMLElement>('[aria-checked="true"]')
+              const profile = outside?.querySelector<HTMLElement>('[role="menuitem"]')
+              ;(selected ?? profile)?.focus()
               refresh?.()
             }}
           >

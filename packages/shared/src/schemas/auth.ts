@@ -54,6 +54,9 @@ export function coerceSupportedLocale(value: string | null | undefined): Catalog
   return parsed.success ? parsed.data : DEFAULT_LOCALE
 }
 
+export const timeModeSchema = z.strictObject({ mode: z.enum(['local', 'utc']) })
+export type TimeMode = z.infer<typeof timeModeSchema>['mode']
+
 /**
  * IANA time-zone identifier (e.g. `Europe/Moscow`, `UTC`). Validated structurally
  * via `Intl.DateTimeFormat`, which throws `RangeError` for an unknown zone — this
@@ -65,9 +68,6 @@ export function coerceSupportedLocale(value: string | null | undefined): Catalog
  * fixed offset that ignores DST. Offset identifiers always begin with `+`/`-`,
  * while every named zone/alias begins with a letter (`Etc/GMT+5` included).
  */
-export const timeModeSchema = z.strictObject({ mode: z.enum(['local', 'utc']) })
-export type TimeMode = z.infer<typeof timeModeSchema>['mode']
-
 export const timezoneSchema = z.string().refine((tz) => {
   if (/^[+-]/.test(tz)) return false
   try {

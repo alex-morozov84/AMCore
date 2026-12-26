@@ -6,6 +6,7 @@ import type { TimeMode } from '@amcore/shared'
 export interface TimePreference {
   mode?: TimeMode
   browserZone?: string
+  retryAt?: number
   status?: 'saving' | 'failed' | 'unknown' | 'unavailable' | 'changed'
   setMode?: (mode: TimeMode, onSaved: () => void) => void
   syncZone?: () => void
