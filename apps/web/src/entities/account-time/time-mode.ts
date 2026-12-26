@@ -33,12 +33,9 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
   const binding = owner?.contextSession ?? ''
   const headers = { 'x-amcore-context-session': binding }
   const parse = (result: unknown) => parseContextResponse(binding, timeModeSchema, result).mode
-  const [browserZone, setZone] = useState<string>()
-  const [, setOffset] = useState<number>()
-  const syncZone = () => {
-    setZone(deviceZone())
-    setOffset(new Date().getTimezoneOffset())
-  }
+  const [device, setDevice] = useState<{ zone?: string }>()
+  const browserZone = device?.zone
+  const syncZone = () => setDevice({ zone: deviceZone() })
   // Overlapping requests share the latest deadline only within this query identity.
   const { queryKey, deadline } = useMemo(() => {
     const key = personalKey(userId ? { userId, contextSession: binding } : null)
@@ -133,23 +130,19 @@ export function useTimePreference(owner: QueryOwner | null, source: Source): Tim
     lost(mutation.error) ||
     (mutation.error instanceof Error && mutation.error.message === 'CONTEXT_SESSION_CHANGED')
   const unknown = mutation.isError && uncertain(mutation.error)
-  const status = changed
-    ? 'changed'
-    : mutation.isPending
-      ? 'saving'
-      : unknown
-        ? 'unknown'
-        : mutation.isError
-          ? 'failed'
-          : query.isError || (!browserZone && query.data === 'local')
-            ? 'unavailable'
-            : undefined
+  function status(): TimePreference['status'] {
+    if (changed) return 'changed'
+    if (mutation.isPending) return 'saving'
+    if (unknown) return 'unknown'
+    if (mutation.isError) return 'failed'
+    if (query.isError || (!browserZone && query.data === 'local')) return 'unavailable'
+  }
   return {
     syncZone,
     retryAt: deadline(),
     browserZone,
     mode: changed ? undefined : query.data,
-    status,
+    status: status(),
     refresh,
     setMode:
       !owner || source === 'invite' || changed || unknown || mutation.isPending || !query.data
