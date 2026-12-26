@@ -30,18 +30,25 @@ export function checkOwners([b, p, u, r], root, base, report) {
   const changed = changes(p.files, r.files, 'Product changes')
   const head = git('.', 'rev-parse', 'HEAD')
   const source = { base, head, checkout: head }
-  const specs = [...new Set([...incoming, ...changed])]
+  const additions = changed.filter((file) => !p.files.has(file))
   const required = []
-  for (const file of specs) {
-    if (!r.files.get(file)?.startsWith('100')) report(2, `Missing incoming spec ${file}`)
+  for (const file of new Set([...incoming, ...changed])) {
+    const blob = r.files.get(file)
+    if (!blob) {
+      const sourceBlob = u.files.get(file)
+      const moved =
+        sourceBlob.startsWith('100') && additions.find((dest) => r.files.get(dest) === sourceBlob)
+      if (moved || (b.files.has(file) && p.files.has(file)))
+        report(1, `Check release assertions from ${file} → ${moved ?? 'removed'}`)
+      else report(2, `Missing incoming spec ${file}`)
+    } else if (!blob.startsWith('100')) report(2, `Invalid spec ${file}`)
     else {
       try {
         requireBrowserTestOwner(root, [file], role)
         required.push(file)
       } catch (error) {
         const original = b.files.get(file)
-        const same =
-          original && original === p.files.get(file) && r.files.get(file) === u.files.get(file)
+        const same = original && original === p.files.get(file) && blob === u.files.get(file)
         if (same && head !== base && inheritedBrowserChanges('.', source, [file]).length) continue
         report(head === base && same ? 1 : 2, error.message)
       }
@@ -79,11 +86,8 @@ export async function checkCases(base, root, source, before, after, required, re
   }
   for (const [lane, cases] of Object.entries(after.lanes))
     checkSkips(lane, before.lanes[lane] ?? [], cases, fixture, report)
-  const listed = new Set(
-    Object.values(after.lanes)
-      .flat()
-      .map((item) => `apps/web/${item.file}`)
-  )
+  const collected = Object.values(after.lanes).flat()
+  const listed = new Set(collected.map(({ file }) => `apps/web/${file}`))
   for (const file of required) if (!listed.has(file)) report(2, `Unlisted spec ${file}`)
   try {
     configuredBrowserCases(root, identity(after), after)

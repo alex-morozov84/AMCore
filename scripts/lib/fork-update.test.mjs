@@ -103,13 +103,23 @@ test('a known case cannot acquire a foreign fixture or silently close a group', 
   const file = 'apps/web/e2e/unknown/new.spec.ts'
   const empty = { files: new Map(), mode: 'heavy-off' }
   const added = { files: new Map([[file, '100644 blob']]) }
-  const run = (r) =>
-    checkOwners([empty, empty, added, r], root, git('.', 'rev-parse', 'HEAD'), report)
+  const run = (r, base = empty) =>
+    checkOwners([base, base, added, r], root, git('.', 'rev-parse', 'HEAD'), report)
   run(empty)
   assert.match(reports[0][1], /no runtime/)
-  assert.match(reports.pop()[1], /Missing incoming/)
+  assert.deepEqual(reports.pop(), [2, `Missing incoming spec ${file}`])
+  const moved = `${real}/a.spec.ts`
+  const copy = { ...empty, files: new Map([[moved, '100644 blob']]) }
+  writeFileSync(join(root, moved), '')
+  assert.deepEqual(run(copy), [moved])
+  assert.equal(reports.pop()[0], 1)
+  run(copy, copy)
+  assert.equal(reports.pop()[0], 2)
+  run(empty, { ...empty, files: new Map([[file, '100644 old']]) })
+  assert.equal(reports.pop()[0], 1)
   mkdirSync(join(root, 'apps/web/e2e/unknown'))
   writeFileSync(join(root, file), '')
   run(added)
+  assert.equal(reports.at(-1)[0], 2)
   assert.match(reports.pop()[1], /No configured/)
 })

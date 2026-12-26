@@ -18,10 +18,8 @@ function report(level, detail) {
 }
 
 function inputs() {
-  assert(
-    process.argv.length === 6 && isAbsolute(base),
-    'Supply product release tree /absolute/base'
-  )
+  assert.equal(process.argv.length, 6, 'Supply product release tree /absolute/base')
+  assert(isAbsolute(base), 'Use the absolute path to the projected product')
   assert.equal(git(root, 'rev-parse', '--is-shallow-repository'), 'false', 'Fetch full history')
   for (const [index, id] of [product, release, result].entries()) {
     assert.match(id, /^[0-9a-f]{40}$/)
@@ -47,10 +45,8 @@ function verify() {
     assert.equal(git(root, 'rev-parse', 'HEAD'), product)
     assert.equal(readFileSync(marker, 'utf8').trim(), release)
   } else {
-    assert.equal(
-      git(root, 'show', '-s', '--format=%P %T', 'HEAD'),
-      `${product} ${release} ${result}`
-    )
+    const merge = git(root, 'show', '-s', '--format=%P %T', 'HEAD')
+    assert.equal(merge, `${product} ${release} ${result}`, 'Wrong merge parents or tree')
   }
   for (const path of [root, base, candidate]) {
     const filters =
