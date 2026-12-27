@@ -1,6 +1,7 @@
 import { hasLocale } from 'next-intl'
 import { getRequestConfig } from 'next-intl/server'
 
+import { combineMessages } from './catalogue'
 import { routing } from './routing'
 
 import 'server-only'
@@ -27,10 +28,14 @@ export default getRequestConfig(async ({ requestLocale }) => {
   // and would otherwise be used to index the message catalogue directly.
   const requested = await requestLocale
   const locale = hasLocale(routing.locales, requested) ? requested : routing.defaultLocale
+  const [core, product] = await Promise.all([
+    import(`../../messages/${locale}.json`),
+    import(`../../messages/product/${locale}.json`),
+  ])
 
   return {
     locale,
     formats,
-    messages: (await import(`../../messages/${locale}.json`)).default,
+    messages: combineMessages(core.default, product.default),
   }
 })

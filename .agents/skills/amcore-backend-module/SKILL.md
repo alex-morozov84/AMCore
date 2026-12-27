@@ -60,8 +60,8 @@ Use the integration owner for status-only reporting or operator probes.
 4. Identify credential/current-authority/context and record/field decisions.
    New policy or capability uses the authorization-extension workflow. Ordinary
    bearer wiring does not require changing existing policy or implementing login.
-5. Keep HTTP producers and worker consumers in their owning process graphs.
-   Choose the existing applicable tests and update OpenAPI inventory when needed.
+5. Follow [process role registration](../../../docs/backend/architecture-and-conventions.md#5-register-in-the-correct-process-role).
+   In a fork, use the product files for modules, shared exports and [OpenAPI expectations](../../../docs/backend/architecture-and-conventions.md#tests).
    In a product, inherited starter tests do not certify the new domain's access.
 
 ## Read only the relevant additional owner

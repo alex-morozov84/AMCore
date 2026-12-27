@@ -32,6 +32,8 @@ test('runtime message imports and provider bypasses fail with occurrence diagnos
     "export * from '../../../../messages/en.json'",
     "const data = import('../../../../messages/en.json')",
     'const data = import(`../../../../messages/${locale}.json`)',
+    "import data from '../../../../messages/product/en.json'",
+    'const data = import(`../../../../messages/product/${locale}.json`)',
     "const data = require('../../../../messages/en.json')",
   ]
   for (const code of cases) {
@@ -54,6 +56,7 @@ test('runtime universal modules are guarded while types and explicit fixtures ar
     "import type { IntlProvider } from 'use-intl'",
     "import { type IntlProvider } from 'use-intl'",
     "import type data from '../../messages/en.json'",
+    "import type data from '../../messages/product/en.json'",
     "import { type Something } from '@/i18n/client-messages'",
     "export type { IntlProvider } from 'use-intl/react'",
     "import { useLocale, useTranslations } from 'next-intl'",

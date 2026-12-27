@@ -27,8 +27,8 @@ a second native search clear control.
 | `maxLength?`, `className?`           | Optional presentation constraints                         |
 
 The field creates no form, request, debounce, URL, or results. Put its copy in
-every shipped message catalogue (`messages/en.json` is the base); do not put
-English strings inside the shared component. Its co-located tests cover the
+[the appropriate catalogue for every language](../i18n-and-errors.md#recipe-add-a-ui-string).
+Keep English strings outside the shared component. Its co-located tests cover the
 controlled behavior and refocus; its Storybook story shows empty and populated
 states.
 

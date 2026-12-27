@@ -14,8 +14,8 @@ This page is the working guide.
 
 | Path                                            | Holds                                                                |
 | ----------------------------------------------- | -------------------------------------------------------------------- |
-| `apps/web/messages/en.json`                     | **Source of truth.** Every key starts here                           |
-| `apps/web/messages/ru.json`                     | Full translation — same keys, no more, no fewer                      |
+| `apps/web/messages/<locale>.json`               | Core messages and existing brand fields                              |
+| `apps/web/messages/product/<locale>.json`       | Product additions, initially `{}`                                    |
 | `packages/shared/src/config/locales.json`       | **Which locales this build serves** and the default one              |
 | `apps/web/src/i18n/`                            | Routing config, locale-aware navigation, request config, param guard |
 | `apps/web/src/shared/api/`                      | Error-code resolution and the `useApiError` hook                     |
@@ -30,13 +30,16 @@ builds together; an old API or worker image still carries its old settings.
 
 ## Recipe: add a UI string
 
-1. Add the key to `messages/en.json`.
-2. Add the same key to **every** other catalogue.
+1. Start in `apps/web/messages/product/en.json` for product copy or `apps/web/messages/en.json` for core copy.
+2. Translate the key in the **same directory** for every catalogue locale, including disabled ones.
 3. Use it: `const t = useTranslations('namespace')` → `t('key')`.
 
-Keys are type-checked against `en.json`, so a typo fails `pnpm typecheck`
-instead of showing up in the browser. A key present in one catalogue but not
-another fails `src/i18n/messages.test.ts`.
+The two English files supply the types in `src/global.d.ts`. Keep both files for each locale.
+Use nested objects with nonempty string messages. `combineMessages` in `src/i18n/catalogue.ts`
+adds children to shared groups. A repeated message path across files fails even for identical
+text. A group cannot replace a message or vice versa. Rename the added key and its callers
+in every language. To change an existing message, edit its original file.
+Avoid empty keys, `__proto__`, `constructor` and `prototype`.
 
 A key must not contain `.`: next-intl reads it as nesting and reports
 `INVALID_KEY` on every render. When a key is a data code that contains dots,
@@ -51,6 +54,9 @@ receives only the namespaces selected by server composition. The locale root sel
 Matching top-level catalogue keys automatically define `MessageNamespace` through
 the existing message type augmentation. There is no separate namespace registry or
 denylist to update. A new namespace still needs selection at its section boundary.
+Selections include all nested additions. Login also selects `auth`. A product error inside
+`errors` reaches login. Keep large sections in separate namespaces selected only where used.
+Verify HTML and navigation responses with `e2e/real-stack/client-message-boundaries.spec.ts`.
 
 ```text
 Server catalogue -> root core -> section additions -> client context
@@ -99,6 +105,20 @@ Never inline user-facing text in a component, including "temporary" strings and
 placeholder copy — an ESLint rule blocks non-ASCII literals, but English
 hardcoded text is just as wrong and only review catches it.
 
+### Complete catalogues outside the app
+
+1. Use `messagesForLocale(locale)` from `apps/web/e2e/shared/product-settings.ts` in browser tests.
+   Storybook uses both English files. Explicit `parameters.messages` replaces that input.
+2. In stand preparation call `await snapshotMessages(m.snapshot, m.baseLocale)` from
+   `scripts/stand/preview-labels.mjs`. Use the trusted checkout's loader and both JSON files
+   from the admitted snapshot. Never run snapshot code or substitute current checkout text.
+   The loader checks structure and conflicts. The caller must check each required label
+   before use. If a heading is missing, stop preparation and report its key and locale.
+3. Give the snapshot distinct core and product labels. Check nested values and the actual
+   heading in every supported profile and language. Run `node --test scripts/stand/preview-labels.test.mjs`
+   for the loader. On failure check the locale, both paths and the first conflicting key.
+   Repair the source, prepare a [fresh stand](../operations/local-stands.md#update-or-roll-back-a-preview) and check the heading again.
+
 ### Language selection
 
 Multi-locale builds use one native select with an accessible name. Selection changes
@@ -145,7 +165,8 @@ For numbers use `useFormatter()` or `getFormatter()` from next-intl. Named forma
 1. Add the value to the appropriate enum in
    `packages/shared/src/constants/index.ts`.
 2. Throw it from the API with `AppException`.
-3. Add `errors.<CODE>` to **every** catalogue in `apps/web/messages/`.
+3. Translate `errors.<CODE>` in [the owning directory](#recipe-add-a-ui-string) for every language.
+   Register new code families in `backendCodeFamilies` in `src/shared/api/error-messages.test.ts`.
 
 A code that only the web BFF emits (`REGISTRATION_SIGN_IN_REQUIRED`, see
 [registration results](api-consumption.md#registration-results-in-the-web-application))
@@ -289,7 +310,7 @@ What changes with **one** served locale:
 With two or more served locales nothing changes: every URL carries its locale prefix.
 
 Nothing is deleted from the repository. A locale you do not serve keeps its
-catalogue file and its email copy; the tests still check them.
+two web catalogues and its email copy. The tests still check them.
 
 **Roll out the change to a running product.** The file is embedded in the shared package, so the
 API, the worker and the web app each carry their own copy. Replace all of them with images built
@@ -326,17 +347,17 @@ flow to request a new link.
 
 1. Add it to `LOCALE_CATALOGUES` in `packages/shared/src/constants/locales.ts`, then to
    `enabled` in `locales.json` (see above).
-2. Copy `messages/en.json` to `messages/<locale>.json` and translate it. Keep
-   every key; add the CLDR plural categories that language requires.
+2. Under `apps/web/messages/` and `apps/web/messages/product/`, copy each `en.json`
+   to `<locale>.json` in the same directory. Translate both, including plural categories.
 3. Add a message block for it in `apps/api/src/infrastructure/email/messages.ts`.
 4. Add the locale's notification copy in
    `apps/api/src/core/notifications/definitions/account-notification-copy.ts` and
    `apps/api/src/core/notifications/channels/telegram/telegram-messages.ts`.
-5. Add the locale's display name in every web catalogue. Set `locale.<code>`
+5. Add the locale's display name once per language. Set `locale.<code>`
    for the site switcher and `console.organizationSetup.languages.<code>` for
    organization setup.
 6. Register the calendar translation in `apps/web/src/shared/lib/calendar-locales.ts`.
-7. Rebuild shared with `pnpm --filter shared build`. Run `pnpm --filter web typecheck`
+7. Rebuild shared with `pnpm --filter @amcore/shared build`. Run `pnpm --filter web typecheck`
    and `pnpm --filter api typecheck` to catch incomplete typed locale maps,
    including the calendar map.
 8. Run `pnpm --filter web test:run` and `pnpm --filter api test` to check catalogue
@@ -375,8 +396,8 @@ Re-test any change here against the standalone build (`node server.js`), never o
 
 | Guard                                        | Catches                                                                                |
 | -------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `pnpm typecheck`                             | A translation key that does not exist in `en.json`                                     |
-| `src/i18n/messages.test.ts`                  | Catalogues out of sync, empty values, missing plurals, `.` inside a key                |
+| `pnpm typecheck`                             | A translation key absent from both English catalogues                                  |
+| `src/i18n/messages.test.ts`                  | File or key drift per directory, lost values, collisions, empty text, plural gaps      |
 | `e2e/mocked/message-payload.spec.ts`         | Unexpected namespaces in serialized client message payloads                            |
 | `src/shared/api/error-messages.test.ts`      | A shared error code with no translation, or an orphaned message                        |
 | `apps/api/.../messages.spec.ts`              | The same, for email copy                                                               |

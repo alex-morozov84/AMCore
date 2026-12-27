@@ -1,10 +1,46 @@
 import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
-export async function previewLabels(m) {
-  const messages = JSON.parse(
-    await readFile(join(m.snapshot, `apps/web/messages/${m.baseLocale}.json`), 'utf8')
-  )
+import { LOCALE_CATALOGUES } from '../lib/settings-files.mjs'
+
+/** Only read data from the admitted snapshot. Load the combiner from this checkout. */
+export async function snapshotMessages(snapshot, locale) {
+  if (!LOCALE_CATALOGUES.includes(locale)) throw new Error('Unknown preview locale')
+  const { combineMessages } = createRequire(import.meta.url)('../../apps/web/src/i18n/catalogue.ts')
+  const read = async (layer) => {
+    const file = join(snapshot, 'apps/web/messages', layer, `${locale}.json`)
+    const source = await readFile(file, 'utf8')
+    try {
+      return JSON.parse(source)
+    } catch {
+      throw new Error('Invalid catalogue JSON: ' + file)
+    }
+  }
+  return combineMessages(await read(''), await read('product'))
+}
+
+// An undefined Playwright role name matches any heading, even with exact: true.
+function checkHeadings(messages, profile, locale) {
+  function requireHeading(key, text) {
+    if (typeof text !== 'string' || !text.trim())
+      throw new Error(`Missing preview heading ${key} for ${locale}`)
+  }
+  if (profile === 'organization-creation')
+    requireHeading('organizationCreation.title', messages.organizationCreation?.title)
+  if (profile === 'organization-establishment') {
+    const setup = messages.console?.organizationSetup
+    requireHeading('console.organizationSetup.title', setup?.title)
+    requireHeading(
+      'console.organizationSetup.headings.administrator',
+      setup?.headings?.administrator
+    )
+  }
+}
+
+export async function previewLabels(m, profile) {
+  const messages = await snapshotMessages(m.snapshot, m.baseLocale)
+  checkHeadings(messages, profile, m.baseLocale)
   const labels = {
     product: {
       email: messages.auth.email,

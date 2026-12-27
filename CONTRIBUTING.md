@@ -326,6 +326,8 @@ lost coverage. Do not infer execution from a filename.
 Use the [backend conventions](docs/backend/architecture-and-conventions.md),
 [frontend taxonomy](docs/frontend/testing.md), [verification and retry guidance](docs/frontend/testing.md#verification-plan-not-retries)
 and [CI gate map](docs/operations/ci-security.md#current-gates).
+For product additions, check [process roles](docs/backend/architecture-and-conventions.md#5-register-in-the-correct-process-role),
+[API expectations](docs/backend/architecture-and-conventions.md#tests) and [both message files](docs/frontend/i18n-and-errors.md#recipe-add-a-ui-string).
 
 ## Before Submitting a PR
 
