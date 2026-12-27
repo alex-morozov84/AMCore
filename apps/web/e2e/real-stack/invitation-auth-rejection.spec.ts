@@ -5,7 +5,7 @@ import { messages } from '../shared/product-settings'
 import { activeTarget, guardedExec, guardedSql } from '../support/managed-target.mjs'
 
 import { signInPreparedAccount, TEST_PASSWORD, uniqueEmail } from './helpers'
-import { inviteRecipient } from './invitation-recipient.helpers'
+import { inviteRecipient, membershipCount } from './invitation-recipient.helpers'
 
 test('recipient known429 synchronizes without replaying credentials', async ({ page }) => {
   const target = activeTarget()
@@ -43,10 +43,19 @@ test('opens the original invitation after server revocation while its old sessio
 }) => {
   const product = activeTarget().origins.product
   const email = uniqueEmail('invited-after-revocation')
-  const { token } = await inviteRecipient(email)
+  const { token, org } = await inviteRecipient(email)
   const link = localizedFrontendUrl(product, DEFAULT_LOCALE, `invite/accept?token=${token}`)
-  await signInPreparedAccount(page, email)
+  await signInPreparedAccount(page, email, { emailVerified: true })
   await page.goto(link)
+  const t = messages.invitationRecipient
+  const consent = page.getByRole('heading', {
+    name: t.consentTitle.replace('{organization}', org.name),
+    exact: true,
+  })
+  const accept = page.getByRole('button', { name: t.accept, exact: true })
+  await expect(consent).toBeVisible()
+  await expect(accept).toBeEnabled()
+  expect(membershipCount(email, org.id)).toBe('0')
   const sid = (await page.context().cookies()).find(({ name }) => name === 'amcore_session')
   expect(Boolean(sid)).toBe(true)
   expect(
@@ -65,6 +74,9 @@ test('opens the original invitation after server revocation while its old sessio
   await page.goto(link)
   const panel = page.getByRole('tabpanel', { name: messages.auth.login, exact: true })
   await expect(panel).toBeVisible()
+  await expect(consent).toHaveCount(0)
+  await expect(accept).toHaveCount(0)
+  expect(membershipCount(email, org.id)).toBe('0')
   expect(new URL(page.url()).pathname).toContain('/invite/flow/')
   await panel.getByLabel(messages.auth.password, { exact: true }).fill(TEST_PASSWORD)
   const login = page.waitForResponse(

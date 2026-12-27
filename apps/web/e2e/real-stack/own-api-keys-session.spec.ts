@@ -8,6 +8,7 @@ import { closeCredentialPage } from '../shared/credential-artifacts'
 import { productPath } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
 import { prepareAdminOrganization } from '../support/organization-account'
+import { prepareStaffAccess } from '../support/product-expectations'
 
 import { directApi } from './credential-containment.helpers'
 import {
@@ -19,6 +20,7 @@ import {
   TEST_PASSWORD,
   uniqueEmail,
 } from './helpers'
+import { expectSecretAbsent } from './key-disclosure'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 test.afterEach(({ page }, info) => closeCredentialPage(page, info))
@@ -65,9 +67,18 @@ for (const change of ['same-user-login', 'other-user-login'] as const) {
     const ready = new Promise<void>((resolve) => {
       committed = resolve
     })
+    const profileUrl = new URL('/api/auth/me', adminOrigin).href
+    const oldBinding = (await context.request.get(profileUrl)).headers()['x-amcore-context-session']
+    expect(oldBinding).toBeTruthy()
+    const delivered = page.waitForResponse(
+      (r) =>
+        r.request().method() === 'POST' &&
+        r.url() === new URL('/api/own-api-keys', adminOrigin).href
+    )
     await page.route('**/api/own-api-keys', async (route) => {
       if (route.request().method() !== 'POST') return route.continue()
       const response = await route.fetch()
+      expect(response.status()).toBe(201)
       committed()
       await gate
       await route.fulfill({ response })
@@ -80,6 +91,7 @@ for (const change of ['same-user-login', 'other-user-login'] as const) {
       await logoutViaApi(context.request, target.origins.product)
       const prepared = await signInPreparedBrowserAccount(context.request, replacement)
       expect(prepared.status()).toBe(200)
+      if (separate) prepareStaffAccess(replacement)
     }
     if (separate || change === 'same-user-login') {
       await logoutViaApi(
@@ -94,8 +106,21 @@ for (const change of ['same-user-login', 'other-user-login'] as const) {
       })
       expect(replaced.status()).toBe(200)
     }
+    const identity = await context.request.get(profileUrl)
+    expect(identity.status()).toBe(200)
+    expect((await identity.json()).user.email).toBe(replacement)
+    const binding = identity.headers()['x-amcore-context-session']
+    expect(binding).toBeTruthy()
+    expect(binding === oldBinding).toBe(false)
     release()
+    const response = await delivered
+    expect(response.status()).toBe(201)
+    expect(await response.finished()).toBeNull()
+    const { binding: issuedFor, data } = await response.json()
+    expect(issuedFor === oldBinding).toBe(true)
+    expect(typeof data?.key === 'string' && data.key.startsWith('amcore_live_')).toBe(true)
     await expect(page.getByText(t.sessionChanged, { exact: true })).toBeVisible()
+    await expectSecretAbsent(page, data.key)
     expect(
       await page
         .locator('input')

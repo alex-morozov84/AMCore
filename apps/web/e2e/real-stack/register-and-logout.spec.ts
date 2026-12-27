@@ -3,8 +3,15 @@ import { expect, test } from '@playwright/test'
 
 import { isProductHome, messages, productPath } from '../shared/product-settings'
 import { expectProtectedRedirect } from '../shared/protected-navigation'
+import { publicSignup } from '../support/product-expectations'
 
-import { loginViaUi, registerViaUi, signOutViaUi, uniqueEmail } from './helpers'
+import {
+  loginViaUi,
+  registerViaUi,
+  signInPreparedAccount,
+  signOutViaUi,
+  uniqueEmail,
+} from './helpers'
 
 /**
  * Real registration and second login traverse the BFF, API and Redis session vault.
@@ -14,19 +21,25 @@ import { loginViaUi, registerViaUi, signOutViaUi, uniqueEmail } from './helpers'
  * (the dashboard's generic "Welcome!" instead of "Welcome, {name}!" is the
  * observable signal that no name reached the backend).
  */
-test('register creates an account, lands on the dashboard, logs out and authenticates the same account again', async ({
-  page,
-}) => {
+const title = publicSignup
+  ? 'register creates an account, lands on the dashboard, logs out and authenticates the same account again'
+  : 'existing account signs in, loses protected access after logout and signs in again'
+const details = publicSignup
+  ? {}
+  : { annotation: { type: 'case-id', description: 'existing-account-logout' } }
+test(title, details, async ({ page }) => {
   const email = uniqueEmail('register-logout')
-  const second = SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE)
-  const registration = page.waitForResponse(
-    (response) =>
-      response.url().endsWith('/api/auth/register') &&
-      response.request().method() === 'POST' &&
-      response.status() === 201
-  )
-  await registerViaUi(page, email, { pageLocale: second })
-  expect((await (await registration).json()).user.locale).toBe(DEFAULT_LOCALE)
+  if (publicSignup) {
+    const second = SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE)
+    const registration = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/auth/register') &&
+        response.request().method() === 'POST' &&
+        response.status() === 201
+    )
+    await registerViaUi(page, email, { pageLocale: second })
+    expect((await (await registration).json()).user.locale).toBe(DEFAULT_LOCALE)
+  } else await signInPreparedAccount(page, email, { emailVerified: true })
 
   await expect(page).toHaveURL(isProductHome)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(messages.dashboard.welcome)
