@@ -437,7 +437,13 @@ standard same-origin adapter at `POST /api/auth/change-password`. Use `className
 product's shared UI theme for control styling. Give multiple custom forms distinct
 `idPrefix` values so each label points to its own input. Product administration supplies
 `actionBase="/product-admin/auth"` and the existing product administration
-paths for sign-in and sign-in-again. See the [standard header](../../apps/web/src/_app/product-admin/ui/header.tsx).
+paths for sign-in and sign-in-again. See the [standard header](../../apps/web/src/_app/product-admin-header/index.tsx).
+
+Find `ProductAdminHeader` and `ProductAdminSiteLink` under every staff alias.
+Move their imports from `@/_app/product-admin` to `@/_app/product-admin-header`.
+Move edits from `_app/product-admin/ui/header.tsx` to the linked file. Import it only in the protected layout.
+Check web types, route budgets, staff login, the website link and sign-out.
+Roll back the file and imports together.
 
 If your custom profile also replaces the no-password view, link to the
 existing password email flow when the current user's `hasPassword` is false.

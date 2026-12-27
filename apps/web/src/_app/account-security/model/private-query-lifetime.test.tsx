@@ -19,6 +19,7 @@ import { useRevokeSession } from '@/features/sessions-revoke'
 import { useRevokeOtherSessions } from '@/features/sessions-revoke-other'
 import { apiClient, authApi } from '@/shared/api'
 import { publishCurrentUser, queryOwner } from '@/shared/api/query-session'
+import { readSessionChange } from '@/shared/api/session-change'
 import { Toaster } from '@/shared/ui/toast'
 
 import en from '../../../../messages/en.json'
@@ -466,3 +467,27 @@ it('admits bulk revoke only after me and acknowledges it before the list refresh
   expect(authApi.revokeOtherSessions).toHaveBeenCalledOnce()
   expect(authApi.revokeSession).not.toHaveBeenCalled()
 })
+
+it.each(['success', 'error'])(
+  'ignores a late logout %s after signing in again',
+  async (outcome) => {
+    const { client, wrapper } = setup()
+    client.setQueryData(userKeys.me(), account('A'))
+    const old = Promise.withResolvers<{ message: string }>()
+    vi.mocked(authApi.logout).mockReturnValueOnce(old.promise)
+    const logout = renderHook(() => useLogout(), { wrapper })
+    const pending = logout.result.current.mutateAsync('A-context').catch((error: unknown) => error)
+    await waitFor(() => expect(authApi.logout).toHaveBeenCalledWith('A-context'))
+    const replacement = { ...account('A'), contextSession: 'new-binding' }
+    await publishCurrentUser(client, replacement)
+    const marker = readSessionChange()
+    await act(async () => {
+      if (outcome === 'success') old.resolve({ message: 'ok' })
+      else old.reject(new Error('late failure'))
+      await pending
+    })
+    expect(client.getQueryData(userKeys.me())).toEqual(replacement)
+    expect(readSessionChange()).toBe(marker)
+    expect(push).not.toHaveBeenCalled()
+  }
+)

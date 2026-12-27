@@ -9,6 +9,8 @@ import { markProductAdminSessionChanged } from '@/shared/api/session-change'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
 import { endSessionWait } from '@/shared/lib/session-wait'
 
+import { captureLogoutSession } from './logout-session'
+
 export function useLogout(options?: {
   submit(contextSession?: string): Promise<unknown>
   loginHref: string
@@ -17,23 +19,22 @@ export function useLogout(options?: {
   const queryClient = useQueryClient()
 
   return useMutation({
-    onMutate: () => {
+    onMutate: async (expected) => {
+      const current = captureLogoutSession(queryClient, expected)
+      if (!current()) throw new Error('Logout session changed')
       endSessionWait(queryClient)
-      return queryClient.cancelQueries({ queryKey: currentUserKey, exact: true })
+      await queryClient.cancelQueries({ queryKey: currentUserKey, exact: true })
+      if (!current()) throw new Error('Logout session changed')
+      return current
     },
     mutationFn: (contextSession: string | undefined) =>
       options ? options.submit(contextSession) : authApi.logout(contextSession),
-    onSuccess: () => {
-      // Clears the cached current-user query along with everything else —
-      // the next `useCurrentUser()` mount re-fetches and correctly sees no
-      // session, rather than serving stale cached user data.
-      if (options) markProductAdminSessionChanged()
-      else markPortalSessionChanged()
-      queryClient.clear()
-      router.push(options?.loginHref ?? '/login')
-    },
-    onError: () => {
-      // Even on error, clear local state
+    onSettled: (_data, error, _expected, current) => {
+      if (!current?.()) return
+      if (!error) {
+        if (options) markProductAdminSessionChanged()
+        else markPortalSessionChanged()
+      }
       queryClient.clear()
       router.push(options?.loginHref ?? '/login')
     },

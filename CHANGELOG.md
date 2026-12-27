@@ -18,6 +18,11 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- Products can [replace the dashboard header and guard sign-out](docs/product-admin/account-menu-and-profile.md#place-or-replace-the-menu) and [add an organization panel](docs/product-admin/integration.md#add-a-panel-above-the-organization-overview).
+  **Custom headers:** remove duplicate session and time providers when upgrading `OrganizationAccessFrame`. Add `account.settings` and `accountMfa.reloadSettings` to extra locales.
+  Move custom staff imports of `ProductAdminHeader` and `ProductAdminSiteLink` to `@/_app/product-admin-header` as described in the [fork update guide](docs/operations/updating-a-fork.md#use-or-move-the-password-form-in-a-fork).
+- A late sign-out reply from the menu or security settings no longer clears a new session's cache or redirects the new user.
+
 - Forks can keep HTTP and worker modules, shared exports, OpenAPI expectations and translations in [product files](docs/operations/updating-a-fork.md#preserve-product-registrations).
   **Breaking for forks with extra languages.** Before building, add `apps/web/messages/product/<locale>.json` for each, even if disabled. Use `{}` for an empty file. Check catalogue parity.
 

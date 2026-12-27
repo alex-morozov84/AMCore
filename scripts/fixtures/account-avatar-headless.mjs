@@ -19,18 +19,14 @@ await writeFile(
   join(fixture, 'apps/web/src/_pages/custom-account/index.ts'),
   "export { CustomAccount } from './ui/custom-account'\n"
 )
-// The application places the account block: swap it for the custom one in the single placement.
-const layout = join(fixture, 'apps/web/src/app/[locale]/(dashboard)/layout.tsx')
-const original = await readFile(layout, 'utf8')
-const swapped = original
-  .replace(
-    "import { AccountMenu } from '@/widgets/account-menu'",
-    "import { CustomAccount } from '@/_pages/custom-account'"
-  )
-  .replace('<AccountMenu />', '<CustomAccount />')
-if (swapped === original)
-  throw new Error('The dashboard layout no longer places AccountMenu as expected')
-await writeFile(layout, swapped)
+const header = join(fixture, 'apps/web/src/_app/site-account-menu/index.ts')
+const original = await readFile(header, 'utf8')
+const swapped = original.replace(
+  "export { AccountMenu as DashboardHeader } from '@/widgets/account-menu'",
+  "export { CustomAccount as DashboardHeader } from '@/_pages/custom-account'"
+)
+if (swapped === original) throw new Error('Expected the default DashboardHeader export')
+await writeFile(header, swapped)
 await writeFile(
   join(fixture, 'apps/web/e2e/real-stack/account-avatar-headless.spec.ts'),
   await readFile(join(import.meta.dirname, 'account-avatar-headless.spec.ts.fixture'), 'utf8')
