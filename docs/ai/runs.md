@@ -52,6 +52,10 @@ curl -fsS "${API_BASE}/ai/conversations/$CONV_ID/messages" -H "Authorization: Be
 
 Multimodal input uses `artifact_ref`; see [Artifacts](./artifacts.md).
 
+A creation key prevents duplicate runs. A retryable provider timeout or expired
+lease can still lead to another paid call within a run. For one admission per
+action see [background photo analysis](photo-analysis.md#recover-without-another-charge).
+
 ## Idempotent Creation
 
 Send an `idempotencyKey` (up to the schema limit) when a client may retry a

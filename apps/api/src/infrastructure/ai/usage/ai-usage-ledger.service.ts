@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
 
+import type { Prisma } from '../../../generated/prisma/client.js'
 import { PrismaService } from '../../../prisma/index.js'
 import type { AiUsage, AiUsageContext } from '../gateway/ai-gateway.types.js'
 
@@ -18,8 +19,8 @@ export interface AiUsageRecord {
  * `AiUsageLedger` row per generation. The ledger is a snapshot/no-FK accounting record, so every
  * attribution id is stored as-is. `estimatedCost`/`currency` are left null for now — token counts
  * and the provider-reported usage are the source of truth; price computation matures in a later
- * arc. Recording is **best-effort**: a ledger write must never fail or roll back a generation that
- * already incurred provider cost (Arc C will record transactionally inside the durable run).
+ * arc. The direct record method is **best-effort**: a ledger write must never fail or roll back a generation that
+ * already incurred provider cost.
  */
 @Injectable()
 export class AiUsageLedgerService {
@@ -32,17 +33,7 @@ export class AiUsageLedgerService {
 
   async record(input: AiUsageRecord): Promise<void> {
     try {
-      await this.prisma.aiUsageLedger.create({
-        data: {
-          modelSlug: input.modelSlug,
-          runId: input.context?.runId ?? null,
-          conversationId: input.context?.conversationId ?? null,
-          userId: input.context?.userId ?? null,
-          organizationId: input.context?.organizationId ?? null,
-          apiKeyId: input.context?.apiKeyId ?? null,
-          ...usageLedgerV2(input.usage),
-        },
-      })
+      await this.prisma.aiUsageLedger.create({ data: ledgerData(input) })
     } catch (error) {
       // Accounting must not break a generation that already succeeded; surface by slug only.
       this.logger.warn(
@@ -50,5 +41,23 @@ export class AiUsageLedgerService {
         'Failed to record AI usage ledger row'
       )
     }
+  }
+
+  /** Caller guards one observation and commits its ID in the same transaction. Propagate failures. */
+  async recordTx(tx: Prisma.TransactionClient, input: AiUsageRecord): Promise<string> {
+    const row = await tx.aiUsageLedger.create({ data: ledgerData(input), select: { id: true } })
+    return row.id
+  }
+}
+
+function ledgerData(input: AiUsageRecord): Prisma.AiUsageLedgerCreateInput {
+  return {
+    modelSlug: input.modelSlug,
+    runId: input.context?.runId ?? null,
+    conversationId: input.context?.conversationId ?? null,
+    userId: input.context?.userId ?? null,
+    organizationId: input.context?.organizationId ?? null,
+    apiKeyId: input.context?.apiKeyId ?? null,
+    ...usageLedgerV2(input.usage),
   }
 }

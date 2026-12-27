@@ -14,6 +14,10 @@ A backend controller and a frontend BFF Route Handler have separate ownership: t
 backend registrations, handlers, policies, API and audit integration do not depend on
 the Operations Console frontend.
 
+For [field extraction from private images](../ai/photo-analysis.md), a product
+transaction guards the one paid submission. The email replay policy is specific
+to queued email.
+
 ## Choose the business authority
 
 | Work                | Authority and retry requirement                                                                                                                                                                                              |

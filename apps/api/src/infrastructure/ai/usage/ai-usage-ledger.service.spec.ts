@@ -2,11 +2,12 @@ import { type DeepMockProxy, mockDeep } from 'jest-mock-extended'
 
 import { AiUsageLedgerService } from './ai-usage-ledger.service'
 
+import type { AiUsageLedger, Prisma } from '@/generated/prisma/client'
 import type { PrismaService } from '@/prisma'
 
 /**
  * Unit tests for the AI usage ledger writer (Track C — ADR-054, Arc B): it appends a row with the
- * usage + attribution snapshot and never throws (accounting must not break a completed generation).
+ * usage + attribution snapshot and record() never throws (accounting must not break a completed generation).
  */
 
 const logger = { setContext: jest.fn(), warn: jest.fn() } as never
@@ -66,5 +67,32 @@ describe('AiUsageLedgerService', () => {
         usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
       })
     ).resolves.toBeUndefined()
+  })
+
+  it('uses the caller transaction, returns the ledger ID and propagates insert failures', async () => {
+    const tx = mockDeep<Prisma.TransactionClient>()
+    const observation = {
+      modelSlug: 'fixture-model',
+      context: { userId: 'owner' },
+      usage: { inputTokens: 7, outputTokens: null, totalTokens: null },
+    }
+    tx.aiUsageLedger.create.mockResolvedValueOnce(mockDeep<AiUsageLedger>({ id: 'entry' }))
+    await expect(service.recordTx(tx, observation)).resolves.toBe('entry')
+    expect(tx.aiUsageLedger.create).toHaveBeenCalledWith({
+      select: { id: true },
+      data: expect.objectContaining({
+        userId: 'owner',
+        runId: null,
+        conversationId: null,
+        usageVersion: 2,
+        providerReportedUsage: expect.objectContaining({
+          availability: 'partial',
+          outputTokens: null,
+        }),
+      }),
+    })
+    tx.aiUsageLedger.create.mockRejectedValueOnce(new Error('rollback'))
+    await expect(service.recordTx(tx, observation)).rejects.toThrow('rollback')
+    expect(prisma.aiUsageLedger.create).not.toHaveBeenCalled()
   })
 })

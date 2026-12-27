@@ -15,6 +15,9 @@ Endpoint shapes (paths, bodies, status codes) live in the Swagger/OpenAPI
 document at `/docs` in development — the source of truth. This guide covers the
 model, the extension points, and the invariants OpenAPI does not express.
 
+For one structured result from existing private images, follow
+[Extract fields without a chat](photo-analysis.md). The example runs without a provider key.
+
 ## What it provides
 
 - **Conversations & runs** — owner-scoped durable transcripts; a run is one user
