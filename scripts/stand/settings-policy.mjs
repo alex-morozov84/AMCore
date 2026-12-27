@@ -45,12 +45,16 @@ export async function assertCompiledSettings(m, configured = false, fixture, prB
   }
   assert.deepEqual(settings, source, 'Exercised settings differ from the browser plan')
   const shared = await import(pathToFileURL(join(m.snapshot, 'packages/shared/dist/index.js')).href)
+  assertSharedSettings(m.snapshot, shared, settings, prBase)
+  if (configured) assertConfiguredTransport(m, settings)
+}
+
+export function assertSharedSettings(root, shared, settings, prBase = false) {
   assert.deepEqual(shared.SERVED_LOCALES, settings.locales.enabled)
   assert.equal(shared.DEFAULT_LOCALE, settings.locales.default)
   assert.deepEqual(shared.ADMIN_CONSOLE_SETTINGS, settings['admin-console'])
   assert.deepEqual(shared.PRODUCT_ADMIN_CONFIG, settings['product-admin'])
-  assertCompiledAccess(m.snapshot, shared, prBase)
-  if (configured) assertConfiguredTransport(m, settings)
+  assertCompiledAccess(root, shared, prBase)
 }
 
 function assertConfiguredTransport(m, settings) {

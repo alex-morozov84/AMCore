@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import { fixtureSql } from './local-sql.mjs'
 import { docker, inspect } from './docker.mjs'
-import { cleanEnvironment, run } from './process.mjs'
-import { dataAdmission, owned } from './ownership.mjs'
+import { setupInput, setupAccess } from './setup-access.mjs'
+import { owned } from './ownership.mjs'
 
 export function setupFailureResult(output, exit) {
   const statuses = [
@@ -44,18 +44,27 @@ export async function accountArguments(m, input, query = fixtureSql) {
 
 /** Execute only admitted fixture commands against a pinned, owned runtime image. */
 export async function executeSetupCommand(m, input) {
-  let previewDiagnostics = false
-  previewDiagnostics =
+  const previewDiagnostics =
     m.purpose === 'preview' &&
     m.fixtureProfile === 'organization-establishment' &&
     input.command === 'diagnostics' &&
     Object.keys(input).length === 1
-  if (!previewDiagnostics && (m.purpose !== 'e2e' || !isOrganizationMailFixture(m)))
+  if (
+    !previewDiagnostics &&
+    !m.productStand &&
+    (m.purpose !== 'e2e' || !isOrganizationMailFixture(m))
+  )
     throw new Error('Wrong setup fixture')
   if (usesResendMailFixture(m) && input.command !== 'prepare-account')
     throw new Error('Provisioning fixture allows only prerequisite account preparation')
-  await dataAdmission(m)
-  const schemas = () => createRequire(join(m.snapshot, 'apps/api/package.json'))('@amcore/shared')
+  if (
+    m.productStand &&
+    (m.mocked || !input.command || input.command === 'diagnostics' || 'to' in input)
+  )
+    throw new Error('Invalid product setup command')
+  const { verify, args: custom } = await setupAccess(m, input)
+  const source = m.purpose === 'preview' ? m.worktree : m.snapshot
+  const schemas = () => createRequire(join(source, 'apps/api/package.json'))('@amcore/shared')
   let args
   const access = m.fixtureProfile === 'organization-access'
   if (
@@ -91,7 +100,8 @@ export async function executeSetupCommand(m, input) {
       '--admin-user-id',
       data.adminUserId,
     ]
-  } else throw new Error('Unsupported setup fixture command')
+  } else if (custom) args = custom
+  else throw new Error('Unsupported setup fixture command')
   const candidates = []
   for (const id of m.resources.container) {
     const container = await inspect(m, 'container', id)
@@ -101,6 +111,7 @@ export async function executeSetupCommand(m, input) {
     candidates.push(container.Id)
   }
   if (candidates.length !== 1) throw new Error('Owned API identity unavailable')
+  await verify()
   if (input.command === 'diagnostics') {
     // Fixed subprocess probes exercise runner packaging, safe errors and natural resource closure.
     // No caller-supplied environment, command, endpoint or database is accepted.
@@ -142,21 +153,8 @@ export async function executeSetupCommand(m, input) {
 
 if (process.argv[1] === import.meta.filename) {
   try {
-    const m = JSON.parse(
-      await run(process.execPath, [`${import.meta.dirname}/active.mjs`], {
-        capture: true,
-        env: cleanEnvironment({
-          AMCORE_STAND_MANIFEST: process.env.AMCORE_STAND_MANIFEST,
-          AMCORE_STAND_TOKEN: process.env.AMCORE_STAND_TOKEN,
-        }),
-      })
-    )
-    let input = ''
-    for await (const chunk of process.stdin) {
-      input += chunk
-      if (input.length > 4096) throw new Error('oversize')
-    }
-    process.stdout.write(JSON.stringify(await executeSetupCommand(m, JSON.parse(input))))
+    const [m, input] = await setupInput(4096)
+    process.stdout.write(JSON.stringify(await executeSetupCommand(m, input)))
   } catch (error) {
     process.stderr.write(
       JSON.stringify(error.fixtureFailure ?? setupFailureResult(null, null)) + '\n'

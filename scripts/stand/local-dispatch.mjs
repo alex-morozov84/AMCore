@@ -1,11 +1,39 @@
+import { createHash } from 'node:crypto'
+import { canonicalStringify } from '../lib/path-algebra-canonical.mjs'
+import { readOwner, missing } from './lease-status.mjs'
 import { lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { directory, root, stateRoot } from './state.mjs'
+import { directory, load, root, stateRoot } from './state.mjs'
 import { assertGroupsAbsent, processTable } from './process-groups.mjs'
 import { assertSupervisorAbsent } from './process-identity.mjs'
 
 export const localDispatchId = 'local-dispatch'
 export const isProductStandId = (id) => /^local-[a-f0-9]{24}(?:-[1-9][0-9]*)?$/.test(id)
+
+export async function configuredTarget({ settings, profile }) {
+  const key = canonicalStringify(profile ? { settings, profile } : settings)
+  const base = 'local-' + createHash('sha256').update(key).digest('hex').slice(0, 24)
+  for (let n = 0; ; n++) {
+    const id = n ? `${base}-${n}` : base
+    const m = await load(id).catch(missing)
+    if (m?.state !== 'purged') return { id, uuid: m?.uuid, attempt: m?.attempt }
+  }
+}
+
+export async function assertLocalDispatch(id, token, selected) {
+  const owner = await readOwner(localDispatchId)
+  const parent = processTable().find((row) => row.pid === process.ppid)
+  if (
+    owner?.operation !== 'up' ||
+    owner.token !== token ||
+    owner.pid !== parent?.pid ||
+    owner.birth !== parent.started ||
+    parent.uid !== process.getuid() ||
+    !/scripts\/local\.mjs(?: up)?$/.test(parent.command) ||
+    id !== (await configuredTarget(selected)).id
+  )
+    throw new Error('Use pnpm local for the selected dataset')
+}
 
 function stat(path) {
   return lstat(path).catch((error) => {

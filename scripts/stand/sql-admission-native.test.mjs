@@ -43,7 +43,7 @@ test('SQL admission contract native proof pack', async (t) => {
   const held = await lease(id, 'sql-admission-proof')
   let m, close
   try {
-    m = await create(id, 'e2e', 'path')
+    m = await create({ id, purpose: 'e2e', topology: 'path' })
     await configuration(m)
     await save(m)
     await compose(m, ['up', '-d', '--wait', '--no-deps', 'postgres', 'redis'])

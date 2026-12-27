@@ -153,6 +153,7 @@ export async function configuration(m) {
       ...(workerUsesApiTypeCheck && { AMCORE_MANAGED_WORKER_SKIP_TYPE_CHECK: '1' }),
     },
     web: {
+      ...(m.productStand?.web && { AMCORE_PRODUCT_PREVIEW: '1' }),
       ...(m.fixtureProfile === 'passkeys-user' && { PASSKEYS_CONFIGURED: 'true' }),
       FRONTEND_URL: m.origins.product,
       PRODUCT_ADMIN_ORIGIN: m.origins.staff ?? '',
@@ -337,6 +338,11 @@ export function validateModel(m) {
       managedReadiness.threshold
     )
       throw new Error('Managed disk readiness setting changed')
+  for (const [service, spec] of Object.entries(m.model.services)) {
+    const flag = service === 'web' && m.productStand?.use === 'preview' && m.productStand.web
+    if (spec.environment?.AMCORE_PRODUCT_PREVIEW !== (flag ? '1' : undefined))
+      throw new Error('Product preview flag escaped its web profile')
+  }
   const collector = m.model.services['mail-capture']
   if (isOrganizationMailFixture(m)) {
     if (

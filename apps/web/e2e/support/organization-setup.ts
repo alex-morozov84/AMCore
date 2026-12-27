@@ -12,13 +12,21 @@ import {
 import { expect, type Page } from '@playwright/test'
 
 import { activeTarget, guardedSql } from './managed-target.mjs'
+import { acceptsProductSetup, type ProductSetupCommand } from './product-setup'
 
 export const SETUP_PASSWORD = 'SetupPassword123'
 export function setupCommand(
-  command: 'status' | 'prepare-account' | 'bootstrap' | 'diagnostics',
-  input?: OrganizationPrepareAccount | OrganizationBootstrap
+  ...[command, input]:
+    | [
+        command: 'status' | 'prepare-account' | 'bootstrap' | 'diagnostics',
+        input?: OrganizationPrepareAccount | OrganizationBootstrap,
+      ]
+    | ProductSetupCommand
 ) {
   return invoke('setup-command', { command, ...(input ? { input } : {}) })
+}
+export function consumeSetupMail(email: string): { text: string; html: string } {
+  return invoke('setup-mail-consume', { to: email })
 }
 export function accessAccountStatus(userId: string) {
   return invoke('setup-command', { command: 'account-status', userId })
@@ -33,7 +41,8 @@ function invoke(script: string, input: unknown) {
       'product-admin-closed-signup',
       'support-mail-path',
       'support-mail-host',
-    ].includes(m.fixtureProfile ?? '')
+    ].includes(m.fixtureProfile ?? '') &&
+    !acceptsProductSetup(m, script, input)
   )
     throw new Error('Use the organization-setup fixture')
   try {
@@ -97,7 +106,7 @@ export async function proveSetupMailbox(page: Page, email: string) {
   await page.getByRole('textbox', { name: base.email, exact: true }).fill(email)
   await page.getByRole('button', { name: base.sendResetLink, exact: true }).click()
   await expect(page.getByText(base.forgotPasswordSuccess, { exact: true })).toBeVisible()
-  const mail = invoke('setup-mail-consume', { to: email })
+  const mail = consumeSetupMail(email)
   try {
     const candidate = `${mail.text}\n${mail.html}`.match(
       /https?:\/\/[^\s<>"']+?\/reset-password\?token=[a-f0-9]{64}/

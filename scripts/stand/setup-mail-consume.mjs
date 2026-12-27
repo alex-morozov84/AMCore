@@ -1,6 +1,6 @@
-import { dataAdmission, owned } from './ownership.mjs'
+import { owned } from './ownership.mjs'
 import { docker, inspect } from './docker.mjs'
-import { cleanEnvironment, run } from './process.mjs'
+import { setupAccess, setupInput } from './setup-access.mjs'
 import {
   assertOrganizationSetupFixture,
   isOrganizationMailFixture,
@@ -9,9 +9,14 @@ import {
 /** The active verifier authenticates the exact supervisor lease before any Docker access. */
 export async function consumeSetupMail(m, to) {
   assertOrganizationSetupFixture(m)
-  if (!isOrganizationMailFixture(m) || !/^[a-z0-9._+-]{1,180}@e2e\.amcore\.test$/i.test(to))
+  if (
+    typeof to !== 'string' ||
+    !isOrganizationMailFixture(m) ||
+    !/^[a-z0-9._+-]{1,180}@e2e\.amcore\.test$/i.test(to)
+  )
     throw new Error('Setup mail fixture unavailable')
-  await dataAdmission(m)
+  to = to.toLowerCase()
+  const { verify } = await setupAccess(m, { to })
   let collector
   for (const id of m.resources.container) {
     const container = await inspect(m, 'container', id)
@@ -31,6 +36,7 @@ export async function consumeSetupMail(m, to) {
       method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+v.key},body:JSON.stringify({to:v.to}),signal:AbortSignal.timeout(3000)});
       if(!r.ok)process.exit(3);const b=await r.text();if(Buffer.byteLength(b)>262144)process.exit(4);process.stdout.write(b);
     }catch{process.exit(5)}});`
+  await verify()
   try {
     const result = await docker(m, ['exec', '-i', collector, 'node', '-e', program], {
       capture: true,
@@ -48,21 +54,9 @@ export async function consumeSetupMail(m, to) {
 if (process.argv[1] === import.meta.filename) {
   // Never print diagnostics, nested errors or argv containing message data.
   try {
-    const m = JSON.parse(
-      await run(process.execPath, [`${import.meta.dirname}/active.mjs`], {
-        capture: true,
-        env: cleanEnvironment({
-          AMCORE_STAND_MANIFEST: process.env.AMCORE_STAND_MANIFEST,
-          AMCORE_STAND_TOKEN: process.env.AMCORE_STAND_TOKEN,
-        }),
-      })
-    )
-    let input = ''
-    for await (const chunk of process.stdin) {
-      input += chunk
-      if (input.length > 1024) throw new Error('oversize')
-    }
-    const result = await consumeSetupMail(m, JSON.parse(input).to)
+    const [m, input] = await setupInput(1024)
+    if (Object.keys(input).length !== 1) throw new Error('Invalid mail request')
+    const result = await consumeSetupMail(m, input.to)
     process.stdout.write(JSON.stringify(result))
   } catch {
     process.stderr.write('Setup mail fixture unavailable\n')

@@ -142,7 +142,7 @@ test('actual Compose rendering replaces poisoned ports/environment with owned lo
   try {
     const settings = await sourceSettings(root)
     const placement = expectedPlacement(settings)
-    const m = await create(id, 'e2e')
+    const m = await create({ id, purpose: 'e2e' })
     const base = join(m.snapshot, 'docker-compose.yml')
     const source = await readFile(base, 'utf8')
     assert.ok(source.includes('${HEALTH_DISK_THRESHOLD_PERCENT:-0.9}'))
@@ -246,7 +246,7 @@ for (const mode of ['path', 'host']) {
     const { create, configuration, directory } = await placementFixture('host', 'path')
     const id = `support-mail-config-${randomUUID()}`
     try {
-      const m = await create(id, 'e2e', undefined, false, `support-mail-${mode}`)
+      const m = await create({ id, purpose: 'e2e', fixtureProfile: `support-mail-${mode}` })
       await configuration(m)
       assert.equal(m.sourceSettings['admin-console'].mode, 'path')
       assert.equal(m.exercisedSettings['admin-console'].mode, mode)
@@ -275,7 +275,7 @@ test('console summary E2E owns its internal fault source and loopback offline Gr
   const { create, configuration, directory } = await placementFixture('path', 'path')
   const id = `summary-config-${randomUUID()}`
   try {
-    const m = await create(id, 'e2e', undefined, false, 'console-summary')
+    const m = await create({ id, purpose: 'e2e', fixtureProfile: 'console-summary' })
     assert.equal(m.topology, 'path')
     assert.equal(m.productAdminHost, false)
     assert.equal(m.exercisedSettings['product-admin'].mode, 'path')
@@ -300,7 +300,12 @@ test('console summary E2E owns its internal fault source and loopback offline Gr
     wrongApi.model.services.web.environment.API_URL = 'http://foreign.invalid'
     assert.throws(() => validateModel(wrongApi))
     await assert.rejects(() =>
-      create(`summary-preview-${randomUUID()}`, 'preview', 'path', false, 'console-summary')
+      create({
+        id: `summary-preview-${randomUUID()}`,
+        purpose: 'preview',
+        topology: 'path',
+        fixtureProfile: 'console-summary',
+      })
     )
   } finally {
     await rm(directory(id), { recursive: true, force: true })
@@ -355,7 +360,7 @@ for (const [profile, fixture, topology, consoleMode, staffMode, provider, mail] 
     const before = process.env.HEALTH_DISK_THRESHOLD_PERCENT
     process.env.HEALTH_DISK_THRESHOLD_PERCENT = '0.4'
     try {
-      const m = await source.create(id, 'e2e', topology, false, fixture)
+      const m = await source.create({ id, purpose: 'e2e', topology, fixtureProfile: fixture })
       const base = join(m.snapshot, 'docker-compose.yml')
       const composeSource = await readFile(base, 'utf8')
       assert.ok(composeSource.includes('${HEALTH_DISK_THRESHOLD_PERCENT:-0.9}'))
@@ -511,7 +516,7 @@ test('preview Watch uses checkout inputs and preserves MFA replacements', async 
   try {
     const settings = await sourceSettings(root)
     const placement = expectedPlacement(settings)
-    const stand = await create(id, 'preview', undefined, false, 'account-mfa-ui')
+    const stand = await create({ id, purpose: 'preview', fixtureProfile: 'account-mfa-ui' })
     stand.watchExpected = true
     await configuration(stand)
     assertRenderedPlacement(stand, stand.model.services, settings, placement)
@@ -538,20 +543,51 @@ test('preview Watch uses checkout inputs and preserves MFA replacements', async 
   }
 })
 
+test('product Watch protects the snapshot transport and isolates the preview flag', async (t) => {
+  const id = `product-watch-${randomUUID()}`
+  t.after(() => rm(directory(id), { recursive: true, force: true }))
+  const productStand = { use: 'preview', capture: true, web: true, snapshotOnly: false }
+  const m = await create({
+    id,
+    purpose: 'preview',
+    fixtureProfile: 'orders',
+    productStand,
+    settingsPolicy: 'preserve',
+  })
+  m.watchExpected = true
+  await configuration(m)
+  const { services } = m.model
+  assertRenderedPlacement(m, services, m.sourceSettings, expectedPlacement(m.sourceSettings), [
+    'mail-capture',
+  ])
+  for (const [name, service] of Object.entries(services)) {
+    assert.equal(service.environment?.AMCORE_PRODUCT_PREVIEW, name === 'web' ? '1' : undefined)
+    if (!['api', 'worker'].includes(name)) continue
+    const source = service.develop.watch.find((rule) => rule.target === '/app/apps/api/src')
+    assert.ok(source.ignore.includes('infrastructure/email/providers/mock.provider.ts'))
+    assert.equal(service.environment.EMAIL_PROVIDER, 'mock')
+    assert.equal(service.environment.AUTH_PUBLIC_SIGNUP_ENABLED, 'false')
+    assert.equal(service.environment.ORG_SELF_SERVICE_CREATION_ENABLED, 'false')
+    service.environment.AMCORE_PRODUCT_PREVIEW = '1'
+    assert.throws(() => validateModel(m), /preview flag/)
+    delete service.environment.AMCORE_PRODUCT_PREVIEW
+  }
+  m.productStand.use = 'local'
+  assert.throws(() => validateModel(m), /preview flag/)
+})
+
 test('mobile preview renders stable HTTPS origins without publishing Docker ports to Wi-Fi', async () => {
   const { create, configuration, directory } = await placementFixture('host', 'host')
   const id = `mobile-config-${randomUUID()}`
   try {
-    const m = await create(
+    const m = await create({
       id,
-      'preview',
-      'host',
-      false,
-      'product-admin-three-host',
-      undefined,
-      'variant',
-      true
-    )
+      purpose: 'preview',
+      topology: 'host',
+      fixtureProfile: 'product-admin-three-host',
+      settingsPolicy: 'variant',
+      mobileNames: true,
+    })
     await configuration(m)
     assert.match(m.origins.product, /^https:\/\/app-[a-f0-9]{16}\.local:\d+$/)
     assert.equal(
@@ -588,11 +624,11 @@ test('explicit path refuses a product administration host before creating a stan
   const id = `staff-transport-${randomUUID()}`
   try {
     await assert.rejects(
-      () => create(id, 'e2e', undefined, false, 'organization-access'),
+      () => create({ id, purpose: 'e2e', fixtureProfile: 'organization-access' }),
       /requires the ready panel on the product site/
     )
     await assert.rejects(
-      () => create(id, 'e2e', 'path'),
+      () => create({ id, purpose: 'e2e', topology: 'path' }),
       /Staff rehearsal requires HTTPS transport/
     )
     await assert.rejects(() => readFile(join(directory(id), 'manifest.json')), { code: 'ENOENT' })

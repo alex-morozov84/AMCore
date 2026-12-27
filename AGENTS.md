@@ -3,6 +3,7 @@
 When entering a product, read [this checkout’s AMCore instructions](docs/amcore.md). Recheck local rules when switching products.
 
 [Agent development, owner previews and Playwright](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews.
+[Choose a profile](docs/operations/local-stands.md#choose-a-profile) before preparing accounts. Keep closed product actions closed.
 For owner previews, verify the portal and each enabled panel on one managed
 stand. Prepare computer and phone links and QR codes for all enabled screens
 under review. Keep credentials beside the QR and operator codes separate. Open the phone QR in the owner's computer

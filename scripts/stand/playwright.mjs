@@ -47,7 +47,7 @@ export async function test(m, lane, token, extra = [], group, auditOnly = false)
   let close
   try {
     if (!mocked) {
-      await admitInvocation(m)
+      await admitInvocation(m, 'e2e')
       await prepareMfaE2E(m)
     }
     close = await supervise(m, token)

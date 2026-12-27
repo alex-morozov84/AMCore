@@ -154,7 +154,8 @@ Add a check before showing only when a concrete risk prevents safe inspection.
 1. Before starting the stand, check that the working copy and commit match
    the version the owner agreed to review. Use the task's working version
    when that is the agreed target. Use the latest `main` only when the owner
-   agreed to review that version. Start the
+   agreed to review that version. [Check the profile and product restrictions](../operations/local-stands.md#choose-a-profile).
+   If a closed product lacks a compatible profile, report the gap. Keep the restrictions. Start the
    [managed preview](../operations/local-stands.md#what-an-agent-gives-the-reviewer)
    from the matching working copy. Use separate stand IDs for parallel tasks.
 2. The stand's `preview-verified` status records managed checks. For HTTPS,

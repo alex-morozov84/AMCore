@@ -1,15 +1,19 @@
 import { withResources } from './resources/scope.mjs'
-import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+import { selection, confirmSelection } from './stand/preview-access.mjs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { lease, load, root, stateRoot } from './stand/state.mjs'
 import { children, run as runProcess, setJournal, signalLeader } from './stand/process.mjs'
 import { docker, engine } from './stand/docker.mjs'
 import { labels } from './stand/config.mjs'
-import { isProductStandId, localDispatchId, recoverLocalDispatch } from './stand/local-dispatch.mjs'
+import {
+  configuredTarget,
+  isProductStandId,
+  localDispatchId,
+  recoverLocalDispatch,
+} from './stand/local-dispatch.mjs'
 import { localWatchStatus } from './stand/local-watch-status.mjs'
-import { sourceSettings } from './stand/settings-policy.mjs'
-import { canonicalStringify } from './lib/path-algebra-canonical.mjs'
 import { consoleEdgeFiles } from './lib/console-edge.mjs'
 import { productAdminEdgeFiles } from './lib/product-admin-edge.mjs'
 
@@ -76,26 +80,20 @@ async function productStands() {
   return manifests
 }
 
-async function configuredId(stands) {
-  const settings = await sourceSettings(root)
-  const hash = createHash('sha256').update(canonicalStringify(settings)).digest('hex')
-  const base = `local-${hash.slice(0, 24)}`
-  const retired = new Set(stands.filter(({ state }) => state === 'purged').map(({ id }) => id))
-  let id = base
-  for (let index = 1; retired.has(id); index++) id = `${base}-${index}`
-  return id
-}
-
-async function main() {
-  const [action = 'up', ...extra] = process.argv.slice(2)
-  if (extra.length || !['up', 'down', 'status', 'recover'].includes(action))
-    throw new Error('Usage: pnpm local [up|down|status|recover]')
+const request = { use: 'local' }
+async function main(selected, expected) {
   if (action === 'recover') return recoverLocalDispatch()
   if (action === 'status') {
     const stands = await productStands()
-    return reportStatus(stands, await configuredId(stands).catch(() => undefined))
+    const current = await selection(request)
+      .then(configuredTarget)
+      .catch(() => undefined)
+    return reportStatus(stands, current?.id)
   }
-  if (action === 'up') await engine({ watch: true })
+  if (action === 'up') {
+    await confirmSelection(request, selected)
+    await engine({ watch: true })
+  }
   const { release, token } = await lease(localDispatchId, action).catch((error) => {
     throw new Error(
       `${error.message}. If Watch is running, stop it in its terminal. If interrupted, use pnpm local recover.`,
@@ -120,8 +118,13 @@ async function main() {
     if (action === 'up') {
       consoleEdgeFiles(root)
       productAdminEdgeFiles(root)
+      const target = await configuredTarget(selected)
+      if (!isDeepStrictEqual(expected, target))
+        throw new Error('Local dataset changed while waiting')
+      id = target.id
+      const current = stands.find((m) => m.id === id)
+      await confirmSelection(request, selected, current)
     }
-    id = action === 'up' ? await configuredId(stands) : undefined
     if (
       id &&
       stands.some((stand) => stand.id !== id && stand.state !== 'purged') &&
@@ -153,9 +156,16 @@ async function main() {
   }
 }
 
-const rootAction = process.argv[2] ?? 'up'
-const operation = rootAction === 'up' ? withResources('local-up', main) : main()
-operation.catch((error) => {
+const [action = 'up', ...extra] = process.argv.slice(2)
+async function launch() {
+  if (extra.length || !['up', 'down', 'status', 'recover'].includes(action))
+    throw new Error('Usage: pnpm local [up|down|status|recover]')
+  if (action !== 'up') return main()
+  const selected = await selection(request)
+  const target = await configuredTarget(selected)
+  return withResources('local-up', () => main(selected, target))
+}
+launch().catch((error) => {
   console.error(error.message)
   process.exitCode = error.exitCode ?? 1
 })

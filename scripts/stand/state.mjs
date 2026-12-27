@@ -87,8 +87,9 @@ export async function lease(id, operation) {
   const lock = join(directory(id), 'lease')
   try {
     await mkdir(lock, { mode: 0o700 })
-  } catch {
-    throw new Error(`Stand ${id} busy or interrupted; inspect status and recover explicitly`)
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    throw new Error(`Stand ${id} busy. Inspect status before retrying`)
   }
   const token = randomUUID()
   await writeFile(
@@ -105,5 +106,16 @@ export async function lease(id, operation) {
   )
   await writeFile(join(lock, 'children.json'), '[]', { mode: 0o600 })
   await rename(join(lock, 'owner.tmp'), join(lock, 'owner.json'))
-  return { token, release: () => rm(lock, { recursive: true }) }
+  async function check() {
+    const owner = JSON.parse(await readFile(join(lock, 'owner.json'), 'utf8'))
+    if (owner.token !== token || owner.pid !== process.pid) throw new Error('Stand lease changed')
+  }
+  return {
+    token,
+    check,
+    release: async () => {
+      await check()
+      await rm(lock, { recursive: true })
+    },
+  }
 }

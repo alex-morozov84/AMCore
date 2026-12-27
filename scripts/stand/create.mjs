@@ -19,16 +19,17 @@ import {
   prepareOrganizationSetupSource,
 } from './organization-setup-fixture.mjs'
 
-export async function create(
+export async function create({
   id,
   purpose,
   topology,
   mocked = false,
   fixtureProfile,
+  productStand,
   onAllocated,
   settingsPolicy = 'variant',
-  mobileNames = false
-) {
+  mobileNames = false,
+}) {
   const choices = await projectChoices(root)
   if (fixtureProfile === 'organization-access' && choices.productAdminHost)
     throw new Error('Organization access requires the ready panel on the product site')
@@ -40,7 +41,7 @@ export async function create(
         ['default', 'user'].includes(fixtureProfile)))
   assertPreserveRequest(
     settingsPolicy,
-    fixtureProfile,
+    productStand ? undefined : fixtureProfile,
     previewTls ? choices.topology : topology,
     choices
   )
@@ -146,6 +147,7 @@ export async function create(
     productAdminHost,
     consoleTopology,
     fixtureVersion: 2,
+    productStand,
     fixtureProfile,
     operatorMfa: operatorMfaWanted({
       purpose,
@@ -154,7 +156,7 @@ export async function create(
       consoleTopology,
       fixtureProfile,
     }),
-    ...(isOrganizationMailFixture({ fixtureProfile })
+    ...(isOrganizationMailFixture({ fixtureProfile, productStand })
       ? { mailCaptureKey: randomBytes(32).toString('hex') }
       : {}),
     mocked,

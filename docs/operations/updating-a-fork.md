@@ -258,6 +258,8 @@ In your first assessment, [check the active agent instructions](../amcore.md#whe
    If you prepared a comparison, [check the resolved merge](#check-for-losses-during-an-update) before building.
    Run the target release's checks plus product tests and affected deployment/data checks.
    If the update adds queue support, [verify the shared queue](local-resources.md#update-a-fork).
+   Move custom stand preparation to [product profiles](local-stands.md#connect-a-product-profile).
+   Preserve every required use and refusal. Check the original ID and data before retiring old commands.
    At minimum follow [contributor checks](../../CONTRIBUTING.md#before-submitting-a-pr).
    Verify product permissions, translations, dependencies and chosen locale/Console/admin placement.
    A successful textual merge does not prove the result works. Rehearse database changes as described below.

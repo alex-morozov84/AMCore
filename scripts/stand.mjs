@@ -1,3 +1,7 @@
+import { missing, recoveryOwner } from './stand/lease-status.mjs'
+import { processTable } from './stand/process-groups.mjs'
+import * as access from './stand/preview-access.mjs'
+import { assertLocalDispatch } from './stand/local-dispatch.mjs'
 import { fullPreview, missingOperatorMfa } from './stand/operator-mfa.mjs'
 import { previewAddresses, previewOrigins } from './stand/preview-addresses.mjs'
 import { registerGroup, releaseStandStartup, withResources } from './resources/scope.mjs'
@@ -33,32 +37,48 @@ import {
   setProcessDeadline,
 } from './stand/process.mjs'
 
-const [action = 'help', ...args] = process.argv.slice(2)
+const [action = 'help', ...argv] = process.argv.slice(2)
+const args = argv.slice(0, argv.includes('--') ? argv.indexOf('--') : argv.length)
 const value = (flag, fallback) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : fallback)
-const flags = args.slice(0, args.includes('--') ? args.indexOf('--') : args.length)
-const diagnostics = flags.some((arg) => arg === '--diagnostics' || arg.startsWith('--diagnostics='))
+const diagnostics = args.some((arg) => arg === '--diagnostics' || arg.startsWith('--diagnostics='))
 if (
   diagnostics &&
   (action !== 'status' ||
-    args.length !== 3 ||
-    !flags.includes('--diagnostics') ||
-    !flags.includes('--id') ||
+    argv.length !== 3 ||
+    !args.includes('--diagnostics') ||
+    !args.includes('--id') ||
     !value('--id') ||
     !validId(value('--id')) ||
     value('--id')?.startsWith('--'))
 )
   throw new Error('Use pnpm stand status --id ID --diagnostics')
+const switches =
+  '--diagnostics --orphan --purge --proxy-smoke --audit-only --reuse-audit --install-preview-ca --stand-mobile-owner'
+const fields =
+  '--id --profile --lane --fixture --mobile-ip --settings-policy --ci-group --local-dispatch-token --accept-unresolved-build --edge --email'
+for (let i = 0; i < args.length; i++) {
+  const name = args[i]
+  if (args.indexOf(name) !== i) throw new Error('Repeated stand option')
+  if (switches.split(' ').includes(name)) continue
+  const argument = args[++i]
+  if (!fields.split(' ').includes(name) || !argument?.trim() || argument.startsWith('--'))
+    throw new Error('Invalid or empty stand option')
+}
+const parent = isMobileOwner && processTable().find((row) => row.pid === process.ppid)
+const mobileParent =
+  parent?.uid === process.getuid() && /scripts\/stand\.mjs (preview|recover) /.test(parent.command)
+const token = value('--local-dispatch-token')
+if (
+  (value('--profile') && action !== 'preview') ||
+  (token && !['up', 'down'].includes(action)) ||
+  isMobileOwner !== args.includes('--stand-mobile-owner') ||
+  (isMobileOwner && (action !== 'preview' || !value('--mobile-ip') || !mobileParent))
+)
+  throw new Error('Invalid stand profile or owner option')
 const lane = value('--lane', 'real-stack')
 const group = value('--ci-group')
 const fixture = value('--fixture')
-const settingsPolicy = value(
-  '--settings-policy',
-  action === 'preview' &&
-    (args.includes('--mobile-ip') || ['default', 'user'].includes(value('--profile', 'default'))) &&
-    lane === 'real-stack'
-    ? 'preserve'
-    : 'variant'
-)
+let settingsPolicy = value('--settings-policy', 'variant')
 if (!['preserve', 'variant'].includes(settingsPolicy)) throw new Error('Invalid settings policy')
 const mobileIp = value('--mobile-ip')
 const installPreviewCa = args.includes('--install-preview-ca')
@@ -67,10 +87,8 @@ if (installPreviewCa && (action !== 'preview' || process.platform !== 'darwin'))
 const mobileNames = action === 'preview' && Boolean(mobileIp)
 if (args.includes('--mobile-ip') && (!mobileIp || !['preview', 'recover'].includes(action)))
   throw new Error('--mobile-ip requires preview or recover and a private IPv4 address')
-if (args.includes('--mobile-ip')) assertMobileInterface(mobileIp)
-if (mobileNames && !['default', 'user', 'passkeys-user'].includes(value('--profile', 'default')))
-  throw new Error('Unsupported network preview profile.')
-if (mobileIp && process.platform !== 'darwin')
+if (mobileNames) assertMobileInterface(mobileIp)
+if (mobileNames && process.platform !== 'darwin')
   throw new Error('Managed Wi-Fi access requires macOS')
 const auditOnly = args.includes('--audit-only')
 const reuseAudit = args.includes('--reuse-audit')
@@ -88,26 +106,19 @@ if (
   (!['nginx', 'caddy'].includes(edge) || action !== 'e2e' || lane !== 'product-admin-real-stack')
 )
   throw new Error('--edge nginx|caddy requires product-admin-real-stack E2E')
+const productFixture = fixture && !access.standardFixtures.includes(fixture)
 if (
-  args.includes('--fixture') &&
-  (![
-    'console-summary',
-    closedSignupOAuthProfile,
-    'organization-setup',
-    'organization-access',
-    'organization-shop',
-    'organization-provisioning',
-    'product-admin-oauth-path',
-    ...productAdminProfiles,
-  ].includes(fixture) ||
-    action !== 'e2e' ||
-    lane === 'mocked')
+  fixture &&
+  (action !== 'e2e' ||
+    lane === 'mocked' ||
+    (productFixture &&
+      (lane !== 'product-admin-real-stack' || edge || auditOnly || args.includes('--proxy-smoke'))))
 )
   throw new Error('Only organization fixtures on fresh Docker E2E are supported')
 if (
   fixture === 'organization-access' &&
   (action !== 'e2e' ||
-    JSON.stringify(args) !==
+    JSON.stringify(argv) !==
       JSON.stringify([
         '--lane',
         'real-stack',
@@ -127,17 +138,18 @@ if (fixture && group)
 if (group && (lane !== 'real-stack' || !['standard', 'disruptive'].includes(group)))
   throw new Error('Invalid E2E CI group')
 const lanes = ['mocked', 'real-stack', 'product-admin-real-stack']
-if (lane === 'product-admin-real-stack' && fixture && !productAdminProfiles.includes(fixture))
+const staffLane = lane === 'product-admin-real-stack'
+if (staffLane && fixture && !productFixture && !productAdminProfiles.includes(fixture))
   throw new Error('Staff lane requires a staff fixture')
-if (productAdminProfiles.includes(fixture) && lane !== 'product-admin-real-stack')
+if (productAdminProfiles.includes(fixture) && !staffLane)
   throw new Error('Staff fixture requires the staff lane')
 let topology
-if (lane === 'product-admin-real-stack') topology = 'host'
+if (staffLane) topology = 'host'
 lanes.push('console-real-stack')
 if (lane === 'console-real-stack') topology = 'host'
-if (settingsPolicy === 'preserve' && ['up', 'preview', 'e2e'].includes(action))
-  topology = preservedTopology(lane, await projectChoices(root), fixture)
 const id = value('--id', action === 'e2e' ? `e2e-${randomUUID()}` : 'preview')
+let request, selected, original
+const existingStand = () => load(id).catch(missing)
 if (id === localDispatchId) throw new Error('Use pnpm local recover for the local dispatcher')
 // Explicit risk acceptance for a build whose Docker export is not proved finished;
 // recorded in the manifest as acceptance, never as proof (see local-stands guide).
@@ -227,6 +239,7 @@ async function execute() {
     return
   }
   if (action === 'recover') {
+    const owner = await recoveryOwner(id)
     const { recover } = await import('./stand/recovery.mjs')
     const purge = args.includes('--purge')
     const m = await load(id)
@@ -235,7 +248,14 @@ async function execute() {
       throw new Error('--mobile-ip requires a managed mobile recovery without purge')
     // Every mobile profile includes the enabled Console. A legacy stand can
     // still release its lease and keep its volumes even if its old IP is gone.
-    const stopOnly = !purge && address && missingOperatorMfa(m)
+    let stopOnly = !purge && address && missingOperatorMfa(m)
+    if (!purge && address && !stopOnly) {
+      original = m
+      const { fixtureProfile: profile = 'default', settingsPolicy: policy } = m
+      request = { use: 'preview', profile, mobile: true, policy, lane: m.mobilePreview.lane }
+      selected = await access.selection(request, m).catch(() => undefined)
+      stopOnly = !!m.settingsPolicy && !selected
+    }
     if (!purge && address && !stopOnly) {
       try {
         assertMobileInterface(address)
@@ -244,53 +264,53 @@ async function execute() {
           'Recorded mobile IP is unavailable; pass --mobile-ip with the current private IPv4 address'
         )
       }
+      if (process.platform !== 'darwin') throw new Error('Managed Wi-Fi access requires macOS')
     }
-    await recover(id, purge, { ...cleanupOptions, expected: m })
+    await recover(id, purge, { ...cleanupOptions, expected: m, owner })
     if (stopOnly) {
       console.log(
-        'Stand stopped with data retained. Operator MFA unavailable. Use a fresh preview ID.'
+        'Stand stopped with data retained. Check settings, build and operator MFA. Use a fresh preview ID.'
       )
       return
     }
     if (!purge && address) {
-      const options = [
-        '--lane',
-        m.mobilePreview.lane,
-        '--settings-policy',
-        m.settingsPolicy,
-        '--profile',
-        m.fixtureProfile ?? 'default',
-        '--mobile-ip',
-        address,
-      ]
-      await withResources('stand-preview', () =>
-        managedMobilePreview(
-          id,
-          options,
-          address,
-          m.settingsPolicy,
-          m.mobilePreview.lane,
-          standCancellationSignal()
-        )
-      )
+      selected ??= await access.selection(request, m)
+      await withResources('stand-preview', () => phone(address))
     }
     return
   }
-  if (!['up', 'preview', 'e2e', 'down'].includes(action)) throw new Error('Unknown stand action')
-  if (!lanes.includes(lane)) throw new Error('Unknown lane')
-  if (action !== 'e2e' && lane === 'mocked') throw new Error('Mocked lane is e2e-only')
+  if (!['up', 'preview', 'e2e', 'down'].includes(action)) {
+    const { mailCommand } = await access.productModule()
+    if (action !== mailCommand?.name || argv.length !== 4 || !value('--id') || !value('--email'))
+      throw new Error('Unknown stand action')
+    const { admitInvocation, endInvocation } = await import('./stand/invocation.mjs')
+    const held = await lease(id, 'mail')
+    let m
+    try {
+      m = await load(id)
+      const product = m.productStand
+      if (product?.use !== 'preview' || m.state !== 'preview-verified' || !product.capture)
+        throw new Error('Verified product preview required')
+      await admitInvocation(m, 'mail')
+      await mailCommand.print(m, value('--email').toLowerCase())
+    } finally {
+      endInvocation(m)
+      await held.release()
+    }
+    return
+  }
+  if (request && (!mobileNames || isMobileOwner)) await checkedStand()
+  if (request?.use === 'local') await assertLocalDispatch(id, token, selected)
   if (args.includes('--proxy-smoke') && topology !== 'host')
     throw new Error('Proxy smoke unavailable in this fork')
-  if (mobileNames && !isMobileOwner)
-    return managedMobilePreview(id, args, mobileIp, settingsPolicy, lane, standCancellationSignal())
+  if (mobileNames && !isMobileOwner) return phone(mobileIp)
   const stoppedOwner =
     action === 'down' && !args.includes('--orphan')
       ? await stopMobileOwner(id, standCancellationSignal())
       : undefined
   standCancellationSignal().throwIfAborted()
-  const watch =
-    action === 'preview' || (action === 'up' && Boolean(value('--local-dispatch-token')))
-  if (action === 'preview') await engine({ watch: true })
+  const watch = action === 'preview' ? !selected.product?.snapshotOnly : action === 'up' && !!token
+  if (action === 'preview') await engine({ watch })
   const held = await lease(id, isMobileOwner && mobileNames ? 'mobile-preview' : action).catch(
     (error) => {
       if (action !== 'down') throw error
@@ -315,16 +335,9 @@ async function execute() {
       await cleanup(m, args.includes('--purge'), cleanupOptions)
       return
     }
-    const existing = await load(id).catch((e) => {
-      if (e.code !== 'ENOENT') throw e
-    })
+    const existing = request ? await checkedStand() : await existingStand()
     if (existing) {
-      if (
-        action === 'preview' &&
-        (existing.fixtureProfile ?? 'default') !==
-          value('--profile', existing.fixtureProfile ?? 'default')
-      )
-        throw new Error('Preview profile changed; use a fresh stand ID')
+      if (!request && existing.productStand) throw new Error('Use the original product command')
       if (mobileNames !== Boolean(existing.mobileNames))
         throw new Error('Mobile hostnames require a fresh stand ID')
       if (fixture) throw new Error('Organization setup fixture requires a fresh stand ID')
@@ -350,21 +363,22 @@ async function execute() {
         m = await refreshAuditTools(id, root)
       } else await refresh(m)
     } else
-      m = await create(
+      m = await create({
         id,
-        action === 'e2e' ? 'e2e' : 'preview',
+        purpose: action === 'e2e' ? 'e2e' : 'preview',
         topology,
-        action === 'e2e' && lane === 'mocked',
-        action === 'preview'
-          ? value('--profile', 'default')
-          : (fixture ??
-              (lane === 'product-admin-real-stack' ? 'product-admin-three-host' : undefined)),
-        (allocated) => {
+        mocked: action === 'e2e' && lane === 'mocked',
+        productStand: selected?.product,
+        fixtureProfile:
+          selected?.profile ??
+          fixture ??
+          (lane === 'product-admin-real-stack' ? 'product-admin-three-host' : undefined),
+        onAllocated(allocated) {
           m = allocated
         },
         settingsPolicy,
-        mobileNames && 'flat'
-      )
+        mobileNames: mobileNames && 'flat',
+      })
     if (watch !== Boolean(m.watchExpected)) delete m.images
     if (isMobileOwner && mobileNames)
       m.mobilePreview = {
@@ -375,10 +389,12 @@ async function execute() {
         allPanels: true,
       }
     m.watchExpected = watch
+    if (request) await access.confirmSelection(request, selected, m)
     if (lane !== 'mocked') await boot(m, !existing)
+    if (request) await access.confirmSelection(request, selected, m)
     if (interrupted) throw new Error('Interrupted startup')
     if (action === 'e2e') {
-      const extra = args.includes('--') ? args.slice(args.indexOf('--') + 1) : []
+      const extra = argv.slice(args.length + 1)
       if (extra.some((arg) => /^(--config|--output|--global)/.test(arg)))
         throw new Error('Managed configuration cannot be overridden')
       let handled = false
@@ -402,7 +418,7 @@ async function execute() {
         handled = true
       }
       if (!handled) await test(m, lane, held.token, extra, group, auditOnly)
-    } else if (action === 'preview') {
+    } else if (action === 'preview' || selected?.product) {
       const { preview } = await import('./stand/preview.mjs')
       if (installPreviewCa && !m.desktopTls && !mobileIp)
         throw new Error('--install-preview-ca requires an HTTPS preview')
@@ -415,7 +431,9 @@ async function execute() {
             install: installPreviewCa,
           })
       }
-      await preview(m, m.fixtureProfile ?? 'default')
+      const dispatch = token && (() => assertLocalDispatch(id, token, selected))
+      await preview(m, m.fixtureProfile ?? 'default', request.use, dispatch)
+      if (request.use === 'local') console.log(localSummary(m))
     } else if (watch) console.log(localSummary(m))
     else console.log(`Stand ${id}: ${m.origins.product}`)
     if (watch)
@@ -425,6 +443,7 @@ async function execute() {
           console.warn(
             'Trusted networks only. Anyone with the demo password can change demo organization data.'
           )
+          await access.confirmSelection(request, selected, m)
           mobile = await startMobilePreview(m, mobileIp)
 
           await mobile.verify()
@@ -460,6 +479,7 @@ async function execute() {
     let cleanupError
     if (m) {
       try {
+        await held.check()
         if (action === 'e2e' && lane !== 'mocked') await cleanup(m, !auditOnly)
         else if (action !== 'down') {
           const current = await load(id)
@@ -479,10 +499,42 @@ async function execute() {
     }
   }
 }
+async function checkedStand() {
+  const m = await existingStand()
+  if (m?.uuid !== original?.uuid || m?.attempt !== original?.attempt)
+    throw new Error('Stand allocation changed while waiting')
+  await access.confirmSelection(request, selected, m)
+  return m
+}
+async function phone(address) {
+  await checkedStand()
+  const signal = standCancellationSignal()
+  const options = { id, address, installPreviewCa, signal, request, selected }
+  const { profile, policy: settingsPolicy } = selected
+  return managedMobilePreview({ ...options, profile, settingsPolicy, lane: request.lane })
+}
+
 async function launch() {
+  if (!['up', 'preview', 'e2e'].includes(action)) return execute()
+  if (!lanes.includes(lane)) throw new Error('Unknown lane')
+  if (action !== 'e2e' && lane === 'mocked') throw new Error('Mocked lane is e2e-only')
+  if (action === 'preview' || productFixture || token) {
+    original = await existingStand()
+    if (original && productFixture) throw new Error('Product tests require a fresh stand ID')
+    const use = token ? 'local' : action
+    const profile = productFixture
+      ? fixture
+      : value('--profile', original?.fixtureProfile ?? 'default')
+    const policy = value('--settings-policy', original?.settingsPolicy)
+    request = { use, profile, lane, mobile: mobileNames, policy }
+    selected = await access.selection(request, original)
+    settingsPolicy = selected.policy ?? settingsPolicy
+    if (token) await assertLocalDispatch(id, token, selected)
+  }
+  if (settingsPolicy === 'preserve' && !productFixture)
+    topology = preservedTopology(lane, await projectChoices(root), fixture)
   if (isMobileOwner) await registerGroup()
-  if (['up', 'preview', 'e2e'].includes(action)) return withResources(`stand-${action}`, execute)
-  return execute()
+  return withResources(`stand-${action}`, execute)
 }
 
 launch().catch((error) => {

@@ -1,5 +1,6 @@
 import { previewAddresses, printPreviewAddresses } from './preview-addresses.mjs'
-import { admitInvocation, endInvocation } from './invocation.mjs'
+import { productModule, standardProfiles } from './preview-access.mjs'
+import { admitInvocation, endInvocation, invocationTarget } from './invocation.mjs'
 import { previewLabels } from './preview-labels.mjs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
@@ -16,46 +17,32 @@ import {
   organizationRolesFixture,
 } from './organization-roles-fixture.mjs'
 
-export async function preview(m, profile = 'default') {
-  const profiles = [
-    'default',
-    'client-ip',
-    'account-mfa-ui',
-    'user',
-    'passkeys-user',
-    'organization',
-    'organization-roles',
-    'organization-creation',
-    'member-api-keys',
-    'product-admin-three-host',
-    'product-admin-console-path',
-  ]
-  if (profile === 'account-mfa-ui' && (m.purpose !== 'preview' || m.fixtureProfile !== profile))
-    throw new Error('Account MFA UI needs its own managed preview profile')
-  profiles.push('notification-work')
-  if (profile === 'notification-work' && m.fixtureProfile !== profile)
-    throw new Error('Notification work preview needs a fresh stand created with this profile')
-  profiles.push(
-    'ai-run-control',
-    'scheduled-jobs',
-    'integrations',
-    'login-diagnostics',
-    'support-mail'
-  )
+export async function preview(m, profile = 'default', use = 'preview', dispatch) {
   if (
-    ['login-diagnostics', 'support-mail'].includes(profile) &&
-    (!m.consoleEnabled || m.purpose !== 'preview' || m.fixtureProfile !== profile)
+    m.purpose !== 'preview' ||
+    (m.fixtureProfile ?? 'default') !== profile ||
+    (use === 'local' ? !dispatch : use !== 'preview')
   )
-    throw new Error('Login diagnostics needs a fresh enabled-Console stand with this profile')
-  profiles.push('organization-establishment')
-  if (
-    profile === 'organization-establishment' &&
-    (!m.consoleEnabled || m.fixtureProfile !== profile || m.purpose !== 'preview')
-  )
-    throw new Error('Initial setup preview needs a fresh enabled-Console stand with this profile')
-  if (!profiles.includes(profile)) throw new Error('Unknown fixture profile')
+    throw new Error('Preview profile or purpose changed')
+  try {
+    await admitInvocation(m, use, dispatch)
+    if (!m.productStand) {
+      if (!standardProfiles.includes(profile)) throw new Error('Unknown fixture profile')
+      return await standardPreview(m, profile)
+    }
+    const entry = (await productModule()).productProfiles.get(profile)
+    if ((await entry[use](m)) !== true || (m.mobileNames && (await entry.verifyMobile(m)) !== true))
+      throw new Error('Product preview verification failed')
+    await invocationTarget(m)
+    m.state = 'preview-verified'
+    await save(m)
+  } finally {
+    endInvocation(m)
+  }
+}
+
+async function standardPreview(m, profile) {
   const full = fullPreview(m, profile)
-  await admitInvocation(m)
   const labels = await previewLabels(m, profile)
   const require = createRequire(join(m.worktree, 'apps/web/package.json'))
   const { chromium, request } = require('@playwright/test')
@@ -304,7 +291,6 @@ export async function preview(m, profile = 'default') {
       scenario += ' and Console access'
     console.log(`Scenario: ${scenario}. Stop: pnpm stand down --id ${m.id}`)
   } finally {
-    endInvocation(m)
     if (browser) await browser.close()
     if (api) await api.dispose()
     await proxy.close()

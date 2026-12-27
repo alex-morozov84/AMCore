@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { requestCancellation, allowCleanup } from './process.mjs'
 import { boot } from './boot.mjs'
 
 const bindFailure = () =>
@@ -49,7 +50,13 @@ test('late bind failure after the build purges the old identity and rebuilds, tr
 
 test('mobile bind retry keeps the active owner on the replacement allocation', async () => {
   const mobilePreview = { token: 'current-owner', address: '192.168.1.59', ready: false }
-  const m = { ...stand(), purpose: 'preview', watchExpected: true, mobilePreview }
+  const options = {
+    fixtureProfile: 'product-test',
+    productStand: { use: 'preview' },
+    settingsPolicy: 'preserve',
+    mobileNames: 'flat',
+  }
+  const m = { ...stand(), ...options, purpose: 'preview', watchExpected: true, mobilePreview }
   let attempts = 0
 
   await boot(m, true, {
@@ -60,8 +67,15 @@ test('mobile bind retry keeps the active owner on the replacement allocation', a
       assert.deepEqual(current.mobilePreview, mobilePreview)
     },
     cleanup: async () => {},
-    create: async (_id, _purpose, _topology, _mocked, _profile, onAllocated) => {
-      const replacement = { ...stand(), uuid: 'new-uuid', purpose: 'preview' }
+    create: async ({ onAllocated, ...request }) => {
+      assert.deepEqual(request, {
+        id: m.id,
+        purpose: 'preview',
+        topology: 'path',
+        mocked: undefined,
+        ...options,
+      })
+      const replacement = { ...stand(), ...options, uuid: 'new-uuid', purpose: 'preview' }
       onAllocated(replacement)
       assert.deepEqual(m.mobilePreview, mobilePreview)
       return replacement
@@ -90,6 +104,20 @@ test('a failed or incomplete old-owner purge never allocates a new identity', as
   await assert.rejects(() => boot(m, true, steps), { code: 'BUILD_UNRESOLVED' })
   assert.equal(created, false)
   assert.equal(m.uuid, 'old-uuid')
+})
+
+test('cancellation during purge prevents another allocation', async (t) => {
+  t.after(allowCleanup)
+  const create = t.mock.fn()
+  await assert.rejects(
+    boot(stand(), true, {
+      start: () => Promise.reject(bindFailure()),
+      cleanup: requestCancellation,
+      create,
+    }),
+    /Stand interrupted/
+  )
+  assert.equal(create.mock.callCount(), 0)
 })
 
 test('source change during recovery, non-bind errors and a final attempt still fail loudly', async () => {
@@ -135,7 +163,7 @@ test('interrupted replacement preparation retains the new allocation for outer c
         cleanup: async (old) => {
           assert.equal(old.uuid, 'old-uuid')
         },
-        create: async (id, purpose, topology, mocked, profile, onAllocated) => {
+        create: async ({ id, purpose, onAllocated }) => {
           onAllocated({
             id,
             purpose,

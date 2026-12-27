@@ -5,6 +5,7 @@ const fields = [
   'attempt',
   'purpose',
   'fixtureProfile',
+  'productStand',
   'settingsPolicy',
   'exercisedSettings',
   'mailCaptureKey',

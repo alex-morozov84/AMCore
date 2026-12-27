@@ -129,7 +129,12 @@ for (const profile of ['support-mail-path', 'support-mail-host']) {
 test('ordinary host rehearsal projects the Console login independently of the checkout default', async () => {
   const id = `host-config-${randomUUID()}`
   try {
-    const m = await create(id, 'e2e', 'host', false, 'organization-setup')
+    const m = await create({
+      id,
+      purpose: 'e2e',
+      topology: 'host',
+      fixtureProfile: 'organization-setup',
+    })
     const source = await readFile(
       join(m.snapshot, 'packages/shared/src/config/admin-console.json'),
       'utf8'

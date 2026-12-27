@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { readFile, rm, access, writeFile } from 'node:fs/promises'
+import { readFile, rm, access, writeFile, readdir } from 'node:fs/promises'
 import { root, directory, load, save } from './state.mjs'
 import { run } from './process.mjs'
 import { recover } from './recovery.mjs'
@@ -113,4 +113,20 @@ test('interrupted mobile user without operator preparation stops even after losi
   assert.deepEqual(retained.organization, m.organization)
   assert.equal(retained.operatorMfa, false)
   await assert.rejects(access(dir + '/lease'), { code: 'ENOENT' })
+  const before = await readdir(dir)
+  for (const extra of [[], ['--mobile-ip', '192.0.2.1']]) {
+    const command = () =>
+      run(process.execPath, ['scripts/stand.mjs', 'recover', '--id', id, ...extra], {
+        cwd: root,
+        capture: true,
+      })
+    await assert.rejects(command, /No lease.*status.*--diagnostics/)
+  }
+  await assert.rejects(recover(id, false), /No lease.*status.*--diagnostics/)
+  assert.deepEqual(await load(id), retained)
+  assert.deepEqual(await readdir(dir), before)
+  await rm(dir + '/manifest.json')
+  await writeFile(dir + '/mobile-preview.log', 'failed')
+  await assert.rejects(restore, /No lease.*mobile-preview.log/)
+  await assert.rejects(access(dir + '/manifest.json'), { code: 'ENOENT' })
 })

@@ -72,7 +72,7 @@ export function assertNetworkMembership(service, networks, allowed) {
     )
 }
 
-export async function dataAdmission(m, bootstrap = false) {
+export async function dataAdmission(m, bootstrap = false, verify) {
   return withDockerEngine(m, async (execute) => {
     const rendered = await execute([...composeArguments(m), 'config', '--format', 'json'], {
       capture: true,
@@ -151,7 +151,9 @@ export async function dataAdmission(m, bootstrap = false) {
       ).trim() !== m.uuid
     )
       throw new Error('DB marker mismatch')
-    await save(m)
+    // An admitted fixture must still match its target. It has no reason to rewrite the manifest.
+    if (verify) await verify()
+    else await save(m)
   })
 }
 // Every entry point (down, recover, the e2e finally, the bind-race retry and closeout)
