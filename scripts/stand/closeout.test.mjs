@@ -1,21 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, cp, mkdir, rm, symlink } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { root } from './state.mjs'
+import { rm } from 'node:fs/promises'
+import { closeoutFixture } from './closeout-fixture.mjs'
 import { run } from './process.mjs'
 
 test('whole-checkout closeout retains recovery after a live child, then verifies every record', async () => {
-  const fixture = await mkdtemp(join(tmpdir(), 'amcore-closeout-proof-'))
-  await mkdir(`${fixture}/scripts/runner-disk`, { recursive: true })
-  await cp(`${root}/scripts/runner-disk/policy.mjs`, `${fixture}/scripts/runner-disk/policy.mjs`)
-  await symlink(`${root}/node_modules`, `${fixture}/node_modules`)
-  await cp(`${root}/scripts/resources`, `${fixture}/scripts/resources`, { recursive: true })
-  await cp(`${root}/scripts/stand`, `${fixture}/scripts/stand`, {
-    recursive: true,
-    filter: (path) => !path.endsWith('.test.mjs'),
-  })
+  const fixture = await closeoutFixture('amcore-closeout-proof-')
   const program = `
     import assert from 'node:assert/strict';
     import { randomUUID } from 'node:crypto';
