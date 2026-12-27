@@ -7,6 +7,7 @@ import { expect, type Route, test } from '@playwright/test'
 import { activeTarget } from '../support/managed-target.mjs'
 import { resetBrowserProbeDomainBudget } from '../support/mfa-domain-fixture.mjs'
 import { prepareAdminOrganization } from '../support/organization-account'
+import { prepareStaffAccess } from '../support/product-expectations'
 
 import { directApi } from './credential-containment.helpers'
 import {
@@ -237,6 +238,7 @@ for (const locale of SERVED_LOCALES)
     const staffOrigin = productAdministrationOrigin()
     if (staffOrigin !== target.origins.product) {
       await logoutViaApi(context.request, staffOrigin, '/api/product-admin/auth/logout')
+      prepareStaffAccess(replacement)
       const replaced = await browserCredentialRequest(
         context.request,
         '/api/product-admin/auth/login',
@@ -247,6 +249,12 @@ for (const locale of SERVED_LOCALES)
       )
       expect(replaced.status()).toBe(200)
     }
+    const current = await context.request.get(new URL('/api/auth/me', staffOrigin).href)
+    expect(current.status()).toBe(200)
+    expect((await current.json()).user.email).toBe(replacement)
+    const binding = current.headers()['x-amcore-context-session']
+    expect(binding).toBeTruthy()
+    expect(binding === heldRequest.headers()['x-amcore-context-session']).toBe(false)
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(page.getByText(t.denied, { exact: true })).toBeVisible()
     finish()
@@ -262,5 +270,6 @@ for (const locale of SERVED_LOCALES)
     await expect(page.getByText(t.denied, { exact: true })).toBeVisible()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByRole('row').filter({ hasText: email })).toHaveCount(0)
+    await expect(page.getByRole('row').filter({ hasText: lateEmail })).toHaveCount(0)
     await expect(invite).toBeDisabled()
   })

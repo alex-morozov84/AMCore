@@ -388,6 +388,10 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    - Compare direct requirements by manifest and section. Types cannot replace runtime packages. Check imports, versions and the resolved graph.
      A missing route or requirement violates the check if either parent added it or both retain it. Review a deletion against a competing edit.
    - [Check product registrations](#preserve-product-registrations) against P even when the automatic comparison passes.
+   - Compare [browser expectations](../frontend/testing.md#write-a-browser-test-for-the-product-settings)
+     with the pre-update product. Keep the approved decisions even if the merge
+     also changed the matching implementation. Document which actions a new
+     scenario can no longer exercise and run its successors.
    - Compare incoming cases and assertions in each differing spec with the release, even if you kept the old file. Inspect helpers too. Review changed or lost groups even if every case has [valid replacements](ci-security.md#replace-a-mandatory-browser-case-in-a-fork).
      Verify skips (e.g. `requires:multiple-locales` only with one language), execution by ID and inherited exceptions against committed history. Provide separate runtime proof for `heavy-off`.
 

@@ -1,14 +1,20 @@
 import { createHash } from 'node:crypto'
 import { isIP } from 'node:net'
 
-import { productAdminPath } from '@amcore/shared'
+import { PRODUCT_ADMIN_CONFIG, productAdminPath, SERVED_LOCALES } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
 import { expectNoAxeViolations } from '../shared/axe'
 import { messages, productPath } from '../shared/product-settings'
-import { guardedExec, guardedSql } from '../support/managed-target.mjs'
+import { activeTarget, guardedExec, guardedSql } from '../support/managed-target.mjs'
 
-import { logoutViaApi, signInPreparedAccount, uniqueEmail } from './helpers'
+import {
+  ensureAdministrationSession,
+  logoutViaApi,
+  productAdministrationOrigin,
+  signInPreparedAccount,
+  uniqueEmail,
+} from './helpers'
 
 const user = 'Session Recovery'
 const mePath = '**/api/auth/me'
@@ -51,10 +57,11 @@ test('rechecks server admission before displaying the dashboard', async ({ page 
   await signInPreparedAccount(page, email, { name: user })
   const menu = page.getByLabel(messages.account.menuLabel)
   await expect(menu).toBeVisible()
+  await ensureAdministrationSession(page.context(), email)
   const budget = probeBudget(email)
-  let reads = 0
+  const reads: string[] = []
   await page.route(mePath, async (route) => {
-    reads++
+    reads.push(new URL(route.request().url()).origin)
     await route.continue()
   })
   // Hold the independent preference read so it cannot hide a missing admission probe.
@@ -83,24 +90,52 @@ test('rechecks server admission before displaying the dashboard', async ({ page 
   }
   await page.unroute(timePath)
   expect(timeReads).toBe(4)
-  expect(reads).toBe(4)
+  const site = activeTarget().origins.product
+  expect(reads).toEqual([site, site, site, site])
 
-  const heading = page.getByRole('heading', { name: new RegExp(user) })
+  const dashboard = page.getByRole('heading', { name: new RegExp(user) })
   const waiting = page.getByRole('status').filter({ hasText: /\d/ })
-  for (const [index, path] of [productPath(), productPath(productAdminPath())].entries()) {
+  const destinations = [
+    new URL(productPath(), site),
+    new URL(productPath(productAdminPath()), productAdministrationOrigin()),
+  ]
+  for (const [index, path] of destinations.entries()) {
     await test.step(`recover ${path}`, async () => {
       // Limit only the server read. Release capacity before automatic recovery.
       budget.start(33_500)
       const started = Date.now()
-      await page.goto(path)
+      // With no locale prefix the staff edge sends its bare root to Organizations.
+      const staffRoot =
+        index === 1 && PRODUCT_ADMIN_CONFIG.mode === 'host' && SERVED_LOCALES.length === 1
+      const heading = staffRoot
+        ? page.getByRole('heading', {
+            level: 1,
+            name: messages.organizationAccess.title,
+            exact: true,
+          })
+        : dashboard
+      const navigation = await page.goto(path.href)
+      if (staffRoot) {
+        const redirect = await navigation?.request().redirectedFrom()?.response()
+        expect(redirect?.url()).toBe(path.href)
+        expect(redirect?.status()).toBe(308)
+      }
       await expect(waiting).toBeVisible()
       await expect(heading).toHaveCount(0)
-      expect(reads).toBe(4 + index)
+      if (staffRoot) await expect(dashboard).toHaveCount(0)
+      expect(reads).toHaveLength(4 + index)
       budget.release()
       await expect(heading).toBeVisible({ timeout: 12_000 })
       expect(Date.now() - started).toBeGreaterThanOrEqual(3000)
       await expect(menu).toBeVisible()
-      expect(reads).toBe(5 + index)
+      await expect(page.getByRole('button', { name: new RegExp(user) })).toBeVisible()
+      const canonical = new URL(
+        staffRoot ? '/organizations' : path.pathname.replace(/\/$/, '') || '/',
+        path.origin
+      )
+      await expect(page).toHaveURL(canonical.href)
+      expect(reads).toHaveLength(5 + index)
+      expect(reads.at(-1)).toBe(path.origin)
     })
   }
 })
@@ -152,14 +187,27 @@ test('hides the previous account while confirming a new session after 429', asyn
   await expect(page.getByLabel(messages.account.menuLabel)).toBeVisible()
 
   await page.evaluate((name) => {
-    let hidden = false
+    let headingGone = false
+    let labelGone = false
     document.documentElement.dataset.sessionRecovery = 'checking'
     const observer = new MutationObserver(() => {
-      const shown = [...document.querySelectorAll('h1')].some((h) => h.textContent?.includes(name))
-      if (!shown) hidden = true
-      if (shown && hidden) document.documentElement.dataset.sessionRecovery = 'exposed'
+      const heading = [...document.querySelectorAll('h1')].some((h) =>
+        h.textContent?.includes(name)
+      )
+      const label = [...document.querySelectorAll('[aria-label]')].some((node) =>
+        node.getAttribute('aria-label')?.includes(name)
+      )
+      if ((headingGone && heading) || (labelGone && label))
+        document.documentElement.dataset.sessionRecovery = 'exposed'
+      if (!heading) headingGone = true
+      if (!label) labelGone = true
     })
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributeFilter: ['aria-label'],
+    })
   }, user)
 
   const pathname = new URL(page.url()).pathname
@@ -193,11 +241,13 @@ test('hides the previous account while confirming a new session after 429', asyn
     await page.bringToFront()
     await expect(page.getByRole('status').filter({ hasText: /\d/ })).toBeVisible()
     await expect(before).toHaveCount(0)
+    await expect(page.getByRole('button', { name: new RegExp(user) })).toHaveCount(0)
     await expect.poll(() => refreshStarted).toBe(true)
     await expect(before).toHaveCount(0)
     releaseRefresh.resolve()
     await expect(page.getByRole('heading', { name: /New Account/ })).toBeVisible()
     await expect(before).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /New Account/ })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('data-session-recovery', 'checking')
     expect(confirmations).toBe(2)
   } finally {
