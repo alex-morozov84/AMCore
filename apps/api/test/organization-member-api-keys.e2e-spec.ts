@@ -11,6 +11,7 @@ import { ApiKeysModule } from '../src/core/api-keys/api-keys.module'
 import { AuditLogService } from '../src/core/audit'
 import { InviteService } from '../src/core/organizations/invite.service'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -28,6 +29,7 @@ import {
 } from './helpers/organization-members-race'
 import { loginDomainOperator } from './operator-auth.fixture.js'
 import { reauthenticateDomainOperator } from './operator-step-up.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 const jest = import.meta.jest
 
 describe('Organization member credential control (real DB)', () => {
@@ -49,23 +51,17 @@ describe('Organization member credential control (real DB)', () => {
     await cleanOrgData(c.prisma)
     await cleanDatabase(c.prisma, c.cache, c.throttlerStorage)
     admin = (
-      await request(http())
-        .post('/auth/register')
-        .send({ email: 'keys-admin@example.test', password: 'StrongP@ss123' })
-        .expect(201)
+      await signInFixtureAccount(c.app, {
+        email: 'keys-admin@example.test',
+        password: 'StrongP@ss123',
+      })
     ).body.accessToken
-    orgId = (
-      await request(http())
-        .post('/organizations')
-        .auth(admin, { type: 'bearer' })
-        .send({ name: 'Key control' })
-        .expect(201)
-    ).body.id
+    orgId = (await prepareOrganization(c.app, admin, { name: 'Key control' })).id
     memberToken = (
-      await request(http())
-        .post('/auth/register')
-        .send({ email: 'keys-member@example.test', password: 'StrongP@ss123' })
-        .expect(201)
+      await signInFixtureAccount(c.app, {
+        email: 'keys-member@example.test',
+        password: 'StrongP@ss123',
+      })
     ).body.accessToken
     userId = c.app.get(JwtService).verify(memberToken).sub
     const role = await c.prisma.role.findFirstOrThrow({ where: { name: 'MEMBER', isSystem: true } })
@@ -165,13 +161,7 @@ describe('Organization member credential control (real DB)', () => {
   })
   it('rejects foreign key selectors and revokes across pages including expired rows', async () => {
     await create()
-    const otherOrg = (
-      await request(http())
-        .post('/organizations')
-        .auth(admin, { type: 'bearer' })
-        .send({ name: 'Other' })
-        .expect(201)
-    ).body.id
+    const otherOrg = (await prepareOrganization(c.app, admin, { name: 'Other' })).id
     const foreign = (
       await request(http())
         .post('/api-keys')

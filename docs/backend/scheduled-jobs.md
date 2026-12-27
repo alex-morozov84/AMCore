@@ -76,8 +76,8 @@ worker-only module (see [Register in the correct process role](architecture-and-
    A resolved promise is **not** success: the task must say what happened.
 
 The job now appears on the screen. Add `name` and `purpose` under
-`console.scheduledJobs.jobs.<id>` in `apps/web/messages/en.json` and every other
-catalogue; an id with hyphens is used as it is, for example `"report-cleanup": { "name": ..., "purpose": ... }`
+`console.scheduledJobs.jobs.<id>` in [the owning catalogues](../frontend/i18n-and-errors.md#recipe-add-a-ui-string).
+Keep hyphens in the id, for example `"report-cleanup": { "name": ..., "purpose": ... }`
 (without them the screen shows the id). A downstream fork with the Console removed needs no change.
 
 ## Choose the result
@@ -223,8 +223,8 @@ under the old one.
   lock or threshold. Run it after adding a job. It reads text, so the authoritative
   guard is `apps/api/test/process-role.e2e-spec.ts`: it runs Nest's own scheduler
   explorer on the real `web`, `worker` and `all` graphs and requires the registered
-  jobs to equal the catalogue (each once, with the declared schedule) in worker and
-  all, and no scheduler in web.
+  jobs to match the catalogue plus one test timer in worker and all, each registered
+  once with its declared schedule. The web graph must have no scheduler.
 - `scheduled-job.runtime.spec.ts` shows on the real scheduler that the decorator keeps
   the tick times and the overlap behaviour and that the next planned fire can be read
   when a run starts.

@@ -2683,6 +2683,7 @@
     "passwordChangeSignOut": "After changing your password, sign in again on every device, including this one.",
     "passwordChangeUnknown": "We could not confirm the change. Try signing in with your new password.",
     "menuLabel": "Account menu",
+    "settings": "Settings",
     "profile": "Profile",
     "noName": "No name set",
     "profileTitle": "Profile",
@@ -3046,6 +3047,7 @@
     "additionalRestriction": "Additional permission limit; see technical details."
   },
   "accountMfa": {
+    "reloadSettings": "Reload settings for the current session",
     "settingsTitle": "Account security",
     "title": "Sign-in protection",
     "loading": "Checking sign-in protection…",

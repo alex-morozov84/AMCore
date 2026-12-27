@@ -96,6 +96,7 @@ for (const locale of SERVED_LOCALES) {
       await registration.getByLabel(catalogue.auth.password, { exact: true }).fill(TEST_PASSWORD)
       await registration.getByRole('button', { name: catalogue.auth.register, exact: true }).click()
       await expect(page.getByRole('heading', { name: t.verifyTitle })).toBeVisible()
+      await expect(page.getByRole('button', { name: t.accept, exact: true })).toHaveCount(0)
       expect(membershipCount(email, org.id)).toBe('0')
       expect(
         guardedSql(`SELECT locale FROM core.users WHERE "emailCanonical" = :'email';`, {

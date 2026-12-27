@@ -85,6 +85,7 @@ export class InvitationPublicController {
   }
 
   @Post('register')
+  @ApiResponse({ status: 403, description: 'Invalid frontend proof or denied staff admission' })
   @ApiConflictResponse({
     description:
       'EMAIL_ALREADY_EXISTS or conflicting browser publication or authentication attempt.',

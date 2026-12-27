@@ -17,11 +17,13 @@ import 'server-only'
 
 export async function OrganizationAccessMount({
   deniedContent,
+  renderPanel,
   id,
   searchParams,
   placement = organizationAccessPlacement,
 }: {
   deniedContent?: React.ReactNode
+  renderPanel?: (props: { organizationId: string; expectedSession: string }) => React.ReactNode
   id?: string
   placement?: OrganizationAccessPlacement
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -37,6 +39,7 @@ export async function OrganizationAccessMount({
         headers: await headers(),
         expectedSession: admission.binding,
       })
+      if (context.data.organization.id !== id) notFound()
       initialOrganizationName = context.data.organization.name
       initialCanManageTeamAccess = context.data.canManageTeamAccess
     }
@@ -60,6 +63,11 @@ export async function OrganizationAccessMount({
     <ClientMessages namespaces={['organizationCreation', 'organizationNav']}>
       <OrganizationAccessClientMount
         deniedContent={deniedContent}
+        panel={
+          id && initialCanManageTeamAccess
+            ? renderPanel?.({ organizationId: id, expectedSession: admission.binding })
+            : null
+        }
         placement={placement}
         admission={admission}
         id={id}

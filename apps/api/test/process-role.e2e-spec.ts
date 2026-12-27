@@ -8,6 +8,7 @@ import { PinoLogger } from 'nestjs-pino'
 import type { ScheduledJobDefinition } from '../src/infrastructure/schedule/scheduled-job'
 
 import { e2eContainerLabels } from './e2e-owned-containers'
+import { includeWorkerProbe, probeJob, ProductWorkerProbe } from './product-worker.fixture'
 
 /**
  * Role-composition DI assertions (ADR-041). Lives in the e2e (ESM) project so the
@@ -130,6 +131,9 @@ function scheduledNames(m: TestingModule): string[] {
   }
   explorer.explore()
   const { cronJobs, intervals, timeouts } = explorer.schedulerOrchestrator
+  const providers = m.get(DiscoveryService, { strict: false }).getProviders()
+  expect(providers.filter(({ token }) => token === ProductWorkerProbe).length).toBe(1)
+  expect(intervals[probeJob.id]?.timeout).toBe(probeJob.schedule.everyMs)
   expect(Object.keys(timeouts)).toEqual([])
   // What the scheduler holds is exactly what the definition declares (the tick times of each job).
   for (const job of SCHEDULED_JOBS) {
@@ -160,7 +164,7 @@ function untaggedSchedulerMethods(m: TestingModule): string[] {
   }
   return offenders
 }
-const catalogueIds = (): string[] => SCHEDULED_JOBS.map((job) => job.id).sort()
+const catalogueIds = (): string[] => [...SCHEDULED_JOBS, probeJob].map((job) => job.id).sort()
 
 const present = (m: TestingModule, token: Token): void =>
   expect(() => m.get(token, { strict: false })).not.toThrow()
@@ -177,6 +181,7 @@ describe('PROCESS_ROLE module composition (ADR-041)', () => {
     process.env.REDIS_URL = broker.getConnectionUrl()
     process.env.JWT_SECRET ??= 'test-only-jwt-secret-at-least-32-characters-long'
 
+    await includeWorkerProbe()
     const appModule = await import('../src/app.module')
     const webModule = await import('../src/web.module')
     const workerModule = await import('../src/worker.module')
@@ -339,6 +344,7 @@ describe('PROCESS_ROLE module composition (ADR-041)', () => {
     })
 
     it('has NO BullMQ worker and NO scheduler (so @Cron never fires)', () => {
+      absent(m, ProductWorkerProbe)
       absent(m, EmailProcessor)
       absent(m, NotificationDispatchProcessor)
       absent(m, NotificationRetentionService)
@@ -435,7 +441,14 @@ describe('PROCESS_ROLE module composition (ADR-041)', () => {
       expect(output).toContain('amcore_queue_jobs{queue="email",state="waiting"')
     })
 
-    it('has NO business controllers (probe/scrape-only HTTP surface)', () => {
+    it('has NO business controllers (probe/scrape-only HTTP surface)', async () => {
+      const { HealthController } = await import('../src/health/health.controller')
+      const { MetricsController } =
+        await import('../src/infrastructure/observability/metrics.controller')
+      const controllers = m.get(DiscoveryService, { strict: false }).getControllers()
+      const tokens = controllers.map(({ token }) => token)
+      expect(tokens).toHaveLength(2)
+      expect(tokens).toEqual(expect.arrayContaining([HealthController, MetricsController]))
       absent(m, AuthController)
       absent(m, AdminController)
       absent(m, AdminQueuesController)

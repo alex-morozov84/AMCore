@@ -1,6 +1,6 @@
 ---
 name: amcore-background-work
-description: Add or change AMCore scheduled jobs, notification definitions or delivery, queue handlers, or database-owned background work. Excludes ordinary CRUD and incident handling.
+description: Add or change AMCore scheduled jobs, notification definitions or delivery, queue handlers, or database-owned background work including AI field extraction. Excludes ordinary CRUD and incident handling.
 ---
 
 # AMCore background work
@@ -13,7 +13,7 @@ Read the current owners again when continuing after a relevant guide change.
 
 Identify the requested result, stable business identity and actual side effect.
 
-- For a timer such as nightly cleanup, read
+- For a timer such as nightly cleanup, check [worker module loading](../../../docs/backend/architecture-and-conventions.md#5-register-in-the-correct-process-role) and read
   [scheduled jobs](../../../docs/backend/scheduled-jobs.md). Register it once
   through the timer catalogue and report an explicit result. Add a queue only
   if the task separately needs queued work with its own handling contract.
@@ -66,6 +66,10 @@ Identify the requested result, stable business identity and actual side effect.
   For retry or cancellation, read [delivery controls](../../../docs/notifications/control.md)
   and distinguish the automatic budget, possible external effect and manual grant.
   Use the deployment and integration owners for rollout and provider reachability.
+  For AI extraction without a conversation, read the
+  [private photo recipe](../../../docs/ai/photo-analysis.md) before choosing
+  retry and accounting policy. Test concurrent send admission, unknown
+  outcomes and atomic usage recording. A new key cannot authorize replay.
   AI runs/tools: [runs](../../../docs/ai/runs.md). Preserve their own request,
   certainty and retry contracts; do not generalize ordinary-job guarantees.
 - Registering external-service status/probes:

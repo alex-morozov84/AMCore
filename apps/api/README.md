@@ -139,10 +139,9 @@ The same image can run as:
 - `PROCESS_ROLE=worker` — BullMQ processors, cron, worker health/metrics.
 - `PROCESS_ROLE=all` — both roles in one process; useful locally.
 
-Keep processors and cron in worker-only modules. A leaked `@Processor` starts a
-BullMQ worker anywhere it appears in the Nest graph. The import split lives in
-`src/app-imports.ts`; process-role gates are tested in
-`apps/api/test/process-role.e2e-spec.ts`.
+Follow [process role registration](../../docs/backend/architecture-and-conventions.md#5-register-in-the-correct-process-role)
+for HTTP, queue handlers and timers. Check the module graph with
+`apps/api/test/process-role.e2e-spec.ts` and exercise each handler separately.
 
 ## Error Handling
 
@@ -165,8 +164,7 @@ before reaching the HTTP response.
 
 `errorCode` is the stable field. **`message` is diagnostic English for
 developers and raw API consumers — clients must not display it**; they translate
-by code. Adding a code to a shared enum without translating it fails the web
-build. See
+by code. The web tests check translations of registered code families. See
 [`docs/frontend/i18n-and-errors.md`](../../docs/frontend/i18n-and-errors.md).
 
 Any link this API puts in front of a user — email CTA, notification, OAuth

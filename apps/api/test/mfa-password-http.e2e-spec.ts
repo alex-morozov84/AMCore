@@ -25,7 +25,9 @@ import { TokenManagerService } from '../src/core/auth/token-manager.service.js'
 import { invitationSecretHash } from '../src/core/invitations/invitation-credential.js'
 import { EnvService } from '../src/env/env.service.js'
 
+import { prepareLegacySession } from './account-fixture.js'
 import { cleanDatabase, type E2ETestContext, setupE2ETest, teardownE2ETest } from './helpers.js'
+import { withOpenAction } from './open-action.fixture.js'
 import { loginDomainOperator } from './operator-auth.fixture.js'
 
 const password = '<fake-valid-http-password-Long123!>'
@@ -73,12 +75,9 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
     request(context.app.getHttpServer())
       .get('/auth/me')
       .set('Authorization', `Bearer ${accessToken}`)
-  async function register() {
-    const response = await request(context.app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password })
-      .expect(201)
-    return response.body.user.id as string
+  async function prepareUser(address = email) {
+    const { user } = await prepareLegacySession(context.app, { email: address, password })
+    return user.id
   }
   async function browserProposal() {
     const bootstrap = await request(context.app.getHttpServer())
@@ -113,11 +112,13 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
   }
   it('browser registration commits account, pending family/session and verification token before exact publication', async () => {
     const { intent, headers } = await registrationProposal()
-    const created = await request(context.app.getHttpServer())
-      .post('/auth/register')
-      .set(headers)
-      .send({ email, password })
-      .expect(201)
+    const created = await withOpenAction(context.app, 'AUTH_PUBLIC_SIGNUP_ENABLED', () =>
+      request(context.app.getHttpServer())
+        .post('/auth/register')
+        .set(headers)
+        .send({ email, password })
+        .expect(201)
+    )
     expect(created.body.publication).toMatchObject({
       continuation: intent.continuation,
       operationId: intent.operationId,
@@ -150,12 +151,18 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
     const failure = jest
       .spyOn(context.app.get(TokenManagerService), 'generateEmailVerificationToken')
       .mockRejectedValueOnce(new Error('fake-registration-token-failure'))
-    await request(context.app.getHttpServer())
-      .post('/auth/register')
-      .set(headers)
-      .send({ email, password })
-      .expect(500)
-    failure.mockRestore()
+    try {
+      await withOpenAction(context.app, 'AUTH_PUBLIC_SIGNUP_ENABLED', () =>
+        request(context.app.getHttpServer())
+          .post('/auth/register')
+          .set(headers)
+          .send({ email, password })
+          .expect(500)
+      )
+      expect(failure).toHaveBeenCalledTimes(1)
+    } finally {
+      failure.mockRestore()
+    }
     expect(await context.prisma.user.count({ where: { emailCanonical: email } })).toBe(0)
     expect(await context.prisma.session.count()).toBe(0)
     expect(await context.prisma.authSessionFamily.count()).toBe(0)
@@ -252,7 +259,7 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
     }
   )
   async function enrolled() {
-    const id = await register()
+    const id = await prepareUser()
     const db = context.prisma
     await db.user.update({ where: { id }, data: { systemRole: 'SUPER_ADMIN' } })
     // Active data is an isolated post-start fixture. This does not prove deployment startup/activation.
@@ -285,7 +292,7 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
   ])(
     'invitation issues only a pending family and uses combined publication (protected=%s, oauth=%s)',
     async (protectedAccount, oauth) => {
-      const f = protectedAccount ? await enrolled() : { id: await register(), secret: '' }
+      const f = protectedAccount ? await enrolled() : { id: await prepareUser(), secret: '' }
       const org = await context.prisma.organization.create({
         data: { name: 'HTTP invitation', slug: randomUUID() },
       })
@@ -460,7 +467,7 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
   )
 
   it('OAuth exchange binds the exact private browser attempt, callback nonce and account version', async () => {
-    const id = await register()
+    const id = await prepareUser()
     const bootstrap = await request(context.app.getHttpServer())
       .post('/auth/browser-publications/bootstrap')
       .set(BROWSER_AUTH_HEADERS.key, key)
@@ -670,7 +677,7 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
   })
 
   it('retains ordinary independent API login without MFA or publication acknowledgement', async () => {
-    const id = await register()
+    const id = await prepareUser()
     const response = await login().send({ email, password }).expect(200)
     expect(Object.keys(response.body).sort()).toEqual(['accessToken', 'user'])
     expect(response.body.user.lastLoginAt).toEqual(expect.any(String))
@@ -683,7 +690,7 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
   })
 
   it('refuses an operator in prepared rather than issuing a password-only session', async () => {
-    const id = await register()
+    const id = await prepareUser()
     await context.prisma.user.update({ where: { id }, data: { systemRole: 'SUPER_ADMIN' } })
     const before = await context.prisma.session.count()
     const response = await login().send({ email, password }).expect(503)
@@ -813,19 +820,21 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
     } finally {
       get.mockImplementation(previous)
     }
-    await retire()
-      .expect(200)
-      .expect(({ body }) => expect(body).toEqual({ state: 'retired' }))
-    await request(context.app.getHttpServer())
-      .post('/auth/register')
-      .set({
-        ...headers,
-        'x-mfa-continuation': mfaCredential(),
-        'x-mfa-vault-binding': mfaCredential(),
-        'x-amcore-login-attempt': randomUUID(),
-      })
-      .send({ email: 'after-mfa@example.test', password })
-      .expect(201)
+    await withOpenAction(context.app, 'AUTH_PUBLIC_SIGNUP_ENABLED', async () => {
+      await retire()
+        .expect(200)
+        .expect(({ body }) => expect(body).toEqual({ state: 'retired' }))
+      await request(context.app.getHttpServer())
+        .post('/auth/register')
+        .set({
+          ...headers,
+          'x-mfa-continuation': mfaCredential(),
+          'x-mfa-vault-binding': mfaCredential(),
+          'x-amcore-login-attempt': randomUUID(),
+        })
+        .send({ email: 'after-mfa@example.test', password })
+        .expect(201)
+    })
   })
 
   async function publishBrowserLogin(secret: string, previousStep = false) {
@@ -911,12 +920,9 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
 
   it('revokes an operator browser family on real role change and applies the ordinary profile on login', async () => {
     const actorEmail = 'role-change.actor@example.test'
-    const actor = await request(context.app.getHttpServer())
-      .post('/auth/register')
-      .send({ email: actorEmail, password })
-      .expect(201)
+    const actorId = await prepareUser(actorEmail)
     await context.prisma.user.update({
-      where: { id: actor.body.user.id },
+      where: { id: actorId },
       data: { systemRole: 'SUPER_ADMIN' },
     })
     const { id, secret } = await enrolled()
@@ -950,7 +956,7 @@ describe('Actual password, MFA proof and credential publication HTTP path', () =
   })
 
   it('reserves and publishes an ordinary browser family without a human MFA receipt', async () => {
-    await register()
+    await prepareUser()
     const bootstrap = await request(context.app.getHttpServer())
       .post('/auth/browser-publications/bootstrap')
       .set(BROWSER_AUTH_HEADERS.key, key)

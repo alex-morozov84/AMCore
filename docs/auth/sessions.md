@@ -199,6 +199,7 @@ context. A copied product cookie cannot become staff authority. Ordinary logout
 only retires the selected session; account-wide revocation and password changes
 have broader consequences. See [placement and sessions](../product-admin/placement-and-sessions.md)
 for exact addresses, configuration, legacy compatibility and safe denial recovery.
+For an extra grant on the staff host, [check admission throughout the session](../product-admin/placement-and-sessions.md#set-product-access).
 
 The web OAuth completion document never reads or publishes a session. Its native
 same-origin POST completes the exchange. The temporary cookie proves the

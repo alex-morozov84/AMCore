@@ -9,6 +9,7 @@ import {
   type InvitationMailSnapshot,
 } from '../src/core/organizations/invitation-email.service'
 
+import { prepareAccount } from './account-fixture'
 import { cleanDatabase, cleanOrgData, type E2ETestContext } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
 
@@ -40,20 +41,14 @@ export async function prepareProvisioningFixture(
   const config = context.app.get(ConfigService)
   config.set('NODE_ENV', 'test')
   config.set('EMAIL_PROVIDER', 'mock')
-  config.set('AUTH_PUBLIC_SIGNUP_ENABLED', true)
   config.set('ORG_SELF_SERVICE_CREATION_ENABLED', false)
-  const account = await http()
-    .post('/auth/register')
-    .send({ email: 'operator@e2e.amcore.test', password: 'StrongP@ss123' })
-    .expect(201)
+  const credentials = { email: 'operator@e2e.amcore.test', password: 'StrongP@ss123' }
+  const account = await prepareAccount(context.app, credentials)
   await context.prisma.user.update({
-    where: { id: account.body.user.id },
+    where: { id: account.id },
     data: { systemRole: 'SUPER_ADMIN' },
   })
-  const login = await loginDomainOperator(context, {
-    email: 'operator@e2e.amcore.test',
-    password: 'StrongP@ss123',
-  })
+  const login = await loginDomainOperator(context, credentials)
   const token: string = login.body.accessToken
   const mail = new Map<string, InvitationMailSnapshot>()
   const spy = import.meta.jest
@@ -81,7 +76,7 @@ export async function prepareProvisioningFixture(
   return {
     http,
     token,
-    operatorId: account.body.user.id as string,
+    operatorId: account.id,
     input,
     create,
     status,

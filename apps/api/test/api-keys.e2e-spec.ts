@@ -12,6 +12,7 @@ import {
 } from '../src/infrastructure/redis'
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -21,6 +22,7 @@ import {
   setupE2ETest,
   teardownE2ETest,
 } from './helpers'
+import { prepareOrganization } from './organization-fixture'
 
 describe('API Keys (e2e)', () => {
   let app: INestApplication
@@ -44,20 +46,13 @@ describe('API Keys (e2e)', () => {
   })
 
   async function registerAndGetToken(email: string, password = 'StrongP@ss123') {
-    const res = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password })
-      .expect(201)
+    const res = await signInFixtureAccount(app, { email, password })
     return { token: res.body.accessToken as string, userId: res.body.user.id as string }
   }
 
   async function createOrganization(token: string, name = 'Acme', slug?: string) {
-    const res = await request(app.getHttpServer())
-      .post('/organizations')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ name, ...(slug ? { slug } : {}) })
-      .expect(201)
-    return res.body.id as string
+    const res = await prepareOrganization(app, token, { name, ...(slug ? { slug } : {}) })
+    return res.id as string
   }
 
   async function registerWithOrg(email: string, orgName = 'Acme', orgSlug?: string) {

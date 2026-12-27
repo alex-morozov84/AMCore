@@ -1,5 +1,6 @@
 import type { Prisma } from '../../../generated/prisma/client.js'
 import type { PasskeyEvents } from '../passkeys/passkey-events.service.js'
+import { staffAccess } from '../staff-admission.js'
 
 import { consumeReturnPublication } from './browser-return-transition.js'
 import { lockPublication, type PublicationCommand } from './mfa-publication-authority.js'
@@ -17,6 +18,10 @@ export async function settlePublication(
   const admission = await lockPublication(tx, command)
   if (admission.kind !== 'current') return { outcome: admission.kind }
   const { flow, context, family, session, handoff, alreadyPublished, now } = admission.value
+  if (context?.audience === 'staff') {
+    const access = await staffAccess(tx, family.userId)
+    if (access !== 'allowed') return { outcome: access === 'denied' ? 'changed' : 'unavailable' }
+  }
   if (alreadyPublished) return { outcome: 'published' }
   if (family.primaryMethod === 'passkey') {
     if (!passkeys) throw new Error('Passkey publication audit is required')

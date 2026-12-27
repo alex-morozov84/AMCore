@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import type { ProductAccessBootstrap } from '@amcore/shared'
 import { RefreshCw } from 'lucide-react'
@@ -26,6 +27,7 @@ import { OrganizationAccessSkeleton } from './context-skeleton'
 export interface OrganizationAccessClientProps {
   initialOrganizationName?: string
   initialCanManageTeamAccess?: boolean
+  panel?: React.ReactNode
   deniedContent?: React.ReactNode
   admission: ProductAccessBootstrap
   input: OrganizationContextInput
@@ -68,8 +70,7 @@ export function OrganizationAccessClient(props: OrganizationAccessClientProps) {
   const refreshDisabled =
     pending || Boolean(state.retryAt) || state.status === 'changed' || state.status === 'missing'
 
-  if (state.status === 'denied' && props.deniedContent) return props.deniedContent
-  return (
+  const section = (
     <section className="space-y-6">
       {selected && <BackLink href={props.listHref}>{t('all')}</BackLink>}
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -146,5 +147,50 @@ export function OrganizationAccessClient(props: OrganizationAccessClientProps) {
         ) : null}
       </div>
     </section>
+  )
+  const overview = state.status === 'denied' && props.deniedContent ? props.deniedContent : section
+  if (props.panel == null || input.kind !== 'selected') return overview
+  return (
+    <>
+      <TeamPanel
+        key={JSON.stringify([admission.binding, input.id])}
+        pending={pending}
+        allowed={
+          state.status === 'ready' &&
+          context?.organization.id === input.id &&
+          context.canManageTeamAccess
+        }
+      >
+        {props.panel}
+      </TeamPanel>
+      {overview}
+    </>
+  )
+}
+
+// Keep drafts through a recheck. Once access fails, require a new server mount.
+function TeamPanel({
+  pending,
+  allowed,
+  children,
+}: {
+  pending: boolean
+  allowed: boolean
+  children: React.ReactNode
+}) {
+  const [phase, setPhase] = useState<'initial' | 'shown' | 'retired'>('initial')
+  if (phase === 'retired') return null
+  if (!pending && !allowed) {
+    setPhase('retired')
+    return null
+  }
+  if (phase === 'initial') {
+    if (pending) return null
+    setPhase('shown')
+  }
+  return (
+    <div hidden={pending} inert={pending}>
+      {children}
+    </div>
   )
 }

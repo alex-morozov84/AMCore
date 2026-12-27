@@ -1,16 +1,71 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { SERVED_LOCALES } from '@amcore/shared'
+import { DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
 import { expectNoAxeViolations } from '../shared/axe'
+import { messages } from '../shared/product-settings'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
+import { selfServiceCreation } from '../support/product-expectations'
 
-import { ensureAdministrationSession, signInPreparedBrowserAccount, uniqueEmail } from './helpers'
+import {
+  ensureAdministrationSession,
+  productAdministrationOrigin,
+  signInPreparedBrowserAccount,
+  uniqueEmail,
+} from './helpers'
 import { organizationUi } from './organization-context.helpers'
 
-for (const locale of SERVED_LOCALES) {
+if (!selfServiceCreation) {
+  test(
+    'closed creation refuses an admitted account without writing an organization',
+    { annotation: { type: 'case-id', description: 'closed-organization-creation' } },
+    async ({ page, context }) => {
+      const email = uniqueEmail('denied-creation')
+      expect((await signInPreparedBrowserAccount(context.request, email)).status()).toBe(200)
+      await ensureAdministrationSession(context, email)
+      const origin = productAdministrationOrigin()
+      const ui = organizationUi(DEFAULT_LOCALE)
+      await page.goto(ui.url())
+      await expect(page.getByRole('heading', { name: ui.text('emptyTitle') })).toBeVisible()
+      await expect(
+        page.getByText(messages.organizationCreation.disabled, { exact: true })
+      ).toBeVisible()
+      await expect(
+        page.getByRole('button', { name: messages.organizationCreation.create, exact: true })
+      ).toHaveCount(0)
+      const bootstrap = await context.request.get(
+        new URL('/api/product-access/bootstrap', origin).href
+      )
+      expect(bootstrap.status()).toBe(200)
+      const { binding } = await bootstrap.json()
+      expect(binding).toBeTruthy()
+      const operationId = crypto.randomUUID()
+      const slug = 'closed-' + operationId
+      const state = () =>
+        guardedSql(
+          `SELECT (SELECT count(*) FROM core.organizations WHERE slug=:'slug'),
+       (SELECT count(*) FROM core.organization_creation_results WHERE "operationId"=:'id'),
+       (SELECT count(*) FROM core.org_members m JOIN core.users u ON m."userId"=u.id WHERE u."emailCanonical"=:'email');`,
+          { slug, id: operationId, email }
+        ).trim()
+      expect(state()).toBe('0|0|0')
+      const result = await context.request.post(
+        new URL('/api/product-access/organizations', origin).href,
+        {
+          headers: { origin, 'X-AMCore-Context-Session': binding },
+          data: { name: 'Closed creation', slug, operationId },
+        }
+      )
+      expect(result.status()).toBe(403)
+      expect((await result.json()).errorCode).toBe('ORGANIZATION_CREATION_DISABLED')
+      expect(state()).toBe('0|0|0')
+    }
+  )
+}
+
+for (const locale of selfServiceCreation ? SERVED_LOCALES : []) {
   test(`creation ${locale}: occupied identifier is explained and cancel clears its error`, async ({
     page,
     context,
@@ -35,8 +90,12 @@ for (const locale of SERVED_LOCALES) {
     await ensureAdministrationSession(context, email)
     await page.goto(`${ui.url()}?view=list`)
     await page.getByRole('button', { name: text.create, exact: true }).click()
+    await expect(page.getByLabel(text.name, { exact: true })).toBeFocused()
+    await expect(page.getByLabel(text.slug, { exact: true })).toHaveValue('')
     await page.getByLabel(text.name, { exact: true }).fill('Second company')
     await page.getByLabel(text.slug, { exact: true }).fill(slug)
+    await expect(page.getByLabel(text.name, { exact: true })).toHaveValue('Second company')
+    await expect(page.getByLabel(text.slug, { exact: true })).toHaveValue(slug)
     const conflict = page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/product-access/organizations') &&
@@ -54,9 +113,19 @@ for (const locale of SERVED_LOCALES) {
     await page.getByRole('button', { name: text.create, exact: true }).click()
     await expect(page.getByText(text.slugTaken, { exact: true })).toHaveCount(0)
     await expect(page.getByLabel(text.name, { exact: true })).toHaveValue('')
+    await expect(page.getByLabel(text.name, { exact: true })).toBeFocused()
+    await expect(page.getByLabel(text.slug, { exact: true })).toHaveValue('')
     await page.getByLabel(text.name, { exact: true }).fill('Second company')
-    await page.getByLabel(text.slug, { exact: true }).fill(`${slug}-2`)
+    const nextSlug = `${slug}-2`
+    await page.getByLabel(text.slug, { exact: true }).fill(nextSlug)
+    await expect(page.getByLabel(text.name, { exact: true })).toHaveValue('Second company')
+    await expect(page.getByLabel(text.slug, { exact: true })).toHaveValue(nextSlug)
+    const created = page.waitForResponse(
+      (r) =>
+        r.request().method() === 'POST' && r.url().endsWith('/api/product-access/organizations')
+    )
     await page.getByRole('button', { name: text.create, exact: true }).click()
+    expect((await created).status()).toBe(201)
     await expect(
       page.getByRole('heading', { name: 'Second company', exact: true, level: 1 })
     ).toBeVisible()
@@ -83,13 +152,19 @@ for (const locale of SERVED_LOCALES) {
     await page.getByRole('button', { name: text.cancel, exact: true }).click()
     await expect(page.getByRole('button', { name: text.create, exact: true })).toBeFocused()
     await page.getByRole('button', { name: text.create, exact: true }).click()
+    await expect(page.getByLabel(text.name, { exact: true })).toBeFocused()
     await page.getByLabel(text.name, { exact: true }).fill(`New company ${locale}`)
+    await expect(page.getByLabel(text.name, { exact: true })).toHaveValue(`New company ${locale}`)
+    await expect(page.getByLabel(text.slug, { exact: true })).toHaveValue('')
     const operationIds: string[] = []
     const replyStatuses: number[] = []
     let discardReply = true
     await page.route('**/api/product-access/organizations', async (route) => {
       if (route.request().method() !== 'POST') return route.continue()
-      operationIds.push(route.request().postDataJSON().operationId)
+      const input = route.request().postDataJSON()
+      expect(input.name).toBe(`New company ${locale}`)
+      expect(input).not.toHaveProperty('slug')
+      operationIds.push(input.operationId)
       const response = await route.fetch()
       replyStatuses.push(response.status())
       expect(response.status()).toBe(201)

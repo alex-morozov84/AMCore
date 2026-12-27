@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/shared/api/http-client'
 import { RouteProgressLink } from '@/shared/ui/route-progress-link'
 
+import { messages } from '../../../../e2e/shared/product-settings'
+
 import { RoleEditor } from './role-editor'
 
 vi.mock('client-only', () => ({}))
@@ -18,8 +20,6 @@ vi.mock('@/shared/ui/route-progress-link', () => ({
   ),
 }))
 
-// The catalogue of the project's default locale, loaded by code so no locale file is hard-wired.
-const messages = (await import(`../../../../messages/${DEFAULT_LOCALE}.json`)).default
 const t = messages.organizationRoles
 const say = createTranslator({ locale: DEFAULT_LOCALE, messages, namespace: 'organizationRoles' })
 const like = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))

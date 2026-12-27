@@ -14,6 +14,7 @@ import {
 
 export function OrganizationAccessClientMount({
   deniedContent,
+  panel,
   admission,
   placement = organizationAccessPlacement,
   id,
@@ -22,6 +23,7 @@ export function OrganizationAccessClientMount({
   initialOrganizationName,
   initialCanManageTeamAccess,
 }: {
+  panel?: React.ReactNode
   deniedContent?: React.ReactNode
   admission: ProductAccessBootstrap
   placement?: OrganizationAccessPlacement
@@ -37,6 +39,7 @@ export function OrganizationAccessClientMount({
   return (
     <OrganizationAccessClient
       deniedContent={deniedContent}
+      panel={panel}
       admission={admission}
       initialOrganizationName={initialOrganizationName}
       initialCanManageTeamAccess={initialCanManageTeamAccess}

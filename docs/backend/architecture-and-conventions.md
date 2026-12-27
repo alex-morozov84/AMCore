@@ -85,9 +85,8 @@ AMCore is a **modular monolith**. The rules that keep it modular:
 
 `core/` holds domain modules (auth, organizations, api-keys, admin).
 `infrastructure/` holds cross-cutting providers (email, queue, storage, redis,
-webhooks, idempotency, schedule, observability). Put a new product module under
-`core/` (or its own top-level area); put a reusable technical capability under
-`infrastructure/`.
+webhooks, idempotency, schedule, observability). Keep reusable technical capabilities there.
+Put product controllers in `core/<area>/*.controller.ts` so the authentication check discovers them.
 
 ### Do I need CQRS?
 
@@ -158,8 +157,11 @@ and worker processes that use the schema.
 ### 2. Contract (shared Zod)
 
 Define request/response schemas in
-[`packages/shared/src/schemas/<module>.ts`](../../packages/shared/src/schemas) and
-export them from `schemas/index.ts`.
+[`packages/shared/src/schemas/<module>.ts`](../../packages/shared/src/schemas).
+Re-export product schemas and types from [`schemas/product.ts`](../../packages/shared/src/schemas/product.ts).
+AMCore already exports that file through `schemas/index.ts`. Keep names unique across both.
+After building, import known names from `@amcore/shared` in API and web. Check types and
+exercise the built ESM and CommonJS exports with accepted and rejected inputs.
 
 **Keep them message-free.** A literal `message` outranks the frontend's
 per-parse error map (Zod precedence: schema-level → per-parse → global →
@@ -282,20 +284,32 @@ handler to document the 503 response when API-key failure counters cannot be che
 
 ### 5. Register in the correct process role
 
-The same image runs as `web`, `worker`, or `all`. Composition lives in
-[`apps/api/src/app-imports.ts`](../../apps/api/src/app-imports.ts). Put each piece in
-the **right** list — a misplaced processor runs in the wrong process:
+Use [`apps/api/src/product/modules.ts`](../../apps/api/src/product/modules.ts) in a fork.
+[AMCore](../../apps/api/src/app-imports.ts) includes each list once in the matching roots.
 
-- **Business HTTP module** (controllers) → `webImports`.
-- **`@Processor` / `@ScheduledJob`** → a **worker-only** module → `workerImports`. A periodic
-  job is declared once in the scheduled-jobs catalogue and uses `@ScheduledJob`, never a
-  raw `@Cron` or `@Interval` (a test fails otherwise): see
-  [Scheduled jobs](scheduled-jobs.md). NestJS
-  starts a `Worker` for _any_ `@Processor` in the graph, so a processor that leaks
-  into `web` via a transitive import will also run there. Keep the producer (the
-  service that _enqueues_) separate from the consumer (the processor). Email is the
-  reference: `EmailModule` (producer, everywhere) vs `EmailWorkerModule` (processor,
-  worker only).
+1. Add HTTP modules to `productWebImports`. Keep producers separate from consumers.
+2. Keep `productWorkerImports()` synchronous. Return an array of promises for Nest modules.
+   Start each `import()` **inside** the function. A file-level promise starts in web too.
+   Check transitive imports. Register each [scheduled job](scheduled-jobs.md)
+   once in `SCHEDULED_JOBS` and use `@ScheduledJob`. Never use raw `@Cron` or `@Interval`.
+
+   ```ts
+   export function productWorkerImports(): Imports {
+     const timer = import('../core/reports/timer.module.js')
+     return [timer.then(({ TimerModule }) => ({ module: TimerModule }))]
+   }
+   ```
+
+3. For queued work, [bind the handlers](background-work.md#ordinary-work-compiled-image-recipe)
+   through `BACKGROUND_WORK` in `apps/api/src/background-work.composition.ts`. Its worker loader
+   owns those bindings. Do not register them twice. Startup rejects direct `@Processor` providers.
+
+`web` serves the API and enqueues. `worker` runs background work without business routes,
+Swagger or Bull Board. `all` combines both. Every role serves `/api/v1/health` and its probes.
+`/api/v1/metrics` returns 404 when disabled and requires the scrape token when configured.
+A 404 alone proves neither route absence nor execution. Check the registered routes and
+repeat a successful authenticated web request on worker. Expect 404 there.
+
 - **Genuinely shared infrastructure / producers** → `coreImports`.
 - **Outside service status:** register a reader once in the integrations composition list
   to expose stored state through the backend status API. See [Register an integration](integrations.md).
@@ -498,6 +512,44 @@ Reuse existing API fixtures and managed runner cleanup. Prefer assertions about
 observable state over elapsed wall-clock timing. For exact time boundaries, use
 an existing controlled-clock fixture at the layer that owns the clock.
 
+For [closed products](../product-admin/placement-and-sessions.md#set-product-access), use
+`apps/api/test/account-fixture.ts` and `organization-fixture.ts` for ordinary prerequisites.
+`signInFixtureAccount` registers when open or prepares an unverified account and signs in when closed.
+Use `prepareLegacySession` only for an old direct session with a session ID and no session family record.
+Use `prepareOrganization` for an ordinary organization with its ADMIN. Add the other user with
+`seedOrgMember` when membership is a prerequisite. Verify distinct users, roles and the initial access
+revision. Exercise the actual role change and check access again with the original token.
+For initial setup, verify the mailbox first and use the real setup command. Never seed the result under test.
+In `organization-provisioning-lifecycle.e2e-spec.ts` a valid invite reaches `verify_email`,
+then `ready` after verification. Require no membership until acceptance, then check the granted role.
+
+When the open action itself matters, use the test helpers in `apps/api/test`:
+
+- For a series of signups, call `setupWithOpenSignup()` from `open-signup.fixture.ts` before importing
+  the application. It selects configurable signup and sets `AUTH_PUBLIC_SIGNUP_ENABLED=true` at startup,
+  even with inherited false. Its `finally` removes the module override and restores the previous value
+  or absence on error and success. Use a separate process. Check HTTP 201 and the actual welcome job.
+- For one action in a mixed suite, use `withOpenAction(app, flag, action)` from `open-action.fixture.ts`.
+  Choose `AUTH_PUBLIC_SIGNUP_ENABLED` or `ORG_SELF_SERVICE_CREATION_ENABLED`. The helper changes only
+  that flag on this application and restores its previous settings reader in `finally`.
+  Avoid concurrent unrelated tests. In a race, watch both operations for early completion or failure
+  while waiting for the lock. Preserve the first failure. Release the barrier and await all started
+  operations in `finally` inside the action, before the helper restores the flag.
+
+Check prerequisites before relying on an error or a neutral response. For a switch denial, verify a
+real organization ID, its owner and the caller's lack of membership. For resend, check the unverified
+user's old token row is consumed and a single unused row has a new ID. Never log the token.
+
+Verify product restrictions separately on the compiled closed build without overrides. Keep independent
+mode expectations. If startup rejects true, set the closed flag to false and check the build settings.
+Expect 403 with `PUBLIC_SIGNUP_DISABLED` for a valid anonymous signup and `ORGANIZATION_CREATION_DISABLED`
+for creation with a working ordinary user token. Check for no new account, session, organization,
+membership, creation result or email.
+
+See [role changes and aclVersion](../../apps/api/test/organization-members.e2e-spec.ts), [locks](../../apps/api/test/organization-establishment-races.e2e-spec.ts)
+and [creation results](../../apps/api/test/organization-establishment.e2e-spec.ts). For startup and queue checks see [email tests](../../apps/api/test/email-secrets.e2e-spec.ts).
+[Session setup](../../apps/api/test/account-fixture.ts) verifies the session ID and checks for a family record.
+
 Concurrent HTTP requests do not arrive simultaneously at Redis. A replenishing
 rate limiter can accept another request while the batch is still arriving.
 Verify route burst configuration through a genuine idle request and its rate-limit
@@ -525,18 +577,23 @@ Cover the critical paths and the project-specific gates:
   SQL constraints, transactions, locks and Redis/Lua. These tests may call services directly.
 - **HTTP E2E** — assembled request/response, guards, headers and persistence.
   Both families use the existing API E2E runner; their names do not imply equal startup cost.
-- **OpenAPI inventory** — a new public handler **must** be added to the expected
-  inventory in [`apps/api/test/openapi.e2e-spec.ts`](../../apps/api/test/openapi.e2e-spec.ts).
-  The check runs both ways: a handler that ships without a typed `@SchemaResponse` (or
-  with the wrong status) **fails CI**.
-- **OpenAPI security/multipart guardrails** — API-key-capable handlers must match
-  the shared ADR-034 allowlist and document `apiKeyBearer`; upload handlers that
-  use `FileInterceptor('file', ...)` must document `multipart/form-data` with a
-  binary `file` request body. Both are asserted in
-  [`apps/api/test/openapi.e2e-spec.ts`](../../apps/api/test/openapi.e2e-spec.ts).
-- **Process-role gating** — if you added a processor or cron, assert it runs only in
-  the right role, as in
-  [`apps/api/test/process-role.e2e-spec.ts`](../../apps/api/test/process-role.e2e-spec.ts).
+- **OpenAPI inventory** — [the common test](../../apps/api/test/openapi.e2e-spec.ts) checks
+  core and product operations in both directions. Keep application paths outside `/health`.
+  In a fork, edit [`apps/api/test/product/openapi.ts`](../../apps/api/test/product/openapi.ts).
+  1. Add each `productOperations` row once. For the controller above use
+     `{ key: 'post /things', status: '201', kind: 'json', security: [{ bearer: [] }] }`.
+     Use lowercase get/post/put/patch/delete, `{param}` and no `/api/v1` prefix.
+     Every row requires an independent `security` list. A Swagger operation without `security`
+     inherits document security. An explicit `[]` clears it. An alternative `{}` allows anonymous access.
+     Only ADR-034 allowlisted handlers may document and accept `apiKeyBearer`.
+  2. Use `@ApiConsumes('multipart/form-data')` and inline `@ApiBody` with a binary `file` field.
+     Repeat each product upload key once in `productUploads`.
+  3. Add named `{ title, verify(document) }` entries to `productChecks` for special responses.
+     Assert each guarantee with `expect`. Exercise real HTTP success, denial, wrong credentials,
+     tenant isolation and error responses separately. Check stored effects.
+- **Process roles** — [the role test](../../apps/api/test/process-role.e2e-spec.ts) includes a test timer.
+  Verify each job once in worker and all, absent in web. Exercise the real handler on isolated
+  data and check its result and effect. Registration alone cannot prove execution.
 
 Use the supervised [API Testcontainers contract](../operations/local-stands.md#api-testcontainers) for fresh-process execution and bounded cleanup.
 

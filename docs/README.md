@@ -25,6 +25,7 @@ comment. If a rule is available only through an unavailable record, report the g
 The product's [context](../PROJECT_CONTEXT.md#team-process) points to its chosen rules.
 
 [Add product administration to your product](product-admin/adoption.md) — shop, CRM/ERP and SaaS recipes, initialization and your own interface.
+[Set product access](product-admin/placement-and-sessions.md#set-product-access) — limit signup, organization creation and staff sessions across deployments.
 [Create a company or prepare its first administrator](product-admin/organization-establishment.md) — policies, Console/CLI/API setup and recovery.
 [Create an organization and invite its administrator](product-admin/organization-provisioning.md) — Console, protected API, mail readiness and recovery.
 
@@ -86,6 +87,7 @@ The product's [context](../PROJECT_CONTEXT.md#team-process) points to its chosen
 | Add or customize email                                                                   | [`email/`](email/README.md)                                                                                                             |
 | Add a notification                                                                       | [`notifications/`](notifications/README.md)                                                                                             |
 | Control notification deliveries and preserve provider evidence                           | [`notifications/control.md`](notifications/control.md)                                                                                  |
+| Extract fields from private photos without a chat                                        | [Background photo analysis](ai/photo-analysis.md)                                                                                       |
 | Add an AI provider / tool / assistant / artifact                                         | [`ai/`](ai/README.md)                                                                                                                   |
 | Add a storage- or media-backed feature                                                   | [`storage/`](storage/README.md), [`media/`](media/README.md)                                                                            |
 | Show photos in a list or gallery, including from private S3                              | [Show photos from private storage](media/private-photos.md)                                                                             |

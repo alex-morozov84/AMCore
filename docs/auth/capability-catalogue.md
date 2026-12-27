@@ -140,7 +140,7 @@ another level does not prove the reading an operation needs. See the
    hint is never the write authorization. Do not send client-provided records
    to a generic `/can` endpoint or call the server once per button.
 5. Add the label keys the screens read: `organizationRoles.capabilities.<labelKey>.label` and `.description` in every
-   web catalogue (and `organizationRoles.areas.<Subject>` for a new subject). The role editor and the member **Access**
+   [product catalogue](../frontend/i18n-and-errors.md#recipe-add-a-ui-string) (and `organizationRoles.areas.<Subject>` for a new subject). The role editor and the member **Access**
    view then list the new operation with no further UI code. Set `access: 'none'` on the adapter only to opt out of
    the member access explanation (the capability is then shown as not evaluated).
 6. Compile shared, API and web consumers. Write PostgreSQL access tests for

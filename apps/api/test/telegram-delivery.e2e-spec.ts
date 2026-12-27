@@ -5,6 +5,7 @@ import { NotificationDeliveryRepository } from '../src/core/notifications/dispat
 import type { ClaimedDelivery } from '../src/core/notifications/dispatch/notification-dispatch.types'
 import { CUTOFF } from '../src/core/notifications/dispatch/notification-shutdown.latch'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   createTgUser,
   postUpdate,
@@ -33,10 +34,10 @@ describe('Telegram delivery + lifecycle (e2e)', () => {
   beforeEach(async () => resetTelegramE2E(tg))
 
   it('advertises Telegram only with the configured fake provider', async () => {
-    const registered = await request(tg.app.getHttpServer())
-      .post('/auth/register')
-      .send({ email: 'capabilities@example.com', password: 'StrongP@ss123' })
-      .expect(201)
+    const registered = await signInFixtureAccount(tg.app, {
+      email: 'capabilities@example.com',
+      password: 'StrongP@ss123',
+    })
     const response = await request(tg.app.getHttpServer())
       .get('/notifications/capabilities')
       .set('Authorization', `Bearer ${registered.body.accessToken}`)
@@ -90,10 +91,7 @@ describe('Telegram delivery + lifecycle (e2e)', () => {
 
   it('bearer lifecycle: link → bind → status → unlink cancels due deliveries', async () => {
     const email = `tg-life-${Date.now()}@example.com`
-    const reg = await request(tg.app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password: 'StrongP@ss123' })
-      .expect(201)
+    const reg = await signInFixtureAccount(tg.app, { email, password: 'StrongP@ss123' })
     const auth = `Bearer ${reg.body.accessToken as string}`
 
     const link = await request(tg.app.getHttpServer())

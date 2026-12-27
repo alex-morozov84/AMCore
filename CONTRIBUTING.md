@@ -43,6 +43,10 @@ If Docker holds a slot after a stop, follow the [queue recovery steps](docs/oper
 | `pnpm test:observability-contract:live`                           | Live observability-contract checks — boots the monitoring harness above and Grafana's old-volume migration smoke, then tears both down; needs Docker                                                                                                 |
 | `pnpm test:scripts`                                               | Script contract tests (init:product with its engine core, product-admin placement, lint, Lighthouse, migrator and deployment tooling); the CI job "Script contracts" runs this command                                                               |
 
+For the [private photo analysis example](docs/ai/photo-analysis.md#run-the-example-locally),
+prepare API E2E and run `pnpm --filter api test:e2e --runTestsByPath test/ai-photo-extraction.e2e-spec.ts`
+with Docker. The test substitutes the provider transport.
+
 `pnpm test:extension-contracts` runs notification/channel/tool/provider registration
 and migration conformance in an isolated copy with PostgreSQL/Redis Testcontainers.
 Docker is required; ordinary `.env` and owner preview data are excluded. It is
@@ -132,6 +136,8 @@ Email retains Vitest. `test:watch` and `test:cov` apply to API unit tests.
 
 API E2E tests provision their own Postgres/Redis and test JWT secret; no local
 `.env` preparation is required. See [API Testcontainers](docs/operations/local-stands.md#api-testcontainers).
+Use the [API test guide](docs/backend/architecture-and-conventions.md#tests) to prepare data,
+exercise open actions and verify product restrictions independently.
 
 Prepare each fresh checkout with `pnpm install --frozen-lockfile`, then
 `node scripts/api-e2e-ci.mjs --prepare`. The launcher refuses stale prerequisites.
@@ -183,7 +189,7 @@ and [the catalogue example](docs/frontend/shared-ui-and-shadcn.md#try-the-catalo
 For file selection, camera access and upload examples, see [Choose files and take photos](docs/frontend/photo-attachments.md).
 For recording permissions, playback checks and file fallback, see [Attach a video from a phone](docs/frontend/video-attachments.md).
 
-For inherited browser scenarios, see [Write a browser test for the product settings](docs/frontend/testing.md#write-a-browser-test-for-the-product-settings).
+For inherited browser scenarios, check the actor, action and expected state against product requirements. See [Write a browser test for the product settings](docs/frontend/testing.md#write-a-browser-test-for-the-product-settings).
 
 On a clean checkout, build the shared package before running Storybook's browser
 test runner directly: `pnpm --filter @amcore/shared build`. The CI `storybook`
@@ -327,6 +333,8 @@ lost coverage. Do not infer execution from a filename.
 Use the [backend conventions](docs/backend/architecture-and-conventions.md),
 [frontend taxonomy](docs/frontend/testing.md), [verification and retry guidance](docs/frontend/testing.md#verification-plan-not-retries)
 and [CI gate map](docs/operations/ci-security.md#current-gates).
+For product additions, check [process roles](docs/backend/architecture-and-conventions.md#5-register-in-the-correct-process-role),
+[API expectations](docs/backend/architecture-and-conventions.md#tests) and [both message files](docs/frontend/i18n-and-errors.md#recipe-add-a-ui-string).
 
 ## Before Submitting a PR
 
@@ -367,6 +375,7 @@ and [CI gate map](docs/operations/ci-security.md#current-gates).
 
 For product-admin placement changes, validate the physical routes and generated
 edge mapping as described in [placement and sessions](docs/product-admin/placement-and-sessions.md).
+For [access changes](docs/product-admin/placement-and-sessions.md#set-product-access), verify the approved modes and test revocation with existing credentials.
 
 CI selects checks for the pull request. After delivery, CI can credit a
 matching successful PR. See [CI after delivery](docs/operations/ci-security.md#ci-after-delivery).

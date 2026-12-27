@@ -5,6 +5,7 @@ import { adminOverviewResponseSchema, SystemRole } from '@amcore/shared'
 
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -16,6 +17,7 @@ import {
 } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
 import { reauthenticateDomainOperator } from './operator-step-up.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 
 describe('Admin (e2e)', () => {
   let app: INestApplication
@@ -39,10 +41,7 @@ describe('Admin (e2e)', () => {
   })
 
   async function registerAndGetToken(email: string, password = 'StrongP@ss123') {
-    const res = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password })
-      .expect(201)
+    const res = await signInFixtureAccount(app, { email, password })
     return { token: res.body.accessToken as string, userId: res.body.user.id as string }
   }
 
@@ -91,11 +90,7 @@ describe('Admin (e2e)', () => {
     it('returns 403 for an organization ADMIN', async () => {
       const { token } = await registerAndGetToken('access-org-admin@example.com')
 
-      await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Access Probe Organization' })
-        .expect(201)
+      await prepareOrganization(app, token, { name: 'Access Probe Organization' })
 
       await request(app.getHttpServer())
         .get('/admin/access')
@@ -142,10 +137,7 @@ describe('Admin (e2e)', () => {
    */
   describe('Admin discovery: search + sort', () => {
     async function registerNamedUser(email: string, name: string) {
-      const res = await request(app.getHttpServer())
-        .post('/auth/register')
-        .send({ email, password: 'StrongP@ss123', name })
-        .expect(201)
+      const res = await signInFixtureAccount(app, { email, password: 'StrongP@ss123', name })
       return res.body.user.id as string
     }
 
@@ -286,16 +278,8 @@ describe('Admin (e2e)', () => {
       it('matches by name OR slug, case-insensitively', async () => {
         const { userId } = await registerAndGetToken('superadmin@example.com')
         const superToken = await promoteToSuperAdmin(userId)
-        await request(app.getHttpServer())
-          .post('/organizations')
-          .set('Authorization', `Bearer ${superToken}`)
-          .send({ name: 'Acme Rockets' })
-          .expect(201)
-        await request(app.getHttpServer())
-          .post('/organizations')
-          .set('Authorization', `Bearer ${superToken}`)
-          .send({ name: 'Umbrella Corp' })
-          .expect(201)
+        await prepareOrganization(app, superToken, { name: 'Acme Rockets' })
+        await prepareOrganization(app, superToken, { name: 'Umbrella Corp' })
 
         const res = await request(app.getHttpServer())
           .get('/admin/organizations?search=ACME')
@@ -443,11 +427,7 @@ describe('Admin (e2e)', () => {
 
     it('GET /admin/organizations returns envelope without aclVersion', async () => {
       const { userId, token: userToken } = await registerAndGetToken('superadmin@example.com')
-      await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${userToken}`)
-        .send({ name: 'Pagination Test Org' })
-        .expect(201)
+      await prepareOrganization(app, userToken, { name: 'Pagination Test Org' })
       const superToken = await promoteToSuperAdmin(userId)
 
       const res = await request(app.getHttpServer())
@@ -648,11 +628,7 @@ describe('Admin (e2e)', () => {
       const superToken = await promoteToSuperAdmin(userId)
 
       // Use the admitted family after promotion; the earlier token lost authority.
-      await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${superToken}`)
-        .send({ name: 'Test Org' })
-        .expect(201)
+      await prepareOrganization(app, superToken, { name: 'Test Org' })
 
       const res = await request(app.getHttpServer())
         .get('/admin/organizations')
@@ -744,12 +720,8 @@ describe('Admin (e2e)', () => {
       const { userId } = await registerAndGetToken('superadmin@example.com')
       const superToken = await promoteToSuperAdmin(userId)
 
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${superToken}`)
-        .send({ name: 'Admin Org' })
-        .expect(201)
-      const orgId = orgRes.body.id as string
+      const orgRes = await prepareOrganization(app, superToken, { name: 'Admin Org' })
+      const orgId = orgRes.id as string
 
       const keyRes = await request(app.getHttpServer())
         .post('/api-keys')
@@ -769,16 +741,12 @@ describe('Admin (e2e)', () => {
     it('USER-owned API key → GET /admin/users → 401', async () => {
       const { token } = await registerAndGetToken('user@example.com')
 
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'User Org' })
-        .expect(201)
+      const orgRes = await prepareOrganization(app, token, { name: 'User Org' })
 
       const keyRes = await request(app.getHttpServer())
         .post('/api-keys')
         .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Regular key', organizationId: orgRes.body.id, scopes: ['read:User'] })
+        .send({ name: 'Regular key', organizationId: orgRes.id, scopes: ['read:User'] })
         .expect(201)
 
       await request(app.getHttpServer())
@@ -968,10 +936,10 @@ describe('Admin (e2e)', () => {
     it('T4: a promotion does not elevate the old USER-claim token, and revokes its refresh session', async () => {
       const a = await makeSuperAdmin('admin-a@example.com')
 
-      const reg = await request(app.getHttpServer())
-        .post('/auth/register')
-        .send({ email: 'promoted@example.com', password: 'StrongP@ss123' })
-        .expect(201)
+      const reg = await signInFixtureAccount(app, {
+        email: 'promoted@example.com',
+        password: 'StrongP@ss123',
+      })
       const promotedId = reg.body.user.id as string
       const oldUserToken = reg.body.accessToken as string
       const oldCookie = reg.headers['set-cookie'] as unknown as string[]
@@ -1021,10 +989,7 @@ describe('Admin (e2e)', () => {
     const PASSWORD = 'StrongP@ss123'
 
     async function makeSuperAdmin(email: string) {
-      const reg = await request(app.getHttpServer())
-        .post('/auth/register')
-        .send({ email, password: PASSWORD })
-        .expect(201)
+      const reg = await signInFixtureAccount(app, { email, password: PASSWORD })
       await prisma.user.update({
         where: { id: reg.body.user.id as string },
         data: { systemRole: 'SUPER_ADMIN' },

@@ -57,6 +57,11 @@ See [local isolation](local-stands.md) and [CI gates](ci-security.md#current-gat
 
 ## Frontend
 
+For [product browser scenarios](../frontend/testing.md#write-a-browser-test-for-the-product-settings),
+separate preparation from the action under test. Check both the refused operation
+and the stored state. Prove a delayed response arrived before asserting that a
+new session discarded its result.
+
 Use the existing [frontend testing taxonomy and commands](../frontend/testing.md).
 It defines unit/component, mocked integration, real-Redis integration, component
 states and browser tests. Real Redis vault/Lua/CAS behavior belongs in

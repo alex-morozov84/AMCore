@@ -7,6 +7,7 @@ import { createInvitationOperationId } from '@amcore/shared'
 
 import type { PrismaService } from '../src/prisma'
 
+import { prepareLegacySession } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -17,6 +18,7 @@ import {
 } from './helpers'
 import { invitationAcceptBody, invitationSeedRole } from './helpers/invitation-contract'
 import { loginDomainOperator } from './operator-auth.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 
 describe('Audit capture points (e2e)', () => {
   let app: INestApplication
@@ -250,20 +252,13 @@ describe('Audit capture points (e2e)', () => {
   })
 
   async function register(email: string, password = 'StrongP@ss123') {
-    const res = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password })
-      .expect(201)
-    return { token: res.body.accessToken as string, userId: res.body.user.id as string }
+    const res = await prepareLegacySession(app, { email, password })
+    return { token: res.accessToken, userId: res.user.id }
   }
 
   async function createOrganization(token: string) {
-    const res = await request(app.getHttpServer())
-      .post('/organizations')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ name: 'Acme Corp' })
-      .expect(201)
-    return res.body.id as string
+    const res = await prepareOrganization(app, token, { name: 'Acme Corp' })
+    return res.id as string
   }
 
   async function switchOrganization(token: string, orgId: string) {

@@ -185,3 +185,25 @@ No deprecated SDK object-generation fallback or hidden schema wrapper is selecte
 The Anthropic factory passes the fixed public `baseURL` explicitly; ambient
 `ANTHROPIC_BASE_URL` and catalogue `baseUrl` cannot replace that endpoint.
 Injected credentials and redirect refusal remain mandatory.
+
+## Record usage with a product result
+
+Direct calls use `AiUsageLedgerService.record` by default. Storage failures are
+logged and do not fail the call. The assistant run loop owns its own transaction.
+
+For a [product-owned action](photo-analysis.md), import `AiGatewayModule` only in
+the worker. Set `recordUsage: false` only when you own settlement. Capture
+`result.usage` or read `providerReceipt(error)?.usage` from the original error
+before serialization. Lock the action in your product transaction and check for
+an existing ledger ID. Call `AiUsageLedgerService.recordTx(tx, input)` with
+the model slug, observed usage and attribution context. Store the returned ID
+with the outcome. Omit run and conversation IDs when neither exists.
+
+An insert error aborts the transaction. Retry only local settlement with the same
+observation. The caller prevents duplicate writes. The service does not check
+product permissions, deduplicate observations or enforce a money limit.
+
+For `OPENAI`, the adapter maps the output cap to
+[`max_completion_tokens`](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
+Reasoning tokens share this cap. OpenRouter, Yandex and generic compatible
+endpoints retain `max_tokens`. Choose a cap within the model limit.

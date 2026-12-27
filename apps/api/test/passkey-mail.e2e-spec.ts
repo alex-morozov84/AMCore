@@ -24,6 +24,7 @@ import { acquireXactLock } from '../src/prisma/advisory-lock.js'
 
 import { virtualPasskey } from './fixtures/passkey-authenticator.js'
 import { type E2ETestContext, setupE2ETest, teardownE2ETest } from './helpers.js'
+import { selectOpenSignup } from './open-signup.fixture.js'
 
 const origin = 'https://app.example.test'
 const staff = PRODUCT_ADMIN_CONFIG.mode === 'host' ? 'https://staff.example.test' : origin
@@ -74,6 +75,7 @@ describe('Passkey mail intent through public auth transport', () => {
   beforeAll(async () => {
     saved = process.env
     process.env = { ...saved, ...environment }
+    selectOpenSignup()
     context = await setupE2ETest((builder) =>
       builder.overrideProvider('EmailProvider').useValue({
         send: jest.fn(async ({ to, html }: SendEmailParams) => {

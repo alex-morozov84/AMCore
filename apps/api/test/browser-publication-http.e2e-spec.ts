@@ -16,6 +16,7 @@ import { InvitationAuthHandoffService } from '../src/core/invitations/invitation
 import { EnvService } from '../src/env/env.service.js'
 import { INVITATION_HANDOFF_JOB } from '../src/infrastructure/schedule/scheduled-jobs.catalogue.js'
 
+import { prepareLegacySession } from './account-fixture'
 import { cleanDatabase, type E2ETestContext, setupE2ETest, teardownE2ETest } from './helpers.js'
 import { pendingPublication } from './mfa-publication.fixture.js'
 
@@ -221,16 +222,16 @@ describe('Actual private browser credential HTTP routes with dormant MFA', () =>
     'keeps the earlier legacy session and family deadlines (%i/%i minutes)',
     async (sessionMinutes, familyMinutes) => {
       const { prisma } = context
-      const registered = await request(context.app.getHttpServer())
-        .post('/auth/register')
-        .send({ email: 'probe.http@example.test', password: '<fake-valid-password-Long123!>' })
-        .expect(201)
-      const cookie = (registered.headers['set-cookie'] as unknown as string[]).find((value) =>
-        value.startsWith('refresh_token=')
-      )!
-      let raw = cookie.split(';')[0]!.slice('refresh_token='.length)
-      const userId = registered.body.user.id as string
-      const original = await prisma.session.findFirstOrThrow({ where: { userId } })
+      const {
+        user,
+        session: original,
+        refreshToken,
+      } = await prepareLegacySession(context.app, {
+        email: 'probe.http@example.test',
+        password: '<fake-valid-password-Long123!>',
+      })
+      let raw = refreshToken
+      const userId = user.id
       const now = await mfaDatabaseClock(prisma)
       const familyDeadline = new Date(now.getTime() + familyMinutes * 60_000)
       const session = await prisma.session.update({

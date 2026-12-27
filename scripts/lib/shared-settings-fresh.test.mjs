@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 
-import { sharedSettingsProblems } from './shared-settings-fresh.mjs'
+import { assertCompiledAccess, sharedSettingsProblems } from './shared-settings-fresh.mjs'
 import { build, copyShared, root } from './shared-package-fixture.mjs'
 
 // The check reads a built `packages/shared/dist`. A clean checkout has none, so the tests build
@@ -45,6 +45,21 @@ function copy(t) {
 
 test('the built package matches the settings files', async () => {
   assert.deepEqual(await sharedSettingsProblems(base), [])
+})
+
+test('only an old PR base can lack both the product file and its export', async (t) => {
+  const dir = copy(t)
+  const file = join(dir, 'packages/shared/src/config/product-access.json')
+  const access = JSON.parse(readFileSync(file))
+  assert.throws(() => assertCompiledAccess(dir, {}, true))
+  const invitationOnly = { mode: 'closed', reason: 'invitation' }
+  access.signup = access.signup.mode === 'closed' ? { mode: 'configurable' } : invitationOnly
+  writeFileSync(file, JSON.stringify(access))
+  assert.match((await sharedSettingsProblems(dir)).join(), /product-access/)
+  rmSync(file)
+  assertCompiledAccess(dir, {}, true)
+  assert.throws(() => assertCompiledAccess(dir, { PRODUCT_ACCESS: access }, true))
+  assert.throws(() => assertCompiledAccess(dir, {}))
 })
 
 test('a changed locale list, default or Console mode is reported', async (t) => {

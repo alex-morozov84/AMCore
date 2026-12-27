@@ -74,7 +74,7 @@ routing, rendering or metadata, read the installed Next docs in the [framework c
    Keep the server boundary unless an interactive leaf needs a client. Use
    data-patterns for data ownership, forms and mutations.
 3. Reuse [shared controls](../../../docs/frontend/shared-ui-and-shadcn.md).
-   Apply localized copy, accessible semantics, focus and recovery. Check
+   Apply [localized copy](../../../docs/frontend/i18n-and-errors.md#recipe-add-a-ui-string), accessible semantics, focus and recovery. Check
    [CSP and rendering](../../../docs/frontend/browser-security-and-csp.md)
    when introducing third-party resources or changing the rendering strategy.
    For list search, read the [search overview](../../../docs/frontend/search/README.md)

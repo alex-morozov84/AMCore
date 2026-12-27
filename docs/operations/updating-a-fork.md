@@ -361,6 +361,8 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    ```
 
    Only if settings changed in A, rebuild shared there and run `node "$C/scripts/collect-browser-cases.mjs" "$D/projected.json" --pr-base` in A with a fresh output name.
+   Keep A's original [access settings](../product-admin/placement-and-sessions.md#set-product-access).
+   Only an older base may lack both `product-access.json` and its compiled export.
    Compare groups, files, IDs, statuses and skip reasons with the original. Explain changes caused by settings separately.
 
 3. **Before the full build**, run all three checks independently from `G` and save each result.
@@ -371,7 +373,12 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    (cd "$C" && node scripts/render-product-admin-edge.mjs --check)
    ```
 
-   The first command collects fresh lists under identical settings. Old lists with the same HEAD cannot establish coverage.
+   The first command collects fresh lists with matching languages and panel placement. Old lists with the same HEAD cannot establish coverage.
+   It also compares access with P independently of the merged tests. Losing a closed mode, a required file
+   or a customized staff file by restoring the base or release version is a violation (2).
+   Other edits to the staff file need review (1). Invalid inputs give 3. The highest code wins.
+   Check the actual grant query, its dependencies and the three expected modes against the owner's rules.
+   File comparison cannot prove equivalent behavior. Exercise both admission and denial after revocation.
    Exit 3 means the comparison failed. Repair the input or environment. Exit 2 requires correcting a violation.
    Stop on startup errors. Exit 1 with `Review` findings requires review. Accept only justified changes under team rules. Record the decision, owner, reason, behavior check, result and lost coverage in the product PR.
    Keep the nonzero report. Escalate access or data risks to the owner. Never waive mandatory checks. Even exit 0 needs this review.
@@ -380,6 +387,11 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
      Save stale-map failures before [regenerating in the product](../product-admin/placement-and-sessions.md#configure-or-move-the-administration-area).
    - Compare direct requirements by manifest and section. Types cannot replace runtime packages. Check imports, versions and the resolved graph.
      A missing route or requirement violates the check if either parent added it or both retain it. Review a deletion against a competing edit.
+   - [Check product registrations](#preserve-product-registrations) against P even when the automatic comparison passes.
+   - Compare [browser expectations](../frontend/testing.md#write-a-browser-test-for-the-product-settings)
+     with the pre-update product. Keep the approved decisions even if the merge
+     also changed the matching implementation. Document which actions a new
+     scenario can no longer exercise and run its successors.
    - Compare incoming cases and assertions in each differing spec with the release, even if you kept the old file. Inspect helpers too. Review changed or lost groups even if every case has [valid replacements](ci-security.md#replace-a-mandatory-browser-case-in-a-fork).
      Verify skips (e.g. `requires:multiple-locales` only with one language), execution by ID and inherited exceptions against committed history. Provide separate runtime proof for `heavy-off`.
 
@@ -425,13 +437,33 @@ standard same-origin adapter at `POST /api/auth/change-password`. Use `className
 product's shared UI theme for control styling. Give multiple custom forms distinct
 `idPrefix` values so each label points to its own input. Product administration supplies
 `actionBase="/product-admin/auth"` and the existing product administration
-paths for sign-in and sign-in-again. See the [standard header](../../apps/web/src/_app/product-admin/ui/header.tsx).
+paths for sign-in and sign-in-again. See the [standard header](../../apps/web/src/_app/product-admin-header/index.tsx).
+
+Find `ProductAdminHeader` and `ProductAdminSiteLink` under every staff alias.
+Move their imports from `@/_app/product-admin` to `@/_app/product-admin-header`.
+Move edits from `_app/product-admin/ui/header.tsx` to the linked file. Import it only in the protected layout.
+Check web types, route budgets, staff login, the website link and sign-out.
+Roll back the file and imports together.
 
 If your custom profile also replaces the no-password view, link to the
 existing password email flow when the current user's `hasPassword` is false.
 After deployment, verify the form in the languages your product serves.
 Sign in twice with a test account, change its password, and confirm both
 sessions end. Verify the default and custom placement if you serve both.
+
+## Preserve product registrations
+
+1. List product additions from the **pre-update commit** and compare them with the resolved tree.
+   The local comparison cannot detect a missing API operation and matching test removed together.
+2. Keep the release's calls to the [product lists](../backend/architecture-and-conventions.md#5-register-in-the-correct-process-role).
+   On first adoption move module registrations, shared exports and API checks to the respective product files once.
+   Compare paths, methods, responses, security, uploads and named assertions in [the product inventory](../backend/architecture-and-conventions.md#tests).
+3. Move added messages into [product catalogues](../frontend/i18n-and-errors.md#recipe-add-a-ui-string).
+   Compare every language by nested key and value. Keep deliberate edits to existing messages in place.
+4. Verify actual access and denial, worker routes, registered jobs and effects, built exports, rendered copy and stand preparation.
+   Stop on unexplained differences. For a return to the older layout, restore registrations and checks
+   in the original lists and combine both files per language without overwriting siblings. Remove duplicate wiring.
+   Repeat the checks and follow [recovery](#abort-recover-or-take-a-partial-fix).
 
 ## Resolve common conflicts
 

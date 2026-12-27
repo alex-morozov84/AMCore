@@ -9,6 +9,7 @@ import {
   resetMfaDomainSourceBudgets,
 } from '../support/mfa-domain-fixture.mjs'
 import { preparePasswordAccount } from '../support/password-account'
+import { prepareStaffAccess } from '../support/product-expectations'
 
 /** Use a new test identity on each attempt, including Playwright retries. */
 export function uniqueEmail(prefix: string): string {
@@ -120,6 +121,7 @@ export function productAdministrationOrigin(): string {
 /** Host administration needs its own real session in addition to the product session. */
 export async function ensureAdministrationSession(context: BrowserContext, email: string) {
   if (PRODUCT_ADMIN_CONFIG.mode === 'path') return
+  prepareStaffAccess(email)
   const origin = productAdministrationOrigin()
   const page = await context.newPage()
   try {
@@ -180,7 +182,7 @@ export async function postBrowserCredentials(
 
 /** Publish a real browser session without depending on public signup. */
 export async function signInPreparedBrowserAccount(request: APIRequestContext, email: string) {
-  await preparePasswordAccount(email, TEST_PASSWORD)
+  await preparePasswordAccount(email, TEST_PASSWORD, { emailVerified: true })
   return postBrowserCredentials(request, activeTarget().origins.product, '/api/auth/login', {
     email,
     password: TEST_PASSWORD,

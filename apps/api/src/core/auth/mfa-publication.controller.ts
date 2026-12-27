@@ -79,7 +79,8 @@ export class MfaPublicationController {
 
   @Post('acknowledge')
   @ApiConflictResponse({
-    description: 'Exact publication changed or expired; never adopt another family',
+    description:
+      'Publication changed or expired, or staff access changed. Never adopt another family.',
   })
   @RequestContextPolicy({ kind: 'personal' })
   @ApiOperation({

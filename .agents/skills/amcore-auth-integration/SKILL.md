@@ -24,6 +24,7 @@ JWT/OAuth example or fetch upstream main as the product's rules.
 - Browser-origin protection: [CSRF](../../../docs/auth/csrf.md).
 - Protected or partial authentication: [MFA foundation](../../../docs/auth/mfa-foundation.md).
 - A different host/session audience: [placement and sessions](../../../docs/product-admin/placement-and-sessions.md).
+- [Product access](../../../docs/product-admin/placement-and-sessions.md#set-product-access). Preserve closed actions and recheck staff grants through publication, replay and refresh.
 
 Read the relevant current section before implementing or revising that flow.
 A successful identity callback, partial response or prepared credential is not

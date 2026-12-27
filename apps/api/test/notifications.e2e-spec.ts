@@ -14,6 +14,7 @@ import { NotificationRetentionService } from '../src/core/notifications/notifica
 import { NotificationsService } from '../src/core/notifications/notifications.service'
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import { cleanDatabase, type E2ETestContext, setupE2ETest, teardownE2ETest } from './helpers'
 
 import { NotificationAttemptOutcome, NotificationDeliveryStatus } from '@/generated/prisma/client'
@@ -41,14 +42,11 @@ async function registerUser(
   opts: { locale?: CatalogueLocale } = {}
 ): Promise<RegisteredUser> {
   const email = uniqueEmail()
-  const res = await request(app.getHttpServer())
-    .post('/auth/register')
-    .send({
-      email,
-      password: 'StrongP@ss123',
-      ...(opts.locale ? { locale: opts.locale } : {}),
-    })
-    .expect(201)
+  const res = await signInFixtureAccount(app, {
+    email,
+    password: 'StrongP@ss123',
+    ...(opts.locale ? { locale: opts.locale } : {}),
+  })
   const userId = res.body.user.id as string
   const accessToken = res.body.accessToken as string
   return { userId, authHeader: `Bearer ${accessToken}`, email }

@@ -79,6 +79,31 @@ the ready overview derives the Members link from placement's `membersHref(id)`.
 An explicitly composed `OrganizationAccessClient` can supply `membersHref` or
 omit it when that downstream does not mount the reference members page.
 
+## Add a panel above the organization overview
+
+Implement `renderOrganizationPanel` in `apps/web/src/_app/product-admin/organization-panel.tsx`.
+Return a product server component with the supplied `organizationId` and
+`expectedSession`. The selected page passes the renderer to the server mount.
+The mount checks the session, exact organization and team-management permission
+before calling it. Only rendered content crosses into the client.
+
+Authorize every product read and command independently against the original
+session and organization. On a refused read, omit the panel and keep the overview.
+Verify that unauthorized HTML and Server Component responses contain no private data.
+Check a user without membership and a member who lost only the product permission.
+
+A repeat context check hides the panel and preserves drafts for the same session
+and organization. A denial, lost team permission, changed session or error removes it.
+Removing the panel discards its in-memory drafts. A successful shared check
+cannot restore it. After access returns, reload the page for a fresh server read.
+If the product read returns 403 or 429, omit the panel and discard its local
+drafts too. Respect Retry-After before requesting a fresh page.
+The shared check cannot detect loss of a product-only right. Revalidate it before
+showing cached content, including history restores. Suppress stale replies,
+notifications and navigation in the product. Hiding a form cannot cancel a sent command.
+Test focus return with unsaved edits, then revoke access and switch accounts.
+To remove the integration, return `null` and keep API checks in place.
+
 ## Explicit nonhierarchical destinations
 
 The bundled admin routes supply `deniedContent` to ready organization/member/

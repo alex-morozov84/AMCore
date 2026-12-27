@@ -83,6 +83,30 @@ function completion(content: string) {
 }
 
 describe('OpenAICompatibleAdapter', () => {
+  it.each([
+    AiProviderType.OPENAI,
+    AiProviderType.OPENROUTER,
+    AiProviderType.YANDEX_AI_STUDIO,
+    AiProviderType.OPENAI_COMPATIBLE,
+  ])('preserves the output limit in the correct field for %s', async (type) => {
+    const fetchImpl = fakeFetch(completion('{"year":null}'))
+    const adapter = new OpenAICompatibleAdapter(fetchImpl)
+    const request = call(type, 'fixture', 'https://example.invalid/v1', {
+      text: true,
+      structured_output: true,
+    })
+    request.maxOutputTokens = 321
+    await adapter.generateText(request)
+    await adapter.generateObject(request, z.strictObject({ year: z.number().int().nullable() }))
+    expect(fetchImpl.calls).toHaveLength(2)
+    for (const { body } of fetchImpl.calls) {
+      const openai = type === AiProviderType.OPENAI
+      expect(body[openai ? 'max_completion_tokens' : 'max_tokens']).toBe(321)
+      expect(body).not.toHaveProperty(openai ? 'max_tokens' : 'max_completion_tokens')
+    }
+    expect(fetchImpl.calls[1]!.body.response_format).toMatchObject({ type: 'json_schema' })
+  })
+
   it('uses Bearer auth at the OpenAI base URL', async () => {
     const fetchImpl = fakeFetch(completion('hi from gpt'))
     const adapter = new OpenAICompatibleAdapter(fetchImpl)

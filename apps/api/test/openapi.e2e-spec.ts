@@ -1,5 +1,5 @@
 import { type INestApplication, RequestMethod } from '@nestjs/common'
-import { type OpenAPIObject } from '@nestjs/swagger'
+import type { OpenAPIObject, OperationObject } from '@nestjs/swagger'
 
 import { ADMIN_ORGANIZATION_SORT_FIELDS, ADMIN_USER_SORT_FIELDS } from '@amcore/shared'
 
@@ -10,8 +10,10 @@ import { addQueueBoardOperation, buildApiDocument } from '../src/swagger.config'
 
 import type { E2ETestContext } from './helpers'
 import { setupE2ETest, teardownE2ETest } from './helpers'
+import { type ExpectedResponse, operationInventory } from './openapi-inventory'
 import { assertInvitationSchemaContracts } from './openapi-invitation-contracts'
 import { assertLoginDiagnosticsContract } from './openapi-login-diagnostics'
+import { productChecks, productOperations, productUploads } from './product/openapi'
 
 /**
  * Arc C — OpenAPI success-surface completeness (ADR-050).
@@ -37,15 +39,9 @@ import { assertLoginDiagnosticsContract } from './openapi-login-diagnostics'
  * the class-vs-method security metadata leak risk described in
  * `organizations.controller.ts`'s class doc-comment).
  */
-type BodyKind = 'json' | 'none' | 'redirect' | 'text' | 'html' | 'stream' | 'binary'
-interface Expected {
-  status: string | readonly string[]
-  kind: BodyKind
-}
-
 // Paths carry no global prefix here — `setupE2ETest` does not call
 // `setGlobalPrefix('api/v1')`, matching how the document is scanned.
-const EXPECTED: Record<string, Expected> = {
+const coreOperations: Record<string, ExpectedResponse> = {
   // auth
   'post /auth/register': { status: '201', kind: 'json' },
   'post /auth/login': { status: ['200', '202'], kind: 'json' },
@@ -318,10 +314,44 @@ const EXPECTED: Record<string, Expected> = {
   'get /metrics': { status: '200', kind: 'text' },
 }
 
+const EXPECTED = operationInventory(coreOperations, productOperations)
+
 describe('OpenAPI success surface (e2e)', () => {
   let app: INestApplication
   let context: E2ETestContext
   let document: OpenAPIObject
+
+  for (const check of productChecks) {
+    it(check.title, () => {
+      expect.hasAssertions()
+      return check.verify(document)
+    })
+  }
+
+  it('matches the complete product security requirements and multipart inventory', () => {
+    const uploads: string[] = []
+    for (const { key, security } of productOperations) {
+      const [method, path] = key.split(' ')
+      const item = document.paths[path!] as Record<string, OperationObject> | undefined
+      const operation = item?.[method!]
+      if (!operation) throw new Error('Missing product operation ' + key)
+      const effective = operation.security ?? document.security ?? []
+      expect({ key, security: effective }).toStrictEqual({ key, security })
+      const body = operation.requestBody
+      if (body && 'content' in body && body.content['multipart/form-data']) uploads.push(key)
+    }
+    expect(uploads.sort()).toEqual([...productUploads].sort())
+  })
+
+  it('documents staff admission on each credential issuance path', () => {
+    for (const suffix of ['register', 'invites/register', 'mfa/complete']) {
+      const { responses } = document.paths['/auth/' + suffix]!.post!
+      expect(responses['403']).toMatchObject({
+        description: expect.stringContaining('staff admission'),
+      })
+      expect(responses['503']).toBeDefined()
+    }
+  })
 
   it('documents browser lifetime metadata on existing bootstrap and completion routes', () => {
     const bootstrap = document.paths['/auth/browser-publications/bootstrap']!.post!
@@ -1650,13 +1680,14 @@ describe('OpenAPI success surface (e2e)', () => {
     )
   })
 
-  it('documents a multipart/form-data request body with a binary file field for both upload operations', () => {
+  it('documents a multipart/form-data request body with a binary file field for every upload', () => {
     const avatar = document.paths['/auth/me/avatar']?.post?.responses?.['400']
     expect(avatar).toMatchObject({
       description: expect.stringContaining('AVATAR_DIMENSIONS_EXCEEDED'),
     })
     expect(avatar).toMatchObject({ description: expect.stringContaining('AVATAR_INVALID_IMAGE') })
     const MULTIPART_UPLOADS = [
+      ...productUploads,
       'post /auth/me/avatar',
       'post /ai/conversations/{id}/artifacts',
     ] as const

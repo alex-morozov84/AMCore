@@ -1,6 +1,6 @@
 ---
 name: amcore-backend-module
-description: Add or change AMCore backend features, product email sending or templates, AI extensions, or environment configuration. Includes choosing direct or queued mail for an existing template. Excludes routine refactors, documentation and test-only changes.
+description: Add or change AMCore backend features, product email sending or templates, AI extensions or field extraction from saved private photos, or environment configuration. Includes choosing direct or queued mail for an existing template. Excludes routine refactors, documentation and test-only changes.
 ---
 
 # AMCore backend features
@@ -37,6 +37,15 @@ Use background-work for queued recovery and notification definitions. Use
 integration-extension for provider checks and the [email runbook](../../../docs/operations/runbooks/email.md)
 for incidents.
 
+## Extract fields from saved photos
+
+For a background draft without a chat, start with the
+[executable photo example](../../../docs/ai/photo-analysis.md) and apply
+[background work](../amcore-background-work/SKILL.md). Keep access, transfer
+permission, confirmation and action identity in the product. Verify the SDK
+request, disposition of unknown sends and preservation of edits. A schema
+checks format. Measure accuracy separately on an approved sample.
+
 ## Extend AI providers, assistants or tools
 
 Choose the extension before changing code. Read [providers](../../../docs/ai/providers.md)
@@ -60,8 +69,8 @@ Use the integration owner for status-only reporting or operator probes.
 4. Identify credential/current-authority/context and record/field decisions.
    New policy or capability uses the authorization-extension workflow. Ordinary
    bearer wiring does not require changing existing policy or implementing login.
-5. Keep HTTP producers and worker consumers in their owning process graphs.
-   Choose the existing applicable tests and update OpenAPI inventory when needed.
+5. Follow [process role registration](../../../docs/backend/architecture-and-conventions.md#5-register-in-the-correct-process-role).
+   In a fork, use the product files for modules, shared exports and [OpenAPI expectations](../../../docs/backend/architecture-and-conventions.md#tests).
    In a product, inherited starter tests do not certify the new domain's access.
 
 ## Read only the relevant additional owner

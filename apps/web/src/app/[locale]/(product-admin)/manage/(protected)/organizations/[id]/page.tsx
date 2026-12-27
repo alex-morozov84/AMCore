@@ -1,5 +1,9 @@
 import { OrganizationAccessMount } from '@/_app/organization-access/index.server'
-import { ProductAdminRecovery, requireProductAdmin } from '@/_app/product-admin'
+import {
+  ProductAdminRecovery,
+  renderOrganizationPanel,
+  requireProductAdmin,
+} from '@/_app/product-admin'
 import { sessionAdmission } from '@/shared/ui/session-admission.server'
 
 export const dynamic = 'force-dynamic'
@@ -18,6 +22,7 @@ export default async function SelectedOrganization({
   return (
     <OrganizationAccessMount
       deniedContent={<ProductAdminRecovery />}
+      renderPanel={renderOrganizationPanel}
       id={id}
       searchParams={searchParams}
     />

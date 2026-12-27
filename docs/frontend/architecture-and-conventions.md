@@ -363,11 +363,8 @@ the request it is on, so following a `/ru/...` link is never overridden
 mid-session. For the language control and separate product/authentication/Console
 preference policies, see [Language selection](./i18n-and-errors.md#language-selection).
 
-Message catalogues live in `apps/web/messages/`. **`en.json` is the source of
-truth**; every other catalogue must have exactly the same keys, which a test
-enforces. Translation keys are type-checked against `en.json` via the
-`AppConfig` augmentation in `src/global.d.ts`, so a typo fails `pnpm typecheck`
-rather than surfacing in the browser.
+The [core and product catalogues](./i18n-and-errors.md#recipe-add-a-ui-string) each require
+matching keys across languages. Both English files supply the types in `src/global.d.ts`.
 
 ## API errors
 
@@ -387,7 +384,7 @@ prose. Network failures and timeouts get their own client-side codes
 through one translation path.
 
 **Adding a backend error code** — add it to the enum in `@amcore/shared`, then
-add a message under `errors.<CODE>` in _every_ catalogue.
+translate `errors.<CODE>` in the owning directory for every language.
 `src/shared/api/error-messages.test.ts` derives its expectations from the shared
 enums, so a code with no translation fails the required tests rather than silently
 degrading to the generic message. It also fails on an orphaned message, which
@@ -572,8 +569,7 @@ already defaults to `credentials: 'same-origin'`). `ApiRequestError`/
 5. Decide Server vs Client for each new component per
    [Server/Client Component defaults](#serverclient-component-defaults)
    before defaulting to `'use client'`.
-6. Add copy to **every** catalogue under `apps/web/messages/`, starting from
-   `en.json` — the parity test fails a key that exists in one locale only.
+6. Add [localized copy](./i18n-and-errors.md#recipe-add-a-ui-string) for every language.
    Never inline user-facing text in a component.
 7. Apply the [UI/UX checklist](ux-checklist.md) and verify the changed
    journey in a [running app](testing.md).
@@ -619,6 +615,9 @@ content mount without AppShell), `index.client.ts` (menu), and `index.config.ts`
 slice; lower layers and arbitrary deep imports remain forbidden. The existing
 slice index preserves compatibility but has a mixed module graph. See
 [product integration](../product-admin/integration.md).
+Select a [personal header](../product-admin/account-menu-and-profile.md#place-or-replace-the-menu)
+or an [authorized organization panel](../product-admin/integration.md#add-a-panel-above-the-organization-overview)
+at the application boundary. Pass rendered content across the server/client boundary.
 
 Invitation routes use the named `_app/invitation-flow/index.server.ts`,
 `index.client.ts`, and `index.config.ts` capability entries for server wiring,

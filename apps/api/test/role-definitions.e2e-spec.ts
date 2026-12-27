@@ -8,6 +8,7 @@ import request from 'supertest'
 import { AuditLogService } from '../src/core/audit'
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -18,6 +19,7 @@ import {
   teardownE2ETest,
 } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 const jest = import.meta.jest
 
 describe('Role definitions: list, detail, atomic save, confirmed delete (real DB)', () => {
@@ -44,19 +46,15 @@ describe('Role definitions: list, detail, atomic save, confirmed delete (real DB
     const owner = await register('owner@example.test')
     token = owner.accessToken
     ownerId = context.app.get(JwtService).verify(token).sub
-    const org = await request(context.app.getHttpServer())
-      .post('/organizations')
-      .auth(token, { type: 'bearer' })
-      .send({ name: 'Role lab' })
-      .expect(201)
-    orgId = org.body.id
+    const org = await prepareOrganization(context.app, token, { name: 'Role lab' })
+    orgId = org.id
   })
 
   const http = () => request(context.app.getHttpServer())
   async function register(email: string) {
-    return (
-      await http().post('/auth/register').send({ email, password: 'StrongP@ss123' }).expect(201)
-    ).body as { accessToken: string }
+    return (await signInFixtureAccount(context.app, { email, password: 'StrongP@ss123' })).body as {
+      accessToken: string
+    }
   }
   const base = () => `/organizations/${orgId}/role-definitions`
   const get = (path = '', bearer = token) =>
@@ -103,11 +101,7 @@ describe('Role definitions: list, detail, atomic save, confirmed delete (real DB
 
   it('lists builtin templates with organization-local holder counts and searches literally', async () => {
     const other = await register('other@example.test')
-    await http()
-      .post('/organizations')
-      .auth(other.accessToken, { type: 'bearer' })
-      .send({ name: 'Other org' })
-      .expect(201)
+    await prepareOrganization(context.app, other.accessToken, { name: 'Other org' })
     await newRole('Sales team')
     const list = await get().expect(200)
     const admin = list.body.data.find((r: { name: string }) => r.name === 'ADMIN')

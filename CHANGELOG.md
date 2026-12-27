@@ -15,8 +15,19 @@ versions they name. For current source-update instructions, see
 ### Added
 
 - Forks can [attach a video or record a short clip](docs/frontend/video-attachments.md) with replaceable camera controls. Recording needs a dedicated HTTPS page. The starter still blocks camera and microphone access.
+- Forks can [extract fields from private photos without a chat](docs/ai/photo-analysis.md) using an executable example and record usage in their own transaction with `AiUsageLedgerService.recordTx`. The example is opt-in.
 
 ### Changed
+
+- Products can [replace the dashboard header and guard sign-out](docs/product-admin/account-menu-and-profile.md#place-or-replace-the-menu) and [add an organization panel](docs/product-admin/integration.md#add-a-panel-above-the-organization-overview).
+  **Custom headers:** remove duplicate session and time providers when upgrading `OrganizationAccessFrame`. Add `account.settings` and `accountMfa.reloadSettings` to extra locales.
+  Move custom staff imports of `ProductAdminHeader` and `ProductAdminSiteLink` to `@/_app/product-admin-header` as described in the [fork update guide](docs/operations/updating-a-fork.md#use-or-move-the-password-form-in-a-fork).
+- A late sign-out reply from the menu or security settings no longer clears a new session's cache or redirects the new user.
+
+- Forks can keep HTTP and worker modules, shared exports, OpenAPI expectations and translations in [product files](docs/operations/updating-a-fork.md#preserve-product-registrations).
+  **Breaking for forks with extra languages.** Before building, add `apps/web/messages/product/<locale>.json` for each, even if disabled. Use `{}` for an empty file. Check catalogue parity.
+
+- Products can [require current staff access on a separate host and close signup or organization creation](docs/product-admin/placement-and-sessions.md#set-product-access). Starter defaults stay open. Check product restrictions during updates, including clean merges.
 
 - Managed previews share the portal and enabled administration panels on one stand. [Wi-Fi previews](docs/operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi) support panel paths and separate hosts. Operator MFA remains required.
 
@@ -26,6 +37,10 @@ versions they name. For current source-update instructions, see
 - The included team process explains how to [transfer the next action](docs/contributing/team-workflow.md#transfer-the-next-action), including a review refusal when the reviewer cannot write to the task register.
 
 ### Fixed
+
+- Shared API tests now support products that disable public signup or organization creation. [Test guidance](docs/backend/architecture-and-conventions.md#tests) explains how to verify each restriction.
+
+- OpenAI requests now use `max_completion_tokens` for the configured output limit, including reasoning tokens. Other compatible providers keep `max_tokens`.
 
 - Direct links to Organizations and My API keys on a separate administration host keep the active menu item through hydration.
 

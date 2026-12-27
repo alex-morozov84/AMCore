@@ -4,6 +4,9 @@ Artifacts are private uploaded inputs for AI runs. AMCore supports images
 (JPEG/PNG/WebP) and PDFs. Uploads are stored through AMCore storage and referenced
 from run input by id; bytes never ride inside JSON content parts.
 
+Use [product-owned copies](photo-analysis.md) for private records outside a conversation.
+A product attachment ID cannot serve as an artifact reference.
+
 ## Upload and Use an Artifact
 
 Set `API_BASE` to your API URL including `/api/v1` (for example,

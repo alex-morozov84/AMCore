@@ -2,6 +2,8 @@ import type { AbstractIntlMessages } from 'next-intl'
 import { SERVED_LOCALES } from '@amcore/shared'
 import { describe, expect, it, vi } from 'vitest'
 
+import { messagesForLocale } from '../../e2e/shared/product-settings'
+
 const state = vi.hoisted(() => ({ messages: {} as AbstractIntlMessages }))
 vi.mock('server-only', () => ({}))
 vi.mock('next-intl/server', () => ({ getMessages: async () => state.messages }))
@@ -17,9 +19,9 @@ const core = { common: { close: 'Close' }, errors: {}, validation: {}, locale: {
 
 describe('explicit client messages', () => {
   it.each(SERVED_LOCALES)('selects only the root core for %s', async (locale) => {
-    state.messages = (await import(`../../messages/${locale}.json`)).default
+    state.messages = messagesForLocale(locale)
     const result = await getClientMessages(ROOT_CLIENT_NAMESPACES)
-    expect(Object.keys(result)).toEqual([...ROOT_CLIENT_NAMESPACES])
+    expect(Object.keys(result)).toEqual(['common', 'errors', 'validation', 'locale'])
     for (const name of ROOT_CLIENT_NAMESPACES) expect(result[name]).toBe(state.messages[name])
   })
 

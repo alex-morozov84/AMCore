@@ -1,0 +1,8 @@
+{
+  "signup": {
+    "mode": "configurable"
+  },
+  "organizationCreation": {
+    "mode": "configurable"
+  }
+}

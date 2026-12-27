@@ -18,6 +18,8 @@ import { sessionAdmission } from '@/shared/ui/session-admission.server'
 
 import { AccountSecurityClient } from '../ui/client'
 
+import { PersonalLogoutMessages } from './personal-logout-messages'
+
 import 'server-only'
 
 export async function AccountSecurityMount({
@@ -52,10 +54,12 @@ export async function AccountSecurityMount({
         }
     }
   }
-  return (
+  const personal = frontend === 'site' && !pending
+  const page = (
     <ClientMessages namespaces={['accountMfa']}>
       <AccountSecurityPage>
         <AccountSecurityClient
+          personal={personal}
           key={`${context.audience}:${frontend}`}
           settingsPage={
             passkeyOwner
@@ -93,4 +97,5 @@ export async function AccountSecurityMount({
       </AccountSecurityPage>
     </ClientMessages>
   )
+  return personal ? <PersonalLogoutMessages>{page}</PersonalLogoutMessages> : page
 }

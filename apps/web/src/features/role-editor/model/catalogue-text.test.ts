@@ -1,6 +1,8 @@
 import { CAPABILITY_CATALOGUE, SERVED_LOCALES } from '@amcore/shared'
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import { messagesForLocale } from '../../../../e2e/shared/product-settings'
+
 type Roles = {
   capabilities: Record<string, { label: string; description: string }>
   areas: Record<string, string>
@@ -11,8 +13,8 @@ type Roles = {
 // Catalogues are loaded by locale code, so the test follows whichever locales a project keeps.
 describe.each([...SERVED_LOCALES])('catalogue wording (%s)', (locale) => {
   let roles: Roles
-  beforeAll(async () => {
-    roles = (await import(`../../../../messages/${locale}.json`)).default.organizationRoles
+  beforeAll(() => {
+    roles = messagesForLocale(locale).organizationRoles
   })
 
   it.each(CAPABILITY_CATALOGUE.map((c) => [c.id, c.labelKey]))(

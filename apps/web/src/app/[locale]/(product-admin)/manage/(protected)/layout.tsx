@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { productAdminPath } from '@amcore/shared'
 
 import { OrganizationAccessFrame } from '@/_app/organization-access'
-import { ProductAdminHeader, ProductAdminSiteLink } from '@/_app/product-admin'
+import { ProductAdminHeader, ProductAdminSiteLink } from '@/_app/product-admin-header'
 import { productAdminOrigins } from '@/shared/lib/product-admin-config.server'
 import { SessionShell } from '@/shared/ui/session-admission.server'
 import { SessionBanner } from '@/widgets/account-menu'

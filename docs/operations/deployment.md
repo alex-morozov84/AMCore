@@ -74,7 +74,8 @@ does not backport fixes to older minors. To start or update a product from AMCor
   (`packages/shared/src/config/locales.json`) and Operations Console mode
   (`packages/shared/src/config/admin-console.json`), plus product administration placement
   (`product-admin.json`; a separate host needs its generated edge files and
-  `PRODUCT_ADMIN_ORIGIN`). They are embedded in the images, so a
+  `PRODUCT_ADMIN_ORIGIN`) and [product access](../product-admin/placement-and-sessions.md#set-product-access).
+  They are embedded in the images, so a
   later change needs a new build and a rollout of the API, worker and web app together; see
   [Build Settings](../../PROJECT_CONTEXT.md#build-settings) and
   [the rollout steps](../frontend/i18n-and-errors.md#task-choose-the-served-locales).
@@ -160,6 +161,7 @@ For production files on the same VPS instead, use the
 
 ### Invitation signup and local browser configuration
 
+Set both access flags explicitly. A closed action rejects the Compose default of `true`.
 `AUTH_PUBLIC_SIGNUP_ENABLED` is passed to both backend process roles. Set it to
 `false` to close ordinary email/new-account OAuth signup while retaining valid
 invitation signup and existing-account login. The API enforces the decision;

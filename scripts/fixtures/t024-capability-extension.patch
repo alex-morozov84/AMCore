@@ -380,26 +380,25 @@ index 0000000000000000000000000000000000000000..6aa8888aea7340bf00be3e8cc5623cae
 +    })
 +  }
 +}
-diff --git a/apps/api/src/core/organizations/organizations.module.ts b/apps/api/src/core/organizations/organizations.module.ts
-index b4bd1bb5f59b89c98752b94e32ca19b2a21adc1c..0103875918b6ff3aa0ed0ca6ec2d181a48e92c32 100644
---- a/apps/api/src/core/organizations/organizations.module.ts
-+++ b/apps/api/src/core/organizations/organizations.module.ts
-@@ -37,6 +37,7 @@ import { OrganizationCreationService } from './organization-creation.service.js'
- import { OrganizationsController } from './organizations.controller.js'
- import { OrganizationsService } from './organizations.service.js'
- import { PresetPermissionsController } from './preset-permissions.controller.js'
-+import { FixtureOrdersController } from './fixture-orders.controller.js'
- import { ProvisioningController } from './provisioning/provisioning.controller.js'
- import { ProvisioningService } from './provisioning/provisioning.service.js'
- import { ProvisioningLimiterService } from './provisioning/provisioning-limiter.service.js'
-@@ -63,6 +64,7 @@ import { RolesController } from './roles.controller.js'
-     OrganizationsController,
-     CapabilitiesController,
-     PresetPermissionsController,
-+    FixtureOrdersController,
-     MembersController,
-     MemberKeyController,
-     RoleDefinitionsController,
+diff --git a/apps/api/src/product/modules.ts b/apps/api/src/product/modules.ts
+index c3bd20f711c1ee071aaeecc44a5b39617eb74011..5e4a7877dfc9367d28a14f7cffbc8c04480465ea 100644
+--- a/apps/api/src/product/modules.ts
++++ b/apps/api/src/product/modules.ts
+@@ -1,7 +1,12 @@
+-import type { ModuleMetadata } from '@nestjs/common'
++import { Module, type ModuleMetadata } from '@nestjs/common'
++
++import { FixtureOrdersController } from '../core/organizations/fixture-orders.controller.js'
++
++@Module({ controllers: [FixtureOrdersController] })
++class FixtureOrdersModule {}
+ 
+ type Imports = NonNullable<ModuleMetadata['imports']>
+ 
+-export const productWebImports: Imports = []
++export const productWebImports: Imports = [FixtureOrdersModule]
+ 
+ /** Create worker-only dynamic imports here, once per worker or combined root. */
 diff --git a/apps/api/test/fixture-order-access.e2e-spec.ts b/apps/api/test/fixture-order-access.e2e-spec.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..f3a7b807e93e0d24532b5dafa66b7d1191e58cc2
@@ -1111,19 +1110,26 @@ index 0000000000000000000000000000000000000000..5795debc8f0e49aca1635ee4e94b40c2
 +      .set('Authorization', `Bearer ${staff.token}`).expect(400)
 +  })
 +})
-diff --git a/apps/api/test/openapi.e2e-spec.ts b/apps/api/test/openapi.e2e-spec.ts
-index d8e1e8b4f8e7301965aa653f3446b3444f4ba9e0..50263ef576dae2a30fa356c033fbd2694eb5ee23 100644
---- a/apps/api/test/openapi.e2e-spec.ts
-+++ b/apps/api/test/openapi.e2e-spec.ts
-@@ -44,6 +44,8 @@ interface Expected {
- // Paths carry no global prefix here — `setupE2ETest` does not call
- // `setGlobalPrefix('api/v1')`, matching how the document is scanned.
- const EXPECTED: Record<string, Expected> = {
-+  'get /organizations/{orgId}/fixture-orders': { status: '200', kind: 'json' },
-+  'patch /organizations/{orgId}/fixture-orders/{id}': { status: '200', kind: 'json' },
-   // auth
-   'post /auth/register': { status: '201', kind: 'json' },
-   'post /auth/login': { status: ['200', '202'], kind: 'json' },
+diff --git a/apps/api/test/product/openapi.ts b/apps/api/test/product/openapi.ts
+index 246f0f9329c3c833efdf49bee586944e2ee71d1d..bf949e44612be57adc75364d2a67710654ac965c 100644
+--- a/apps/api/test/product/openapi.ts
++++ b/apps/api/test/product/openapi.ts
+@@ -3,5 +3,14 @@
+ import type { ProductOperation } from '../openapi-inventory'
+ 
+-export const productOperations: readonly ProductOperation[] = []
++export const productOperations: readonly ProductOperation[] = [
++  {
++    key: 'get /organizations/{orgId}/fixture-orders',
++    status: '200', kind: 'json', security: [{ apiKeyBearer: [] }, { bearer: [] }],
++  },
++  {
++    key: 'patch /organizations/{orgId}/fixture-orders/{id}',
++    status: '200', kind: 'json', security: [{ apiKeyBearer: [] }, { bearer: [] }],
++  },
++]
+ export const productUploads: readonly string[] = []
+ export const productChecks: readonly { title: string; verify(document: OpenAPIObject): void }[] = []
 diff --git a/apps/web/src/entities/organization-context/model/context-fixture.ts b/apps/web/src/entities/organization-context/model/context-fixture.ts
 index 6e1fa06104763d6f3c2d3016770dbd502dc584e9..681d9b4a3f66a4fb7a72bd72f92629304a9a53a6 100644
 --- a/apps/web/src/entities/organization-context/model/context-fixture.ts
@@ -1236,18 +1242,13 @@ index 0000000000000000000000000000000000000000..fdbda7ff3c67187b4d4e7522ccdf5f66
 +  note: z.string().nullable().optional(),
 +})
 +export type FixtureOrderUpdate = z.infer<typeof fixtureOrderUpdateSchema>
-diff --git a/packages/shared/src/schemas/index.ts b/packages/shared/src/schemas/index.ts
-index 5e4dbec80130417b13ab10ffe7a54a7ce8cf37b0..fcc5100aae27c018251966904ae040f0ceca57f4 100644
---- a/packages/shared/src/schemas/index.ts
-+++ b/packages/shared/src/schemas/index.ts
-@@ -64,6 +64,7 @@ export {
- } from './auth'
- 
- // Organization schemas
+diff --git a/packages/shared/src/schemas/product.ts b/packages/shared/src/schemas/product.ts
+index 336ce12bb9106afdf843063ee67c0c1970f70d37..456c777fb7fb1029c608e3992c7e88aa26eda661 100644
+--- a/packages/shared/src/schemas/product.ts
++++ b/packages/shared/src/schemas/product.ts
+@@ -1 +1 @@
+-export {}
 +export { fixtureOrderUpdateSchema, type FixtureOrderUpdate } from './fixture-order'
- export {
-   type ActorAffordances,
-   actorAffordancesSchema,
 diff --git a/packages/shared/src/schemas/organization.ts b/packages/shared/src/schemas/organization.ts
 index 419811fea71ce012eff8250b6de36a8397bbb899..609dffce72a5a61584006ee7de11451c3b1bdcce 100644
 --- a/packages/shared/src/schemas/organization.ts

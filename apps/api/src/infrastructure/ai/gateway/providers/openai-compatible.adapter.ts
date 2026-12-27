@@ -65,6 +65,12 @@ export class OpenAICompatibleAdapter extends AbstractAiSdkAdapter {
       name: type.toLowerCase(),
       baseURL,
       fetch: this.fetchImpl,
+      // OpenAI reasoning models can reject max_tokens. Keep the cap, including reasoning.
+      transformRequestBody: (body: Record<string, unknown>) => {
+        if (type !== AiProviderType.OPENAI || body.max_tokens === undefined) return body
+        const { max_tokens: limit, ...rest } = body
+        return { ...rest, max_completion_tokens: limit }
+      },
       // Send real provider-side structured output (`response_format.type: 'json_schema'`) instead
       // of degrading to `json_object` + local validation, but only when the catalog model declares
       // the capability — a model marked otherwise must not claim schema-enforced output.
