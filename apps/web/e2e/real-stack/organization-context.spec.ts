@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import { SERVED_LOCALES } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
@@ -7,6 +9,7 @@ import { observeContextReads, saveContextDiagnostics } from '../support/context-
 import { activeTarget, guardedExec, guardedSql } from '../support/managed-target.mjs'
 import { resetBrowserProbeDomainBudget } from '../support/mfa-domain-fixture.mjs'
 import { prepareAdminOrganization } from '../support/organization-account'
+import { preparePasswordAccount } from '../support/password-account'
 
 import { directApi, proveOwnedRefresh } from './credential-containment.helpers'
 import {
@@ -129,18 +132,46 @@ test('organization foundation: ordered lifecycle, targets, session fence and res
     namespace
   )
 
+  // Keep a real administrator when the original actor loses all authority in Alpha.
+  const remaining = await preparePasswordAccount(uniqueEmail('remaining-admin'), TEST_PASSWORD)
+  const added = guardedSql(
+    `WITH member AS (
+       INSERT INTO core.org_members (id,"userId","organizationId")
+       VALUES (:'member',:'user',:'org') RETURNING id
+     ), granted AS (
+       INSERT INTO core.member_roles (id,"memberId","roleId")
+       SELECT :'grant',member.id,r.id FROM member CROSS JOIN core.roles r
+       WHERE r.name='ADMIN' AND r."isSystem" AND r."organizationId" IS NULL RETURNING id
+     ) UPDATE core.organizations SET "aclVersion"="aclVersion"+1
+       WHERE id=:'org' AND (SELECT count(*) FROM granted)=1 RETURNING "aclVersion";`,
+    { user: remaining, org: first.id, member: randomUUID(), grant: randomUUID() }
+  )
+  const version = Number(added.trim().split('\n')[0])
+  expect(version).toBeGreaterThan(0)
   // Current authority changes without replacing this actor's session or selected URL.
-  guardedSql(
+  const roleRemoval = guardedSql(
     `DELETE FROM core.member_roles WHERE "memberId" IN (SELECT id FROM core.org_members WHERE "userId"=:'actor' AND "organizationId"=:'org'); UPDATE core.organizations SET "aclVersion"="aclVersion"+1 WHERE id=:'org';`,
     { actor: actor.id, org: first.id }
   )
   await page.getByRole('button', { name: ui.text('refresh'), exact: true }).click()
+  expect(roleRemoval).toContain('DELETE 1')
   await expect(page.getByText(ui.text('notPermitted'), { exact: true })).toBeVisible()
-  guardedSql(
+  const membershipRemoval = guardedSql(
     `DELETE FROM core.org_members WHERE "userId"=:'actor' AND "organizationId"=:'org'; UPDATE core.organizations SET "aclVersion"="aclVersion"+1 WHERE id=:'org';`,
     { actor: actor.id, org: first.id }
   )
   await page.getByRole('button', { name: ui.text('refresh'), exact: true }).click()
+  expect(membershipRemoval).toContain('DELETE 1')
+  expect(
+    Number(
+      guardedSql(`SELECT "aclVersion" FROM core.organizations WHERE id=:'org';`, {
+        org: first.id,
+      }).trim()
+    )
+  ).toBe(version + 2)
+  const stillAdmitted = await context.request.get(new URL('/api/auth/me', adminOrigin).href)
+  expect(stillAdmitted.status()).toBe(200)
+  expect((await stillAdmitted.json()).user.id).toBe(actor.id)
   await expect(page.getByText(ui.adminText('unavailableTitle'), { exact: true })).toBeVisible()
   expect(new URL(page.url()).pathname).toBe(ui.path(`/${first.id}`))
   await expect(page.getByText('Company Alpha', { exact: true })).toHaveCount(0)

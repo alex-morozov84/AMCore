@@ -186,7 +186,7 @@ and [the catalogue example](docs/frontend/shared-ui-and-shadcn.md#try-the-catalo
 
 For file selection, camera access and upload examples, see [Choose files and take photos](docs/frontend/photo-attachments.md).
 
-For inherited browser scenarios, see [Write a browser test for the product settings](docs/frontend/testing.md#write-a-browser-test-for-the-product-settings).
+For inherited browser scenarios, check the actor, action and expected state against product requirements. See [Write a browser test for the product settings](docs/frontend/testing.md#write-a-browser-test-for-the-product-settings).
 
 On a clean checkout, build the shared package before running Storybook's browser
 test runner directly: `pnpm --filter @amcore/shared build`. The CI `storybook`

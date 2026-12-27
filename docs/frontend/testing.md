@@ -179,6 +179,46 @@ seven days; inspect retries separately from clean passes. The unchanged mandator
 During a [release update](../operations/updating-a-fork.md#check-for-losses-during-an-update), check group membership and skip reasons before building.
 When you split a mandatory case, follow [the fork replacement procedure](../operations/ci-security.md#replace-a-mandatory-browser-case-in-a-fork).
 
+For the ordinary stand, record three approved outcomes in
+`apps/web/e2e/support/product-expectations.ts`. Review them against the product
+requirements before resolving a merge. Never select a passing expectation from
+a policy response, a visible button or the implementation. Keep the
+[API build requirements](../product-admin/placement-and-sessions.md#set-product-access)
+separate. A configurable action can be disabled for a particular deployment.
+Special fixture profiles keep their own expectations.
+
+1. Set `publicSignup` for the site's public form. When open, register through
+   the form and check 201, logout and return. When closed, check the closed
+   notice and refusal at browser preparation before credentials are sent.
+   Separately verify a direct registration request with a fresh address returns
+   403 `PUBLIC_SIGNUP_DISABLED` and creates no account. Sign in with an existing
+   account and exercise invited registration separately.
+2. Set `selfServiceCreation` independently. When open, keep the conflict,
+   cancellation and lost-reply journeys in each served language. When closed,
+   use an admitted actor with a valid session binding. Check 403
+   `ORGANIZATION_CREATION_DISABLED` and unchanged organizations, operation
+   results and memberships. Use prepared organizations to test selection.
+3. Set `colleagueCanUseAdmin` in `product-expectations.ts`. It applies to the
+   second ADMIN in `product-admin-adoption.spec.ts`. On a restricted host implement
+   `prepareStaffAccess` for test accounts. `ensureAdministrationSession` already
+   calls it before host login. Do not prepare the same grant twice.
+   Keep the grant independent of the membership under test. Clean up owned data
+   on failure too. Never grant access just to get past a denial. Check denied
+   login separately. If the colleague lacks panel access, issue the key through
+   the API as that colleague with the `read:Organization` scope. Use the issued
+   key to call `GET /api/v1/organizations/{id}` and expect 200. Remove the
+   colleague through the UI. Repeat the same GET with the same key and expect 401. Keep UI issuance by an admitted ADMIN creating their own key in
+   `own-api-keys.spec.ts`.
+
+After each successful one-time disclosure, reload and find the created row
+for the expected organization. Check that the secret
+is absent from HTML and live field values. Report only boolean results. Keep
+credentials out of errors, traces, video and screenshots.
+
+Record each lost guarantee and its tested successor when changing these choices.
+Run the selected cases and compare actual actions and state. A prepared login
+cannot prove registration. An API-issued key cannot prove UI disclosure.
+
 Prepare a test account on the owned E2E stand when account creation is outside
 the scenario. Sign in through the product form. Keep separate browser scenarios
 for any registration and invitation paths the product supports.

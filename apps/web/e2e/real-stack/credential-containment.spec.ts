@@ -1,7 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
-import { isProductHome, productPath } from '../shared/product-settings'
+import { isProductHome, messages, productPath } from '../shared/product-settings'
 import { prepareAdminOrganization } from '../support/organization-account'
+import { preparePasswordAccount } from '../support/password-account'
+import { publicSignup } from '../support/product-expectations'
 
 import { directApi, proveOwnedRefresh, rawWebRequest } from './credential-containment.helpers'
 import { loginViaUi, registerViaUi, signOutViaUi, TEST_PASSWORD, uniqueEmail } from './helpers'
@@ -84,25 +86,56 @@ test('raw dot and malformed encoding cannot bypass the boundary', async ({ baseU
   }
 })
 
-test('user-only auth, authenticated denial, internal refresh and direct org API survive', async ({
-  browser,
-  baseURL,
-}) => {
+async function registerAndSignOut(page: Page, email: string) {
+  const pendingRegistration = page.waitForResponse(
+    (r) => r.url().endsWith('/api/auth/register') && r.request().method() === 'POST'
+  )
+  await registerViaUi(page, email, { name: 'Credential fixture' })
+  const registration = await pendingRegistration
+  expect(registration.status()).toBe(201)
+  const registered = await safeJson(registration)
+  await expect(page).toHaveURL(isProductHome)
+  await signOutViaUi(page)
+  await expect(page).toHaveURL((url) => url.pathname === productPath('/login'))
+  return (registered.user as { id: string }).id
+}
+
+const title = publicSignup
+  ? 'user-only auth, authenticated denial, internal refresh and direct org API survive'
+  : 'closed signup refuses browser preparation and preserves existing login, refresh and direct org API'
+const details = publicSignup
+  ? {}
+  : { annotation: { type: 'case-id', description: 'closed-signup-containment' } }
+test(title, details, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('Credential test requires configured web baseURL')
   const context = await browser.newContext({ baseURL })
   const email = uniqueEmail('credential-containment')
   try {
     const page = await context.newPage()
-    const pendingRegistration = page.waitForResponse(
-      (r) => r.url().endsWith('/api/auth/register') && r.request().method() === 'POST'
-    )
-    await registerViaUi(page, email, { name: 'Credential fixture' })
-    const registration = await pendingRegistration
-    expect(registration.status()).toBe(201)
-    const registered = await safeJson(registration)
-    await expect(page).toHaveURL(isProductHome)
-    await signOutViaUi(page)
-    await expect(page).toHaveURL((url) => url.pathname === productPath('/login'))
+    if (!publicSignup) {
+      await page.goto(productPath('/register'))
+      await expect(
+        page.getByRole('status').filter({ hasText: messages.auth.publicSignupClosed })
+      ).toBeVisible()
+      await expect(
+        page.getByRole('button', { name: messages.auth.register, exact: true })
+      ).toHaveCount(0)
+      const refused = await context.request.post('/api/auth/browser-context', {
+        headers: { origin: baseURL },
+        maxRedirects: 0,
+        data: { intent: 'register' },
+      })
+      expect(refused.status()).toBe(403)
+      expect((await safeJson(refused)).errorCode).toBe('PUBLIC_SIGNUP_DISABLED')
+      expect((await context.cookies()).some((c) => c.name === 'amcore_session')).toBe(false)
+      expect((await context.request.get('/api/auth/me')).status()).toBe(401)
+      await page.goto(productPath('/login'))
+      await expect(page.getByLabel(messages.auth.password, { exact: true })).toBeVisible()
+      await expect(page.locator('a[href$="/register"]')).toHaveCount(0)
+    }
+    const expectedId = publicSignup
+      ? await registerAndSignOut(page, email)
+      : await preparePasswordAccount(email, TEST_PASSWORD, { emailVerified: true })
     const pendingLogin = page.waitForResponse(
       (r) => r.url().endsWith('/api/auth/login') && r.request().method() === 'POST'
     )
@@ -110,7 +143,7 @@ test('user-only auth, authenticated denial, internal refresh and direct org API 
     const login = await pendingLogin
     expect(login.status()).toBe(200)
     const { user } = (await safeJson(login)) as { user: { id: string; email: string } }
-    expect((registered.user as { id: string }).id).toBe(user.id)
+    expect(user.id).toBe(expectedId)
     await expect(page).toHaveURL(isProductHome)
     await page.close() // No background browser requests during the owned vault CAS.
     const cookie = (await context.cookies()).find(
