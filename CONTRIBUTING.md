@@ -136,6 +136,8 @@ Email retains Vitest. `test:watch` and `test:cov` apply to API unit tests.
 
 API E2E tests provision their own Postgres/Redis and test JWT secret; no local
 `.env` preparation is required. See [API Testcontainers](docs/operations/local-stands.md#api-testcontainers).
+Use the [API test guide](docs/backend/architecture-and-conventions.md#tests) to prepare data,
+exercise open actions and verify product restrictions independently.
 
 Prepare each fresh checkout with `pnpm install --frozen-lockfile`, then
 `node scripts/api-e2e-ci.mjs --prepare`. The launcher refuses stale prerequisites.

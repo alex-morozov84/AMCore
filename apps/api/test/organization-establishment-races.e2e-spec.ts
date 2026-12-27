@@ -22,6 +22,7 @@ import {
   setupE2ETest,
   teardownE2ETest,
 } from './helpers'
+import { withOpenAction } from './open-action.fixture.js'
 import { seedDomainOperatorSession } from './operator-auth.fixture.js'
 
 describe('Organization establishment serialization (e2e)', () => {
@@ -96,24 +97,42 @@ describe('Organization establishment serialization (e2e)', () => {
     }
   })
 
-  it('setup winning first fences a later ordinary insert until commit, without claiming permanent singleton policy', async () => {
-    const barrier = setupTableBarrier(context.prisma)
-    const first = new OrganizationSetupOperations(barrier.db, false).bootstrap(intent())
+  // Both operations must still be pending when PostgreSQL reports the waiter.
+  async function overlap<T>(
+    barrier: ReturnType<typeof creationTableBarrier>,
+    first: Promise<T>,
+    startSecond: () => ReturnType<OrganizationCreationService['create']>
+  ) {
+    let second: ReturnType<typeof startSecond> | undefined
+    let waiter: Promise<void> | undefined
+    const tooSoon = (): never => {
+      throw new Error('Operation completed before the expected lock wait')
+    }
     try {
-      await barrier.acquired
-      const ordinary = context.app
-        .get(OrganizationCreationService)
-        .create(userId, { name: 'Later', slug: 'later' }, randomUUID())
-      await waitForDatabaseWaiter(context.prisma)
-      barrier.release()
-      await first
-      await ordinary
-      expect(await context.prisma.organizationBootstrapResult.count()).toBe(1)
-      expect(await context.prisma.organization.count()).toBe(2)
+      const firstDone = first.then(tooSoon)
+      await Promise.race([barrier.acquired, firstDone])
+      second = startSecond()
+      waiter = waitForDatabaseWaiter(context.prisma)
+      await Promise.race([waiter, firstDone, second.then(tooSoon)])
     } finally {
       barrier.release()
-      await first.catch(() => undefined)
+      await Promise.allSettled([first, second, waiter])
     }
+    return { result: await first, second }
+  }
+
+  it('setup winning first fences a later ordinary insert until commit, without claiming permanent singleton policy', async () => {
+    const barrier = setupTableBarrier(context.prisma)
+    const { second } = await withOpenAction(context.app, 'ORG_SELF_SERVICE_CREATION_ENABLED', () =>
+      overlap(barrier, new OrganizationSetupOperations(barrier.db, false).bootstrap(intent()), () =>
+        context.app
+          .get(OrganizationCreationService)
+          .create(userId, { name: 'Later', slug: 'later' }, randomUUID())
+      )
+    )
+    await second
+    expect(await context.prisma.organizationBootstrapResult.count()).toBe(1)
+    expect(await context.prisma.organization.count()).toBe(2)
   })
 
   it('completion winning first closes queued account preparation without creating a user', async () => {
@@ -334,36 +353,33 @@ describe('Organization establishment serialization (e2e)', () => {
       )
       const id = randomUUID()
       const input = { name: 'Self service', slug: 'self-service' }
-      const first = service.create(userId, input, id)
-      try {
-        await barrier.acquired
-        const second = context.app
-          .get(OrganizationCreationService)
-          .create(userId, changed ? { name: 'Different', slug: 'different' } : input, id)
-          .then(
-            (value) => ({ value }),
-            (error) => ({ error })
+      const { result: created, second } = await withOpenAction(
+        context.app,
+        'ORG_SELF_SERVICE_CREATION_ENABLED',
+        () =>
+          overlap(barrier, service.create(userId, input, id), () =>
+            context.app
+              .get(OrganizationCreationService)
+              .create(userId, changed ? { name: 'Different', slug: 'different' } : input, id)
           )
-        await waitForDatabaseWaiter(context.prisma)
-        barrier.release()
-        const created = await first
-        expect(await second).toMatchObject(
-          changed
-            ? { error: { errorCode: 'ORGANIZATION_CREATION_INTENT_MISMATCH' } }
-            : { value: { id: created.id } }
-        )
-        expect(await context.prisma.organization.count()).toBe(1)
-        expect(await context.prisma.organizationCreationResult.count()).toBe(1)
-        expect(await context.prisma.orgMember.count()).toBe(1)
-        expect(
-          await context.prisma.auditLog.count({
-            where: { action: 'org.created', organizationId: created.id },
-          })
-        ).toBe(1)
-      } finally {
-        barrier.release()
-        await first.catch(() => undefined)
-      }
+      )
+      const outcome = await second.then(
+        (value) => ({ value }),
+        (error) => ({ error })
+      )
+      expect(outcome).toMatchObject(
+        changed
+          ? { error: { errorCode: 'ORGANIZATION_CREATION_INTENT_MISMATCH' } }
+          : { value: { id: created.id } }
+      )
+      expect(await context.prisma.organization.count()).toBe(1)
+      expect(await context.prisma.organizationCreationResult.count()).toBe(1)
+      expect(await context.prisma.orgMember.count()).toBe(1)
+      expect(
+        await context.prisma.auditLog.count({
+          where: { action: 'org.created', organizationId: created.id },
+        })
+      ).toBe(1)
     }
   )
 
@@ -373,10 +389,21 @@ describe('Organization establishment serialization (e2e)', () => {
     })
     const id = randomUUID()
     const service = context.app.get(OrganizationCreationService)
-    const created = await Promise.all([
-      service.create(userId, { name: 'First', slug: 'first' }, id),
-      service.create(other.id, { name: 'Second', slug: 'second' }, id),
-    ])
+    const created = await withOpenAction(
+      context.app,
+      'ORG_SELF_SERVICE_CREATION_ENABLED',
+      async () => {
+        const pending = [
+          service.create(userId, { name: 'First', slug: 'first' }, id),
+          service.create(other.id, { name: 'Second', slug: 'second' }, id),
+        ]
+        try {
+          return await Promise.all(pending)
+        } finally {
+          await Promise.allSettled(pending)
+        }
+      }
+    )
     expect(created[0]!.id).not.toBe(created[1]!.id)
     expect(await service.result(userId, id)).toMatchObject({ organizationId: created[0]!.id })
     expect(await service.result(other.id, id)).toMatchObject({ organizationId: created[1]!.id })

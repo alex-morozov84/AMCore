@@ -32,6 +32,8 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- Shared API tests now support products that disable public signup or organization creation. [Test guidance](docs/backend/architecture-and-conventions.md#tests) explains how to verify each restriction.
+
 - OpenAI requests now use `max_completion_tokens` for the configured output limit, including reasoning tokens. Other compatible providers keep `max_tokens`.
 
 - Direct links to Organizations and My API keys on a separate administration host keep the active menu item through hydration.

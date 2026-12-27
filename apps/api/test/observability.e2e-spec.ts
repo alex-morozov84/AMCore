@@ -6,16 +6,17 @@ import {
   cleanOrgData,
   type E2ETestContext,
   seedSystemRoles,
-  setupE2ETest,
   teardownE2ETest,
 } from './helpers'
+import { setupWithOpenSignup } from './open-signup.fixture.js'
+import { prepareOrganization } from './organization-fixture.js'
 
 describe('Observability metrics (e2e)', () => {
   let context: E2ETestContext
   let app: INestApplication
 
   beforeAll(async () => {
-    context = await setupE2ETest()
+    context = await setupWithOpenSignup()
     app = context.app
     await seedSystemRoles(context.prisma)
   }, 120000)
@@ -44,18 +45,14 @@ describe('Observability metrics (e2e)', () => {
       .get('/auth/me')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200)
-    const organization = await request(app.getHttpServer())
-      .post('/organizations')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({ name: 'Metrics org' })
-      .expect(201)
+    const organization = await prepareOrganization(app, accessToken, { name: 'Metrics org' })
     const scoped = await request(app.getHttpServer())
-      .post(`/organizations/${organization.body.id}/switch`)
+      .post(`/organizations/${organization.id}/switch`)
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200)
     for (let read = 0; read < 2; read++)
       await request(app.getHttpServer())
-        .get(`/organizations/${organization.body.id}`)
+        .get(`/organizations/${organization.id}`)
         .set('Authorization', `Bearer ${scoped.body.accessToken}`)
         .expect(200)
 
