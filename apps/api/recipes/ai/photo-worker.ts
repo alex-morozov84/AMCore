@@ -182,7 +182,8 @@ async function invoke(
       (year === null || (year !== undefined && year >= 1 && year <= 9999))
     return usable ? { usage: result.usage, draft: parsed.data } : { usage: result.usage }
   } catch (error) {
-    if (!admitted) throw new Error('analysis_not_admitted')
+    // Admission may have committed even if the caller lost the acknowledgement.
+    if (!admitted) throw new Error('analysis_admission_unconfirmed')
     const usage = providerReceipt(error)?.usage
     const hint = retryHint(error)
     return { usage, cooldown: hint && (hint.kind === 'relative' ? hint.seconds : -1) }

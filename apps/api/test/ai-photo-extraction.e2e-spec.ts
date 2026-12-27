@@ -358,6 +358,31 @@ describe('Private photos to a reviewed field (real gateway, isolated storage and
     expect(await db.aiUsageLedger.count()).toBe(1)
   })
 
+  it('never sends after losing the admission commit acknowledgement', async () => {
+    await db.$executeRaw`UPDATE photo_demo.account SET daily=1`
+    const target = await start()
+    const original = db.$transaction.bind(db)
+    const fault = jest.spyOn(db, '$transaction').mockImplementation(async (operation) => {
+      const result = await original(operation)
+      if ((await row(target)).state === 'sent') throw new Error('lost commit acknowledgement')
+      return result
+    })
+    try {
+      await expect(run(target)).rejects.toThrow('analysis_admission_unconfirmed')
+    } finally {
+      fault.mockRestore()
+    }
+    expect(await row(target)).toMatchObject({ state: 'sent', ledger: null })
+    expect(await start()).toEqual(target)
+    await run(target)
+    await db.$executeRaw`UPDATE photo_demo.analysis SET deadline=clock_timestamp()`
+    await expire(db)
+    expect(await row(target)).toMatchObject({ state: 'unknown', ledger: null })
+    await expect(start('another', 1)).rejects.toThrow()
+    await expect(run(await start('other', 0, ['b2'], 'b'))).rejects.toThrow()
+    expect(requests).toHaveLength(0)
+  })
+
   it('rolls back both writes, retries only settlement and tolerates a lost acknowledgement', async () => {
     const target = await start()
     const original = ledger.recordTx.bind(ledger)
