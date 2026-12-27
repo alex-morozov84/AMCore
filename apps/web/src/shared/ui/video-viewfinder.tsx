@@ -56,7 +56,8 @@ export function Viewfinder({
   const hd = long === 1280 && short === 720
   const uhd = long === 3840 && short === 2160
   const modes = state.phase === 'ready' ? state.modes : []
-  const next = modes[(modes.indexOf(uhd ? 2160 : fhd ? 1080 : hd ? 720 : 0) + 1) % modes.length]
+  const current = uhd ? 2160 : fhd ? 1080 : hd ? 720 : 0
+  const next = modes[(modes.indexOf(current) + 1) % modes.length]
   const zoom = state.phase === 'ready' && state.range ? state.zoom : undefined
   const fingers = useRef(new Map<number, { x: number; y: number }>())
   const pinch = useRef<{ distance: number; zoom: number } | null>(null)
@@ -123,7 +124,7 @@ export function Viewfinder({
               >
                 {time(state.seconds)} / {time(limit)}
               </span>
-            ) : !next || modes.length < 2 ? (
+            ) : !next || next === current ? (
               <span className="rounded-full bg-background/85 px-4 py-2 text-sm tabular-nums">
                 {format}
               </span>

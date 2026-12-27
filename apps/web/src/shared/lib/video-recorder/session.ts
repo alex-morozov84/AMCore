@@ -248,6 +248,7 @@ export function videoSession(
     )
       return
     const { width: w = 0, height: h = 0 } = track.getSettings()
+    if (!w || !h) return
     switching = true
     refusedMode = false
     flipFailed = false
@@ -256,7 +257,13 @@ export function videoSession(
     deadline = window.setTimeout(() => fail(), 8000)
     let accepted = false
     try {
-      accepted = await applyNative(track, height, preview, events.signal)
+      accepted = await applyNative(
+        track,
+        Math.round((height * 16) / 9),
+        height,
+        preview,
+        events.signal
+      )
     } catch {
       accepted = false
     }
@@ -265,7 +272,8 @@ export function videoSession(
       modes = modes.filter((n) => n !== height)
       if (!sameSize(track, w, h))
         try {
-          if (!(await applyNative(track, Math.min(w, h), preview, events.signal))) fail()
+          if (!(await applyNative(track, Math.max(w, h), Math.min(w, h), preview, events.signal)))
+            fail()
         } catch {
           fail()
         }

@@ -37,11 +37,11 @@ export function sameSize(track: MediaStreamTrack, width: number, height: number)
 
 export async function applyNative(
   track: MediaStreamTrack,
+  width: number,
   height: number,
   video: HTMLVideoElement | null,
   signal: AbortSignal
 ) {
-  const width = Math.round((height * 16) / 9)
   await track.applyConstraints({
     width: { exact: width },
     height: { exact: height },
