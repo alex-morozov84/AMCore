@@ -29,6 +29,9 @@ For photo lists or galleries, propose copies sized to the screen. Check whether
 the photos require a user session and follow [Show photos from private storage](../../../docs/media/private-photos.md)
 for private variants, per-attachment access and cleanup.
 
+For phone attachments, use [photo capture](../../../docs/frontend/photo-attachments.md) or
+[video selection and recording](../../../docs/frontend/video-attachments.md). Check the document permissions and the file fallback before promising in-page recording.
+
 ## Redesign or change interactions on an existing page or card
 
 Read [shared UI](../../../docs/frontend/shared-ui-and-shadcn.md),
