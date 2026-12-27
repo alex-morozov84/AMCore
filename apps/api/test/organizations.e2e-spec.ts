@@ -479,18 +479,14 @@ describe('Organizations (e2e)', () => {
    * membership.
    */
   describe('OA-03: api keys cannot operate outside their bound org', () => {
-    it('rejects POST /organizations with 401 (JWT-only — would otherwise let a scoped key spin up a new org with owner as admin)', async () => {
+    async function boundReader(name: string) {
       const token = await personalToken('owner@example.com')
       const orgRes = await prepareOrganization(app, token, { name: 'Acme' })
 
       const keyRes = await request(app.getHttpServer())
         .post('/api-keys')
         .set('Authorization', `Bearer ${token}`)
-        .send({
-          name: 'Create attempt',
-          organizationId: orgRes.id,
-          scopes: ['read:Organization'],
-        })
+        .send({ name, organizationId: orgRes.id, scopes: ['read:Organization'] })
         .expect(201)
       const apiKey = keyRes.body.key as string
       const own = await request(app.getHttpServer())
@@ -498,6 +494,11 @@ describe('Organizations (e2e)', () => {
         .set('Authorization', `Bearer ${apiKey}`)
         .expect(200)
       expect(own.body.id).toBe(orgRes.id)
+      return apiKey
+    }
+
+    it('rejects POST /organizations with 401 (JWT-only — would otherwise let a scoped key spin up a new org with owner as admin)', async () => {
+      const apiKey = await boundReader('Create attempt')
 
       await request(app.getHttpServer())
         .post('/organizations')
@@ -507,24 +508,7 @@ describe('Organizations (e2e)', () => {
     })
 
     it('rejects GET /organizations with 401 (JWT-only — would otherwise leak the owner org-membership topology)', async () => {
-      const token = await personalToken('owner@example.com')
-      const orgRes = await prepareOrganization(app, token, { name: 'Acme' })
-
-      const keyRes = await request(app.getHttpServer())
-        .post('/api-keys')
-        .set('Authorization', `Bearer ${token}`)
-        .send({
-          name: 'List attempt',
-          organizationId: orgRes.id,
-          scopes: ['read:Organization'],
-        })
-        .expect(201)
-      const apiKey = keyRes.body.key as string
-      const own = await request(app.getHttpServer())
-        .get(`/organizations/${orgRes.id}`)
-        .set('Authorization', `Bearer ${apiKey}`)
-        .expect(200)
-      expect(own.body.id).toBe(orgRes.id)
+      const apiKey = await boundReader('List attempt')
 
       await request(app.getHttpServer())
         .get('/organizations')
@@ -924,6 +908,10 @@ describe('Organizations (e2e)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ name: 'Preset forbidden', organizationId: orgId, scopes: ['manage:TeamAccess'] })
         .expect(201)
+      await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${key.body.key}`)
+        .expect(200)
       await request(app.getHttpServer())
         .get(discovery)
         .set('Authorization', `Bearer ${key.body.key}`)
