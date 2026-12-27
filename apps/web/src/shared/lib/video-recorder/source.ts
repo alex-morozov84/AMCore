@@ -96,5 +96,11 @@ export async function acquireCamera(
   }
   if (signal.aborted) return stopTracks(acquired)
   cameras.rear = rear
-  return { stream: acquired, rear, flipFailed }
+  // Advance past a busy lens only on the next explicit button press.
+  const active = acquired.getVideoTracks()[0]?.getSettings().deviceId
+  const offset = rear.findIndex((lens) => lens.id === (preferred ?? active)) + 1
+  const nextRear = [...rear.slice(offset), ...rear.slice(0, offset)].find(
+    (lens) => lens.id !== active
+  )?.id
+  return { stream: acquired, rear, flipFailed, nextRear }
 }

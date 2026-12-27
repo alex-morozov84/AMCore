@@ -37,6 +37,7 @@ export type Capture =
       modes: number[]
       rear: Lens[]
       selected?: string
+      nextRear?: string
       front?: boolean
       flipFailed?: boolean
       health?: 'waitingFrames' | 'checking'
@@ -111,6 +112,7 @@ export function videoSession(
   }
 
   let rear: Lens[] = []
+  let nextRear: string | undefined
   let front = false
   let flipFailed = false
   let modes: number[] = []
@@ -133,6 +135,7 @@ export function videoSession(
       modes,
       rear,
       selected: settings.deviceId,
+      nextRear,
       switching,
       refused,
       health,
@@ -211,6 +214,7 @@ export function videoSession(
       if (signal.aborted) return stopTracks(result.stream)
       stream = result.stream
       rear = result.rear
+      nextRear = result.nextRear
       flipFailed = result.flipFailed
       if (document.hidden || !stream.getAudioTracks().length || !stream.getVideoTracks().length)
         return fail()

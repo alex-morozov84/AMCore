@@ -45,7 +45,9 @@ it('restores the previous source on failure but never retries denied access', as
     .mockRejectedValueOnce(new DOMException('busy', 'NotReadableError'))
     .mockResolvedValueOnce(device('2'))
   const cameras = { previous: '2' }
-  expect((await acquireCamera(cameras, signal, 'environment', '7'))?.flipFailed).toBe(true)
+  const restored = await acquireCamera(cameras, signal, 'environment', '7')
+  expect(restored).toMatchObject({ flipFailed: true, nextRear: '10' })
+  expect(getUserMedia).toHaveBeenCalledTimes(2)
   expect(getUserMedia.mock.calls[1]?.[0].video.deviceId.exact).toBe('2')
   getUserMedia.mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'))
   await expect(acquireCamera(cameras, signal, 'user')).rejects.toMatchObject({

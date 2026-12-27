@@ -159,19 +159,12 @@ export function Viewfinder({
               >
                 <Images className="size-6" aria-hidden />
               </Button>
-              {!state.front && state.rear.length > 1 && (
+              {!state.front && state.rear.length > 1 && state.nextRear && (
                 <Button
                   type="button"
                   variant="ghost"
                   aria-disabled={!!switching}
-                  onClick={() =>
-                    camera.selectRear(
-                      state.rear[
-                        (state.rear.findIndex((d) => d.id === state.selected) + 1) %
-                          state.rear.length
-                      ]!.id
-                    )
-                  }
+                  onClick={() => state.nextRear && camera.selectRear(state.nextRear)}
                   className="absolute top-[max(4rem,calc(env(safe-area-inset-top)+3.25rem))] left-1/2 h-11 -translate-x-1/2 rounded-full bg-background/85 px-4 text-foreground backdrop-blur-md hover:bg-background/90 landscape:top-1/2 landscape:left-[max(0.75rem,env(safe-area-inset-left))] landscape:size-12 landscape:translate-x-0 landscape:-translate-y-1/2 landscape:px-0 dark:hover:bg-background/90"
                 >
                   <Aperture aria-hidden className="size-5" />
