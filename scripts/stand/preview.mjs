@@ -17,12 +17,9 @@ import {
   organizationRolesFixture,
 } from './organization-roles-fixture.mjs'
 
-export async function preview(m, profile = 'default', use = 'preview', dispatch) {
-  if (
-    m.purpose !== 'preview' ||
-    (m.fixtureProfile ?? 'default') !== profile ||
-    (use === 'local' ? !dispatch : use !== 'preview')
-  )
+export async function preview(m, profile, dispatch) {
+  const use = dispatch ? 'local' : 'preview'
+  if (m.purpose !== 'preview' || (m.fixtureProfile ?? 'default') !== profile)
     throw new Error('Preview profile or purpose changed')
   try {
     await admitInvocation(m, use, dispatch)
@@ -264,6 +261,7 @@ async function standardPreview(m, profile) {
         await context.close()
       }
     }
+    await invocationTarget(m)
     m.state = 'preview-verified'
     await save(m)
     console.log(

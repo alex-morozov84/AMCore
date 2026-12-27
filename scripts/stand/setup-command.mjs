@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
 import { fixtureSql } from './local-sql.mjs'
-import { docker, inspect } from './docker.mjs'
+import { inspect } from './docker.mjs'
 import { setupInput, setupAccess } from './setup-access.mjs'
 import { owned } from './ownership.mjs'
 
@@ -62,7 +62,7 @@ export async function executeSetupCommand(m, input) {
     (m.mocked || !input.command || input.command === 'diagnostics' || 'to' in input)
   )
     throw new Error('Invalid product setup command')
-  const { verify, args: custom } = await setupAccess(m, input)
+  const { execute, args: custom } = await setupAccess(m, input)
   const source = m.purpose === 'preview' ? m.worktree : m.snapshot
   const schemas = () => createRequire(join(source, 'apps/api/package.json'))('@amcore/shared')
   let args
@@ -111,7 +111,6 @@ export async function executeSetupCommand(m, input) {
     candidates.push(container.Id)
   }
   if (candidates.length !== 1) throw new Error('Owned API identity unavailable')
-  await verify()
   if (input.command === 'diagnostics') {
     // Fixed subprocess probes exercise runner packaging, safe errors and natural resource closure.
     // No caller-supplied environment, command, endpoint or database is accepted.
@@ -121,9 +120,7 @@ export async function executeSetupCommand(m, input) {
       const invalid=run(['prepare-account','--password','<fake-probe-password>'],process.env);
       const unavailable=run(['status'],{...process.env,DATABASE_URL:'postgresql://fixture:fixture@127.0.0.1:1/unavailable'});
       process.stdout.write(JSON.stringify({invalid,unavailable}));`
-    return JSON.parse(
-      await docker(m, ['exec', '-i', candidates[0], 'node', '-e', program], { capture: true })
-    )
+    return JSON.parse(await execute(candidates[0], program))
   }
   // Capture only the existing bounded CLI JSON contract, including nonzero exits.
   // Never forward arbitrary subprocess stderr or a failed command's full output.
@@ -132,9 +129,7 @@ export async function executeSetupCommand(m, input) {
       {encoding:'utf8',timeout:20000,maxBuffer:16384});
     if(r.error||r.signal)throw new Error('fixture command unavailable');
     process.stdout.write(JSON.stringify({exit:r.status,output:JSON.parse(r.stdout)}));`
-  const output = await docker(m, ['exec', '-i', candidates[0], 'node', '-e', program, ...args], {
-    capture: true,
-  })
+  const output = await execute(candidates[0], program, { argv: args })
   if (Buffer.byteLength(output) > 16384) throw new Error('Invalid command output')
   const result = JSON.parse(output)
   if (result.exit !== 0) {

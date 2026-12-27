@@ -46,15 +46,19 @@ test('setup and mail require the same live target through admission and final in
         Image: stage === 'image' ? 'wrong' : 'pinned',
       }
     },
-    async docker(m, args) {
-      actions.push(args[2])
-      return JSON.stringify({ exit: 0, output: {}, text: '', html: '' })
+    async withDockerEngine(_, action) {
+      if (stage === 'engine') await owner('two')
+      return action(async (args) => {
+        actions.push(args[2])
+        if (stage === 'consumed') await owner('two')
+        return JSON.stringify({ exit: 0, output: {}, text: 'private message', html: '' })
+      })
     },
   }
   const modules = {
     './ownership.mjs':
       'export const {dataAdmission}=globalThis.setupTrial;export function owned(){}',
-    './docker.mjs': 'export const {docker,inspect}=globalThis.setupTrial',
+    './docker.mjs': 'export const {withDockerEngine,inspect}=globalThis.setupTrial',
     './product-setup.mjs': 'export const {productSetupRequest}=globalThis.setupTrial',
   }
   const hook = registerHooks({
@@ -87,19 +91,33 @@ test('setup and mail require the same live target through admission and final in
   await assert.rejects(consumeSetupMail(m, 'owner@e2e.amcore.test'), /refused/)
   await assert.rejects(executeSetupCommand(m, { command: 'bootstrap' }), /refused/)
   for (const action of [command, mail]) {
-    for (stage of ['admission', 'inspection', 'image']) {
+    for (stage of ['admission', 'inspection', 'engine', 'image']) {
       await owner('one')
-      await assert.rejects(action, stage === 'image' ? /image/ : /target changed/)
+      const hidden = action === mail && ['inspection', 'engine'].includes(stage)
+      const failure = hidden ? /Setup mail unavailable/ : /target changed/
+      await assert.rejects(action, stage === 'image' ? /image/ : failure)
       const after = JSON.parse(await readFile(file))
       assert.equal(after.token, stage === 'image' ? 'one' : 'two')
     }
-    await save({ ...m, attempt: randomUUID() })
-    const before = await readFile(dir + '/manifest.json')
-    await assert.rejects(action, /target changed/)
-    assert.deepEqual(await readFile(dir + '/manifest.json'), before)
-    await save(m)
+    for (const change of [
+      { attempt: randomUUID() },
+      { state: 'stopped' },
+      { watchExpected: true },
+    ]) {
+      await save({ ...m, ...change })
+      const before = await readFile(dir + '/manifest.json')
+      await assert.rejects(action, /target changed/)
+      assert.deepEqual(await readFile(dir + '/manifest.json'), before)
+      await save(m)
+    }
   }
+  assert.deepEqual(actions, ['api', 'mail-capture'])
+  stage = 'consumed'
+  await assert.rejects(mail, { message: 'Setup mail unavailable; no message body retained' })
+  assert.equal(JSON.parse(await readFile(file)).token, 'two')
+  assert.deepEqual(JSON.parse(await readFile(dir + '/manifest.json')), m)
+  assert.deepEqual(actions, ['api', 'mail-capture', 'mail-capture'])
   endInvocation(m)
   await assert.rejects(command, /admission/)
-  assert.deepEqual(actions, ['api', 'mail-capture'])
+  assert.equal(actions.length, 3)
 })

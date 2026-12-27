@@ -6,6 +6,8 @@ const fields = [
   'purpose',
   'fixtureProfile',
   'productStand',
+  'state',
+  'watchExpected',
   'settingsPolicy',
   'exercisedSettings',
   'mailCaptureKey',

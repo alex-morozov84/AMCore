@@ -39,13 +39,9 @@ function verifiedOwner(owner, id) {
 
 async function interrupted(id, owner, child) {
   const log = `Inspect ${directory(id)}/mobile-preview.log`
+  const sameOwner = (record) => isDeepStrictEqual(owner, record)
   const current = await readOwner(id)
-  if (
-    current &&
-    isDeepStrictEqual(owner, current) &&
-    owner.operation === 'mobile-preview' &&
-    owner.birth
-  ) {
+  if (owner?.operation === 'mobile-preview' && owner.birth && sameOwner(current)) {
     await leaseChildren(id)
     const m = await load(id).catch(missing)
     try {
@@ -54,7 +50,7 @@ async function interrupted(id, owner, child) {
       throw new Error(`Cannot confirm owner exit. Inspect status. ${log}`)
     }
     const last = await readOwner(id)
-    if (m?.mobilePreview?.token === owner.token && isDeepStrictEqual(last, owner))
+    if (m?.mobilePreview?.token === owner.token && sameOwner(last))
       throw new Error(
         `Stand interrupted. Inspect status and run pnpm stand recover --id ${id}. ${log}`
       )

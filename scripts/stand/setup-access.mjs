@@ -1,4 +1,5 @@
 import { cleanEnvironment, run } from './process.mjs'
+import { withDockerEngine } from './docker.mjs'
 import { dataAdmission } from './ownership.mjs'
 import { invocationTarget, invocationUse } from './invocation.mjs'
 import { targetProof } from './target-proof.mjs'
@@ -37,9 +38,7 @@ export async function setupAccess(m, request) {
   let args
   if (m.productStand) {
     const use = e2e ? 'e2e' : invocationUse(m)
-    if (
-      use === 'mail' ? !request.to || m.productStand.use !== 'preview' : use !== m.productStand.use
-    )
+    if (use === 'mail' ? !request.to : use !== m.productStand.use)
       throw new Error('Wrong product setup use')
     const { productSetupRequest } = await import('./product-setup.mjs')
     const decision = await productSetupRequest(m, use, request, fixtureSql)
@@ -49,5 +48,13 @@ export async function setupAccess(m, request) {
       args = decision
     }
   }
-  return { verify, args }
+  const execute = (id, program, { argv = [], input } = {}) =>
+    withDockerEngine(m, async (run) => {
+      await verify()
+      const command = ['exec', '-i', id, 'node', '-e', program, ...argv]
+      const result = await run(command, { capture: true, input })
+      await verify()
+      return result
+    })
+  return { execute, args }
 }

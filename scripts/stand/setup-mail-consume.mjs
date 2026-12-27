@@ -1,5 +1,5 @@
 import { owned } from './ownership.mjs'
-import { docker, inspect } from './docker.mjs'
+import { inspect } from './docker.mjs'
 import { setupAccess, setupInput } from './setup-access.mjs'
 import {
   assertOrganizationSetupFixture,
@@ -16,7 +16,7 @@ export async function consumeSetupMail(m, to) {
   )
     throw new Error('Setup mail fixture unavailable')
   to = to.toLowerCase()
-  const { verify } = await setupAccess(m, { to })
+  const { execute } = await setupAccess(m, { to })
   let collector
   for (const id of m.resources.container) {
     const container = await inspect(m, 'container', id)
@@ -36,12 +36,9 @@ export async function consumeSetupMail(m, to) {
       method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+v.key},body:JSON.stringify({to:v.to}),signal:AbortSignal.timeout(3000)});
       if(!r.ok)process.exit(3);const b=await r.text();if(Buffer.byteLength(b)>262144)process.exit(4);process.stdout.write(b);
     }catch{process.exit(5)}});`
-  await verify()
   try {
-    const result = await docker(m, ['exec', '-i', collector, 'node', '-e', program], {
-      capture: true,
-      input: JSON.stringify({ key: m.mailCaptureKey, to }),
-    })
+    const input = JSON.stringify({ key: m.mailCaptureKey, to })
+    const result = await execute(collector, program, { input })
     if (Buffer.byteLength(result) > 262144) throw new Error('oversize')
     const value = JSON.parse(result)
     if (typeof value.html !== 'string' || typeof value.text !== 'string') throw new Error('shape')

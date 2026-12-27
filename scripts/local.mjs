@@ -7,12 +7,7 @@ import { lease, load, root, stateRoot } from './stand/state.mjs'
 import { children, run as runProcess, setJournal, signalLeader } from './stand/process.mjs'
 import { docker, engine } from './stand/docker.mjs'
 import { labels } from './stand/config.mjs'
-import {
-  configuredTarget,
-  isProductStandId,
-  localDispatchId,
-  recoverLocalDispatch,
-} from './stand/local-dispatch.mjs'
+import * as dispatch from './stand/local-dispatch.mjs'
 import { localWatchStatus } from './stand/local-watch-status.mjs'
 import { consoleEdgeFiles } from './lib/console-edge.mjs'
 import { productAdminEdgeFiles } from './lib/product-admin-edge.mjs'
@@ -70,7 +65,7 @@ async function productStands() {
     throw error
   })
   const manifests = await Promise.all(
-    entries.filter(isProductStandId).map((id) =>
+    entries.filter(dispatch.isProductStandId).map((id) =>
       load(id).catch((error) => {
         if (error.code !== 'ENOENT') throw error
         return { id, state: 'unallocated' }
@@ -82,11 +77,11 @@ async function productStands() {
 
 const request = { use: 'local' }
 async function main(selected, expected) {
-  if (action === 'recover') return recoverLocalDispatch()
+  if (action === 'recover') return dispatch.recoverLocalDispatch()
   if (action === 'status') {
     const stands = await productStands()
     const current = await selection(request)
-      .then(configuredTarget)
+      .then(dispatch.configuredTarget)
       .catch(() => undefined)
     return reportStatus(stands, current?.id)
   }
@@ -94,7 +89,7 @@ async function main(selected, expected) {
     await confirmSelection(request, selected)
     await engine({ watch: true })
   }
-  const { release, token } = await lease(localDispatchId, action).catch((error) => {
+  const { release, token } = await lease(dispatch.localDispatchId, action).catch((error) => {
     throw new Error(
       `${error.message}. If Watch is running, stop it in its terminal. If interrupted, use pnpm local recover.`,
       { cause: error }
@@ -111,14 +106,14 @@ async function main(selected, expected) {
         }
       }
     })
-  setJournal(join(stateRoot, localDispatchId, 'lease', 'children.json'))
+  setJournal(join(stateRoot, dispatch.localDispatchId, 'lease', 'children.json'))
   let id
   try {
     const stands = await productStands()
     if (action === 'up') {
       consoleEdgeFiles(root)
       productAdminEdgeFiles(root)
-      const target = await configuredTarget(selected)
+      const target = await dispatch.configuredTarget(selected)
       if (!isDeepStrictEqual(expected, target))
         throw new Error('Local dataset changed while waiting')
       id = target.id
@@ -162,7 +157,8 @@ async function launch() {
     throw new Error('Usage: pnpm local [up|down|status|recover]')
   if (action !== 'up') return main()
   const selected = await selection(request)
-  const target = await configuredTarget(selected)
+  const target = await dispatch.configuredTarget(selected)
+  if (target.uuid) await confirmSelection(request, selected, await load(target.id))
   return withResources('local-up', () => main(selected, target))
 }
 launch().catch((error) => {

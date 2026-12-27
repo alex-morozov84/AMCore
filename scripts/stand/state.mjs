@@ -110,12 +110,9 @@ export async function lease(id, operation) {
     const owner = JSON.parse(await readFile(join(lock, 'owner.json'), 'utf8'))
     if (owner.token !== token || owner.pid !== process.pid) throw new Error('Stand lease changed')
   }
-  return {
-    token,
-    check,
-    release: async () => {
-      await check()
-      await rm(lock, { recursive: true })
-    },
+  async function release() {
+    await check()
+    await rm(lock, { recursive: true })
   }
+  return { token, check, release }
 }

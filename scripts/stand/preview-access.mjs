@@ -84,6 +84,8 @@ export async function selection({ use, profile, lane = 'real-stack', mobile, pol
     'product-admin': config.readProductAdminPlacement(root),
   }
   const access = config.readProductAccess(root)
+  if (recorded && !isDeepStrictEqual(access, config.readProductAccess(recorded.snapshot)))
+    throw new Error('Stand access changed. Use a fresh ID')
   const consoleEnabled = settings['admin-console'].mode !== 'disabled'
   const staff = settings['product-admin'].mode === 'host'
   const topology = staff || settings['admin-console'].mode === 'host' ? 'host' : 'path'
@@ -136,9 +138,6 @@ export async function selection({ use, profile, lane = 'real-stack', mobile, pol
 }
 
 export async function confirmSelection(request, selected, m) {
-  if (
-    !isDeepStrictEqual(selected, await selection(request, m)) ||
-    (m && !isDeepStrictEqual(selected.access, config.readProductAccess(m.snapshot)))
-  )
+  if (!isDeepStrictEqual(selected, await selection(request, m)))
     throw new Error('Stand selection or access settings changed. Start again')
 }

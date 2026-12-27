@@ -432,7 +432,7 @@ async function execute() {
           })
       }
       const dispatch = token && (() => assertLocalDispatch(id, token, selected))
-      await preview(m, m.fixtureProfile ?? 'default', request.use, dispatch)
+      await preview(m, selected.profile, dispatch)
       if (request.use === 'local') console.log(localSummary(m))
     } else if (watch) console.log(localSummary(m))
     else console.log(`Stand ${id}: ${m.origins.product}`)
@@ -522,9 +522,7 @@ async function launch() {
     original = await existingStand()
     if (original && productFixture) throw new Error('Product tests require a fresh stand ID')
     const use = token ? 'local' : action
-    const profile = productFixture
-      ? fixture
-      : value('--profile', original?.fixtureProfile ?? 'default')
+    const profile = fixture ?? value('--profile', original?.fixtureProfile ?? 'default')
     const policy = value('--settings-policy', original?.settingsPolicy)
     request = { use, profile, lane, mobile: mobileNames, policy }
     selected = await access.selection(request, original)
