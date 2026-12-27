@@ -12,6 +12,10 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Added
+
+- Forks can [attach a video or record a short clip](docs/frontend/video-attachments.md) with replaceable camera controls. Recording needs a dedicated HTTPS page. The starter still blocks camera and microphone access.
+
 ### Changed
 
 - Managed previews share the portal and enabled administration panels on one stand. [Wi-Fi previews](docs/operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi) support panel paths and separate hosts. Operator MFA remains required.

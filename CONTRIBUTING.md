@@ -181,6 +181,7 @@ When changing a screen or connecting data, check
 and [the catalogue example](docs/frontend/shared-ui-and-shadcn.md#try-the-catalogue).
 
 For file selection, camera access and upload examples, see [Choose files and take photos](docs/frontend/photo-attachments.md).
+For recording permissions, playback checks and file fallback, see [Attach a video from a phone](docs/frontend/video-attachments.md).
 
 For inherited browser scenarios, see [Write a browser test for the product settings](docs/frontend/testing.md#write-a-browser-test-for-the-product-settings).
 

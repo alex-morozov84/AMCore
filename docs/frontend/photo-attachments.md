@@ -4,6 +4,8 @@ Use [FilePicker](../../apps/web/src/shared/ui/file-picker.tsx) inside a Client C
 It returns a nonempty batch of files. Your form decides whether to keep them in a draft
 or send them immediately. The picker needs no account, profile or upload endpoint.
 
+For moving images see [Attach a video from a phone](video-attachments.md).
+
 ## Start with a draft
 
 This example uses the standard controls and the application's translatable labels.
@@ -181,7 +183,19 @@ reopen the profile after a refresh to verify the saved photo.
 | Galaxy S24 Ultra, Android 17, Chrome 158.0.8127.107 | Profile menu → existing photo opened the gallery. Take a photo requested the front camera and opened the rear one. Manual switching was available. | QR opened the preview. With preparation enabled the owner confirmed both paths, persistence after refresh and cancellation without losing the profile. No permission prompt appeared. Denial remains untested. |
 | Galaxy S24 Ultra, Android 17, Chrome 158.0.8127.107 | With JPEG, PNG and WebP, both the menu (`capture="user"`) and the separate button (`capture="environment"`) opened the rear camera.                | The user could switch to the front camera. Android Back from the menu's camera preserved the draft text. The test page confirmed the full URL including query and fragment.                                    |
 | Mac, Chromium 159.0.8154.6                          | Desktop file dialog and drop target                                                                                                                | PNG persisted after refresh via both paths. Dropping PDF into the avatar control failed as expected.                                                                                                           |
-| iPhone, Safari                                      | No physical run                                                                                                                                    | Unverified. Repeat these checks before claiming support for a particular menu.                                                                                                                                 |
+| iPhone 15, Safari (reported iOS 27.2.1)             | Library, camera and files with JPEG, PNG and WebP, with or without PDF and multiple selection. The same choices appeared for `image/*`.            | `capture="user"` opened the front camera. Switching worked both ways. The rear request opened the rear camera. Cancelling preserved the draft text.                                                            |
+
+On the iPhone, the avatar remained after a refresh. A second browser loaded the
+256 × 256 WebP derivative. In a separate draft, taking a photo kept the attached
+PDF. The received PDF matched the original. This check covered file transfer
+without testing a product's mixed-attachment storage. A system photo permission
+denial was not observed. Test it separately from rejecting a page's camera request.
+
+For paper documents, the iPhone JPEG went from 4032 × 3024 (2,932,024 bytes)
+to 1600 × 1200 (796,103 bytes). On a Galaxy S24 Ultra the JPEG went from
+4000 × 3000 (3,376,090 bytes) to 1600 × 1200 (409,158 bytes). Text remained
+legible in the inspected crops, with softer edges. Different subjects prevent
+ranking the cameras. Photograph paper in even light to avoid screen moiré.
 
 On the Galaxy, the tester preferred one button with a source menu. After taking
 a photo in the phone's camera app, the tester selected the same saved photo twice.
