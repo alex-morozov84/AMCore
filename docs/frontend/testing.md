@@ -203,11 +203,13 @@ Special fixture profiles keep their own expectations.
    `prepareStaffAccess` for test accounts. `ensureAdministrationSession` already
    calls it before host login. Do not prepare the same grant twice.
    Keep the grant independent of the membership under test. Clean up owned data
-   on failure too. Never grant access just to get past a denial. Check denied
-   login separately. If the colleague lacks panel access, issue the key through
-   the API as that colleague with the `read:Organization` scope. Use the issued
+   on failure too. Never grant access just to get past a denial.
+   If the second ADMIN lacks panel access, check that this ADMIN's panel login
+   returns 403 before removal and leaves no staff session. Issue the key through
+   the API as that ADMIN with the `read:Organization` scope. Use the issued
    key to call `GET /api/v1/organizations/{id}` and expect 200. Remove the
-   colleague through the UI. Repeat the same GET with the same key and expect 401. Keep UI issuance by an admitted ADMIN creating their own key in
+   colleague through the UI. Repeat the same GET with the same key and expect 401.
+   Keep UI issuance by an admitted ADMIN creating their own key in
    `own-api-keys.spec.ts`.
 
 After each successful one-time disclosure, reload and find the created row
