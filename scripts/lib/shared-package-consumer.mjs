@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 
 // Settings files bundled as JSON modules; the bundler emits their source without content.
-const SETTINGS_JSON = ['product-admin', 'locales', 'admin-console']
+const SETTINGS_JSON = ['product-admin', 'product-access', 'locales', 'admin-console']
 
 export function verifyConsumer(root, packageRoot, consumer, expectedValues) {
   const installed = join(consumer, 'node_modules/@amcore/shared')

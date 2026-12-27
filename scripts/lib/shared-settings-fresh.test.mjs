@@ -52,10 +52,8 @@ test('only an old PR base can lack both the product file and its export', async 
   const file = join(dir, 'packages/shared/src/config/product-access.json')
   const access = JSON.parse(readFileSync(file))
   assert.throws(() => assertCompiledAccess(dir, {}, true))
-  access.signup =
-    access.signup.mode === 'closed'
-      ? { mode: 'configurable' }
-      : { mode: 'closed', reason: 'invitation' }
+  const invitationOnly = { mode: 'closed', reason: 'invitation' }
+  access.signup = access.signup.mode === 'closed' ? { mode: 'configurable' } : invitationOnly
   writeFileSync(file, JSON.stringify(access))
   assert.match((await sharedSettingsProblems(dir)).join(), /product-access/)
   rmSync(file)
