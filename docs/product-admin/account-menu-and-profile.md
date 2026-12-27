@@ -18,7 +18,12 @@ block is built from a public headless operation, so a downstream can move, resty
 
 The header holds the locale switcher next to the account menu. Product administration
 places its website link in the sidebar footer. **Log out is in the account menu**: if you
-remove the menu, provide your own logout control (`useLogout` from `features/auth-logout`).
+remove the menu, use `useLogout` from `@/features/auth-logout`. Capture
+`const session = data?.contextSession` from `useCurrentUser()` at the click.
+Disable the control without that binding or while a request is pending.
+Pass the binding to `logout.mutate(session)`. A missing binding with an active
+session returns HTTP 400. For a product prompt, follow the `useRequestedLogout`
+call in `AccountMenu` and pass the same binding to the guard and mutation.
 
 ## The headless operation
 
@@ -63,7 +68,8 @@ Both menus use its name, email and action class. For a site-only identity,
 use a separate dashboard component with `useCurrentUser` and `useAvatarEditor`.
 Keep the trigger accessible, reserve its width and include `TimeMenu` in the dropdown.
 The starter supplies `account.settings` and `accountMfa.reloadSettings` in English
-and Russian. Add both keys to every extra core catalogue. Put product labels in the product catalogues.
+and Russian. Add both keys to every extra core catalogue, including disabled
+languages. Check catalogue parity. Put product labels in the product catalogues.
 Select missing client namespaces once at the owning server boundary.
 
 ### Upgrade a custom header
@@ -111,6 +117,9 @@ Keep forced sign-in, expired sessions, active MFA cancellation, staff and Consol
 outside the product prompt. Restore the product safeguard before rolling back.
 
 ### Place the time choice
+
+To move the existing control, render `TimeMenu` from `@/features/time-mode`
+inside a dropdown under the same `PortalTime` provider.
 
 For a settings page or sidebar, build your own radio group with `useTimeZone()`
 from `@/shared/lib/console-time-zone`. Read `mode` when `ready`. Disable changes
