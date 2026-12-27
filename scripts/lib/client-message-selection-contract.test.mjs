@@ -7,7 +7,9 @@ import { checkMessageSelections } from './client-message-selection-contract.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 const catalogue = new Set(
-  Object.keys(JSON.parse(readFileSync(`${root}/apps/web/messages/en.json`, 'utf8')))
+  ['en', 'product/en'].flatMap((name) =>
+    Object.keys(JSON.parse(readFileSync(`${root}/apps/web/messages/${name}.json`, 'utf8')))
+  )
 )
 const statement = "import { ClientMessages as Scope } from '@/i18n/client-message-boundary';"
 const check = (body) => checkMessageSelections(statement + body, 'example.tsx', catalogue)

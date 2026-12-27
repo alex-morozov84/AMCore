@@ -203,8 +203,9 @@ before rollout. Do not change API/worker role defaults to satisfy image checks.
   (`@ApiBearerAuth`, `@ApiSecurity('apiKeyBearer')` where ADR-034 allows API
   keys), success/error responses, params/queries, and multipart
   `@ApiConsumes`/`@ApiBody` as applicable. Keep
-  `apps/api/test/openapi.e2e-spec.ts` in sync: add new public handlers to the
-  success inventory and extend/adjust OpenAPI guardrails when changing security
+  `apps/api/test/openapi.e2e-spec.ts` in sync. Add product handlers to the
+  [product inventory](docs/backend/architecture-and-conventions.md#tests) and core handlers to the common list.
+  Update the OpenAPI checks when changing security
   schemes or upload request bodies. Do not treat Markdown docs as a substitute
   for `/docs`.
 - **Never cite a private `ai/<name>.md`-shaped path from public code or docs.**
@@ -386,9 +387,9 @@ before rollout. Do not change API/worker role defaults to satisfy image checks.
   the repository ships). Routes sit under `[locale]`; with several served locales every
   URL has an explicit prefix (`/en/...`, `/ru/...`), with one the URLs are bare. Never
   write a second hand-made locale list. Four rules an agent will otherwise break:
-  1. **Never inline user-facing text.** Add the key to `messages/en.json` (the
-     source of truth) and to **every** other catalogue. Keys are type-checked;
-     a catalogue mismatch fails a test.
+  1. **Never inline user-facing text.** Add product keys to `messages/product/en.json`
+     and core keys to `messages/en.json`. Translate each in every locale in the same directory.
+     Type checking catches unknown keys. Tests check [both catalogues](docs/frontend/i18n-and-errors.md#recipe-add-a-ui-string).
      Select new client namespaces through `ClientMessages` at the owning server
      composition. Add only namespaces absent from its parent. Raw client providers
      and `useMessages` belong only in the private boundary. Runtime catalogue imports

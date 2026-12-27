@@ -14,6 +14,9 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- Forks can keep HTTP and worker modules, shared exports, OpenAPI expectations and translations in [product files](docs/operations/updating-a-fork.md#preserve-product-registrations).
+  **Breaking for forks with extra languages.** Before building, add `apps/web/messages/product/<locale>.json` for each, even if disabled. Use `{}` for an empty file. Check catalogue parity.
+
 - Products can [require current staff access on a separate host and close signup or organization creation](docs/product-admin/placement-and-sessions.md#set-product-access). Starter defaults stay open. Check product restrictions during updates, including clean merges.
 
 - Managed previews share the portal and enabled administration panels on one stand. [Wi-Fi previews](docs/operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi) support panel paths and separate hosts. Operator MFA remains required.

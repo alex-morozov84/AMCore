@@ -95,15 +95,12 @@ Your own names and service contract will differ.
 
 3. **Add copy.** For a bilingual product the keys are required. Without them the page falls back to the registered `name`, a
    readable form of each fact key (`open tickets: 4`) and no line for the failure code. To
-   localize, add keys under `console.integrations` in `apps/web/messages/en.json` and in
-   every other catalogue (`apps/web/messages/ru.json` in the upstream layout):
-   `names.crm_sync`, `fact.open_tickets`, and `failureFor.crm_sync.<code>` for each failure
+   localize, add these keys under `console.integrations` in [the owning catalogues](../frontend/i18n-and-errors.md#recipe-add-a-ui-string).
+   Include `names.crm_sync`, `fact.open_tickets`, and `failureFor.crm_sync.<code>` for each failure
    code your reader returns (here `timeout`). `failureFor.<id>.<code>` is shown for your row
    only and wins over the shared `failure.<code>`, which every row uses; never change a shared
    `failure.<code>` text for your own meaning, because other rows show it too. Once you add a key to
-   one catalogue, add it to all of them: a mismatch fails a test. The catalogue is
-   nested JSON; the path below is relative to `apps/web` (the repository rule calls it
-   `messages/en.json`):
+   one language, translate it in all others. Use nested JSON.
 
    ```json
    {

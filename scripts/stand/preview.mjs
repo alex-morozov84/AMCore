@@ -56,7 +56,7 @@ export async function preview(m, profile = 'default') {
   if (!profiles.includes(profile)) throw new Error('Unknown fixture profile')
   const full = fullPreview(m, profile)
   await admitInvocation(m)
-  const labels = await previewLabels(m)
+  const labels = await previewLabels(m, profile)
   const require = createRequire(join(m.worktree, 'apps/web/package.json'))
   const { chromium, request } = require('@playwright/test')
   const { SERVED_LOCALES } = require('@amcore/shared')

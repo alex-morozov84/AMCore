@@ -7,7 +7,7 @@ import { resolveTrustedWebPeers } from '../../common/utils/trusted-web-peer.js'
 export const runtimeEnv = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // Process role (ADR-041): `web` serves HTTP + enqueues; `worker` runs BullMQ
-  // processors + cron with health-only HTTP; `all` is both (dev/single-node).
+  // processors + cron with HTTP for health and configured metrics. `all` combines both.
   // The bootstrap reads this raw to pick the root module; this validates it.
   PROCESS_ROLE: z.enum(['web', 'worker', 'all']).default('all'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(5002),

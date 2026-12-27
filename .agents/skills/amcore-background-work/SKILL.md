@@ -13,7 +13,7 @@ Read the current owners again when continuing after a relevant guide change.
 
 Identify the requested result, stable business identity and actual side effect.
 
-- For a timer such as nightly cleanup, read
+- For a timer such as nightly cleanup, check [worker module loading](../../../docs/backend/architecture-and-conventions.md#5-register-in-the-correct-process-role) and read
   [scheduled jobs](../../../docs/backend/scheduled-jobs.md). Register it once
   through the timer catalogue and report an explicit result. Add a queue only
   if the task separately needs queued work with its own handling contract.
