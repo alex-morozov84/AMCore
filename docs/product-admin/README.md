@@ -36,6 +36,8 @@ project choices before generating consumers.
 
 ## Connect the ready pages
 
+Decide [which actions to close and whether to require a staff grant](placement-and-sessions.md#set-product-access).
+
 Choose the public path alias or separate admin host with the
 [placement and sessions guide](placement-and-sessions.md). Path mode shares the
 website session; host mode isolates staff login. For Russian in a multi-locale build, login is

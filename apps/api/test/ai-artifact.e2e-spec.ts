@@ -7,6 +7,7 @@ import { AiModelRegistry } from '../src/infrastructure/ai/registry/ai-model-regi
 import { AiRunDispatchService } from '../src/infrastructure/ai/runs/ai-run-dispatch.service'
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import { closeManagedWorker } from './fixtures/background-work/close-managed-worker'
 import {
   cleanDatabase,
@@ -93,10 +94,7 @@ describe('AI multimodal artifact lifecycle (e2e)', () => {
   }
 
   async function registerHttp(email: string): Promise<{ token: string; userId: string }> {
-    const res = await request(server())
-      .post('/auth/register')
-      .send({ email, password: 'StrongP@ss123' })
-      .expect(201)
+    const res = await signInFixtureAccount(app, { email, password: 'StrongP@ss123' })
     return { token: res.body.accessToken as string, userId: res.body.user.id as string }
   }
 

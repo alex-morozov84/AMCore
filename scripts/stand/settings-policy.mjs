@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { productAdminE2ePlans } from '../product-admin-e2e-plan.mjs'
+import { assertCompiledAccess } from '../lib/shared-settings-fresh.mjs'
 
 export async function sourceSettings(root) {
   return Object.fromEntries(
@@ -33,7 +34,7 @@ export async function assertSettings(m) {
     throw new Error('Product execution must preserve source settings')
 }
 
-export async function assertCompiledSettings(m, configured = false, fixture) {
+export async function assertCompiledSettings(m, configured = false, fixture, prBase = false) {
   await assertSettings(m)
   const settings = m.exercisedSettings
   const source = await sourceSettings(m.worktree)
@@ -48,6 +49,7 @@ export async function assertCompiledSettings(m, configured = false, fixture) {
   assert.equal(shared.DEFAULT_LOCALE, settings.locales.default)
   assert.deepEqual(shared.ADMIN_CONSOLE_SETTINGS, settings['admin-console'])
   assert.deepEqual(shared.PRODUCT_ADMIN_CONFIG, settings['product-admin'])
+  assertCompiledAccess(m.snapshot, shared, prBase)
   if (configured) assertConfiguredTransport(m, settings)
 }
 

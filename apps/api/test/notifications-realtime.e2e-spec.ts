@@ -1,11 +1,11 @@
 import type { INestApplication } from '@nestjs/common'
 import type { NestFastifyApplication } from '@nestjs/platform-fastify'
-import request from 'supertest'
 
 import { NotificationsService } from '../src/core/notifications/notifications.service'
 import { NotificationRealtimePublisher } from '../src/core/notifications/realtime/notification-realtime.publisher'
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   type E2ETestContext,
@@ -26,10 +26,7 @@ import { SseClient } from './sse-client'
 
 async function registerUser(app: INestApplication): Promise<{ userId: string; token: string }> {
   const email = `rt-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`
-  const res = await request(app.getHttpServer())
-    .post('/auth/register')
-    .send({ email, password: 'StrongP@ss123' })
-    .expect(201)
+  const res = await signInFixtureAccount(app, { email, password: 'StrongP@ss123' })
   return { userId: res.body.user.id as string, token: res.body.accessToken as string }
 }
 

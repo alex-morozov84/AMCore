@@ -14,6 +14,8 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- Products can [require current staff access on a separate host and close signup or organization creation](docs/product-admin/placement-and-sessions.md#set-product-access). Starter defaults stay open. Check product restrictions during updates, including clean merges.
+
 - Managed previews share the portal and enabled administration panels on one stand. [Wi-Fi previews](docs/operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi) support panel paths and separate hosts. Operator MFA remains required.
 
 - [Account time](docs/operations-console/README.md#display-time-zone) defaults to device local time across the portal, administration and Console. Select UTC again if you used the old browser setting. Apply the user time mode migration before deploying the API, then deploy web. Retain the column on application rollback.

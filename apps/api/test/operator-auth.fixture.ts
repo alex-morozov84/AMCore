@@ -53,14 +53,10 @@ async function seedDomainEnrollment(
   return { user, account, factorVersion: factor.version }
 }
 
-/** Domain tests seed enrollment only; login, proof consumption and publication use real HTTP. */
-export async function loginDomainOperator(
-  context: E2ETestContext,
-  credentials: { email: string; password: string }
-): Promise<Response> {
+export async function prepareOperatorCode(context: E2ETestContext, email: string): Promise<string> {
   const userId = (
     await context.prisma.user.findUniqueOrThrow({
-      where: { emailCanonical: credentials.email.trim().toLowerCase() },
+      where: { emailCanonical: email.trim().toLowerCase() },
     })
   ).id
   const { user, account } = await seedDomainEnrollment(context, userId)
@@ -73,19 +69,21 @@ export async function loginDomainOperator(
       hash: backupCodeHash(user.id, account.codeGeneration, code),
     },
   })
+  return code
+}
+
+/** Domain tests seed enrollment only; login, proof consumption and publication use real HTTP. */
+export async function loginDomainOperator(
+  context: E2ETestContext,
+  credentials: { email: string; password: string }
+): Promise<Response> {
+  const code = await prepareOperatorCode(context, credentials.email)
   const http = (): ReturnType<typeof request> => request(context.app.getHttpServer())
   const started = await http().post('/auth/login').send(credentials).expect(202)
   expect(started.body).toMatchObject({ kind: 'mfa', state: 'verify_required' })
   const pending = (path: string): Test =>
     http().post(`/auth/mfa/${path}`).set('x-mfa-continuation', started.body.continuation)
-  await pending('verify')
-    .send({
-      purpose: 'login',
-      operationId: randomUUID(),
-      proof: { method: 'recovery_code', code },
-    })
-    .expect(200)
-    .expect(({ body }) => expect(body.outcome).toBe('verified'))
+  await verifyOperatorCode(pending('verify'), code)
   const operationId = randomUUID()
   const issued = await pending('complete')
     .send({ purpose: 'login', operationId, vaultBinding: null })
@@ -100,6 +98,17 @@ export async function loginDomainOperator(
     })
     .expect(200)
   return issued
+}
+
+export async function verifyOperatorCode(test: Test, code: string): Promise<void> {
+  await test
+    .send({
+      purpose: 'login',
+      operationId: randomUUID(),
+      proof: { method: 'recovery_code', code },
+    })
+    .expect(200)
+    .expect(({ body }) => expect(body.outcome).toBe('verified'))
 }
 
 /** Existing domain service fixtures seed explicit durable authority, never an auth bypass. */

@@ -7,6 +7,7 @@ import { OAuthProviderFactory } from '../src/core/auth/oauth/providers/oauth-pro
 import type { OAuthProvider } from '../src/core/auth/oauth/providers/oauth-provider.interface'
 import { PUBLIC_STEP_MS } from '../src/core/auth/stage/auth-stage.service'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -15,6 +16,7 @@ import {
   setupE2ETest,
   teardownE2ETest,
 } from './helpers'
+import { prepareOrganization } from './organization-fixture'
 
 // The whole application runs against a real Redis container. `docker pause` freezes the Redis
 // process: sockets stay open and no reply ever arrives, the stalled-dependency case. The
@@ -63,18 +65,12 @@ describe('Authentication while Redis is stalled and when it returns', () => {
     await cleanOrgData(c.prisma)
     await cleanDatabase(c.prisma, c.cache, c.throttlerStorage)
     token = (
-      await request(http())
-        .post('/auth/register')
-        .send({ email: 'outage-user@example.test', password: 'StrongP@ss123' })
-        .expect(201)
+      await signInFixtureAccount(c.app, {
+        email: 'outage-user@example.test',
+        password: 'StrongP@ss123',
+      })
     ).body.accessToken
-    orgId = (
-      await request(http())
-        .post('/organizations')
-        .auth(token, { type: 'bearer' })
-        .send({ name: 'Outage org' })
-        .expect(201)
-    ).body.id
+    orgId = (await prepareOrganization(c.app, token, { name: 'Outage org' })).id
     scoped = (
       await request(http())
         .post(`/organizations/${orgId}/switch`)

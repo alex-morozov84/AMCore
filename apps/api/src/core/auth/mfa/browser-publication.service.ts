@@ -98,7 +98,7 @@ export class BrowserPublicationService {
             family.publicationGeneration !== binding.generation
           )
             throw browserContextChanged()
-          const admission = new MfaAuthorityReader(tx).admitProjection(
+          const admission = await new MfaAuthorityReader(tx).admitProjection(
             projection,
             {
               sub: session.userId,

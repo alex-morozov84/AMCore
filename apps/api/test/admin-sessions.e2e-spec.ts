@@ -23,6 +23,7 @@ import {
 } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
 import { reauthenticateDomainOperator } from './operator-step-up.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 import { seedPasswordAccount } from './password-account.fixture.js'
 
 describe('Admin sessions (e2e)', () => {
@@ -257,15 +258,13 @@ describe('Admin sessions (e2e)', () => {
     it('regular USER and SUPER_ADMIN-owned API key cannot use any Session route', async () => {
       const user = await seedUserAndLogin('denied-user@example.com')
       const admin = await makeSuperAdmin('denied-key-owner@example.com')
-      const org = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${admin.token}`)
-        .send({ name: 'Session key denial fixture' })
-        .expect(201)
+      const org = await prepareOrganization(app, admin.token, {
+        name: 'Session key denial fixture',
+      })
       const key = await request(app.getHttpServer())
         .post('/api-keys')
         .set('Authorization', `Bearer ${admin.token}`)
-        .send({ name: 'Session denial key', organizationId: org.body.id, scopes: ['read:User'] })
+        .send({ name: 'Session denial key', organizationId: org.id, scopes: ['read:User'] })
         .expect(201)
       for (const [token, status] of [
         [user.token, 403],

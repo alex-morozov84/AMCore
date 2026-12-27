@@ -361,6 +361,8 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    ```
 
    Only if settings changed in A, rebuild shared there and run `node "$C/scripts/collect-browser-cases.mjs" "$D/projected.json" --pr-base` in A with a fresh output name.
+   Keep A's original [access settings](../product-admin/placement-and-sessions.md#set-product-access).
+   Only an older base may lack both `product-access.json` and its compiled export.
    Compare groups, files, IDs, statuses and skip reasons with the original. Explain changes caused by settings separately.
 
 3. **Before the full build**, run all three checks independently from `G` and save each result.
@@ -371,7 +373,12 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    (cd "$C" && node scripts/render-product-admin-edge.mjs --check)
    ```
 
-   The first command collects fresh lists under identical settings. Old lists with the same HEAD cannot establish coverage.
+   The first command collects fresh lists with matching languages and panel placement. Old lists with the same HEAD cannot establish coverage.
+   It also compares access with P independently of the merged tests. Losing a closed mode, a required file
+   or a customized staff file by restoring the base or release version is a violation (2).
+   Other edits to the staff file need review (1). Invalid inputs give 3. The highest code wins.
+   Check the actual grant query, its dependencies and the three expected modes against the owner's rules.
+   File comparison cannot prove equivalent behavior. Exercise both admission and denial after revocation.
    Exit 3 means the comparison failed. Repair the input or environment. Exit 2 requires correcting a violation.
    Stop on startup errors. Exit 1 with `Review` findings requires review. Accept only justified changes under team rules. Record the decision, owner, reason, behavior check, result and lost coverage in the product PR.
    Keep the nonzero report. Escalate access or data risks to the owner. Never waive mandatory checks. Even exit 0 needs this review.

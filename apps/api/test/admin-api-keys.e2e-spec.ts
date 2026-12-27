@@ -12,6 +12,7 @@ import { ApiKeysService } from '../src/core/api-keys/api-keys.service'
 import { AuditLogService } from '../src/core/audit'
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import { proveInventorySnapshot } from './api-key-query-proofs'
 import {
   cleanDatabase,
@@ -22,6 +23,7 @@ import {
   teardownE2ETest,
 } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 
 const jestApi = (import.meta as ImportMeta & { jest: typeof jest }).jest
 
@@ -44,10 +46,7 @@ describe('Platform API keys (e2e)', () => {
   })
   afterEach(() => jestApi.restoreAllMocks())
   async function user(email = 'owner@example.test', admin = false) {
-    const registered = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password })
-      .expect(201)
+    const registered = await signInFixtureAccount(app, { email, password })
     const id = registered.body.user.id as string
     if (admin) await prisma.user.update({ where: { id }, data: { systemRole: 'SUPER_ADMIN' } })
     const login = admin
@@ -58,21 +57,17 @@ describe('Platform API keys (e2e)', () => {
   async function fixture() {
     const owner = await user()
     const admin = await user('admin@example.test', true)
-    const org = await request(app.getHttpServer())
-      .post('/organizations')
-      .set('Authorization', `Bearer ${owner.token}`)
-      .send({ name: 'Org', slug: 'key-org' })
-      .expect(201)
+    const org = await prepareOrganization(app, owner.token, { name: 'Org', slug: 'key-org' })
     const create = async (name = 'Integration') =>
       (
         await request(app.getHttpServer())
           .post('/api-keys')
           .set('Authorization', `Bearer ${owner.token}`)
-          .send({ organizationId: org.body.id, name, scopes: ['read:User'] })
+          .send({ organizationId: org.id, name, scopes: ['read:User'] })
           .expect(201)
       ).body as { id: string; key: string }
     const key = await create()
-    return { owner, admin, organizationId: org.body.id as string, key, create }
+    return { owner, admin, organizationId: org.id as string, key, create }
   }
   const get = (token: string, query: Record<string, string> = {}) =>
     request(app.getHttpServer())

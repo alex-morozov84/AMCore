@@ -10,6 +10,7 @@ import { invitationActor } from '../src/core/organizations/invitation-actor'
 import { InviteService } from '../src/core/organizations/invite.service'
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -22,6 +23,7 @@ import {
 import { acceptInvitationForTest, invitationSeedRole } from './helpers/invitation-contract'
 import { waitForDbBlock } from './helpers/organization-members-race'
 import { holdAudit } from './helpers/role-definition-race'
+import { prepareOrganization } from './organization-fixture'
 
 /**
  * Barrier-based proofs (no sleeps): one real command is paused inside its transaction while it holds
@@ -51,13 +53,7 @@ describe('Role definitions: lock ordering and races (real DB)', () => {
     await cleanOrgData(prisma)
     await cleanDatabase(prisma, context.cache, context.throttlerStorage)
     token = (await register('owner@example.test')).accessToken
-    orgId = (
-      await http()
-        .post('/organizations')
-        .auth(token, { type: 'bearer' })
-        .send({ name: 'Race lab' })
-        .expect(201)
-    ).body.id
+    orgId = (await prepareOrganization(context.app, token, { name: 'Race lab' })).id
     const member = await register('member@example.test')
     memberUserId = context.app.get(JwtService).verify(member.accessToken).sub
     memberRoleId = (
@@ -69,9 +65,7 @@ describe('Role definitions: lock ordering and races (real DB)', () => {
 
   const http = () => request(context.app.getHttpServer())
   async function register(email: string): Promise<{ accessToken: string }> {
-    return (
-      await http().post('/auth/register').send({ email, password: 'StrongP@ss123' }).expect(201)
-    ).body
+    return (await signInFixtureAccount(context.app, { email, password: 'StrongP@ss123' })).body
   }
   const base = () => `/organizations/${orgId}/role-definitions`
   const auth = (test: request.Test) => test.auth(token, { type: 'bearer' })

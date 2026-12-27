@@ -309,6 +309,11 @@ Each run owns its database, images and cleanup. It cannot reuse an owner preview
 
 ### Practice team access
 
+Managed stands keep [closed product actions](../product-admin/placement-and-sessions.md#set-product-access) closed.
+Profiles can further limit access. If a required profile needs open signup, preserve the failure.
+Run its open contract separately and test the product's actual refusal. Follow the
+[replacement procedure](updating-a-fork.md#check-for-losses-during-an-update) for incompatible scenarios.
+
 **Separate panel hostname?** Skip this check. Keep the chosen host and
 [verify the separate sessions](../product-admin/placement-and-sessions.md#session-and-account-behavior)
 and invitations on an authorized installation with that placement. Changing to

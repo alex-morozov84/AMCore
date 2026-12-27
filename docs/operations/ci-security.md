@@ -143,7 +143,8 @@ repository role.
 
 CI collects Playwright cases only when it selects browser checks. The
 checkout must match the PR event's merge parents. CI collects the base
-under the same product settings and retains every applicable base case.
+with the candidate's languages and panel placement and retains every applicable base case.
+Each tree keeps its own product access restrictions.
 Real-stack tests and applicable host Console tests join the plan automatically.
 The mocked and server-mocked projects share the configured mocked job.
 It uses the source settings and prepares local HTTPS when a surface uses a

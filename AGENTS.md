@@ -257,6 +257,7 @@ before rollout. Do not change API/worker role defaults to satisfy image checks.
 - **Redis caching** for frequently-read entities (version-keyed cache-aside + stampede
   lock); pattern in `apps/api/src/core/auth/permissions-cache.service.ts`. Authentication
   code uses the supervised `AuthRedis` client, not `REDIS_CLIENT`.
+- **Product access:** [keep restrictions and independent test expectations](docs/product-admin/placement-and-sessions.md#set-product-access) when changing login, placement or deployment flags. Restricted staff sessions require host mode.
 - **Product administration placement:** before changing its alias, route subtree,
   hosts or session selection, read
   `docs/product-admin/placement-and-sessions.md`. Source configuration, physical

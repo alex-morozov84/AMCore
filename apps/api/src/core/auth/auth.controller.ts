@@ -165,7 +165,7 @@ export class AuthController {
   })
   @ApiResponse({
     status: 403,
-    description: 'PUBLIC_SIGNUP_DISABLED or invalid trusted frontend proof.',
+    description: 'PUBLIC_SIGNUP_DISABLED, invalid frontend proof or denied staff admission.',
   })
   @ApiRegistrationPublication()
   @Auth(AuthType.None)
@@ -377,7 +377,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Refresh access token' })
   @SchemaResponse({ type: RefreshResponseDto, status: 200, description: 'Access token refreshed' })
   @ApiConflictResponse({
-    description: 'SESSION_CHANGED: current family, account version or browser binding changed',
+    description: 'SESSION_CHANGED when the family, account, binding or staff admission changes',
   })
   @ApiResponse({
     status: 200,
@@ -395,7 +395,7 @@ export class AuthController {
   })
   @ApiServiceUnavailableResponse({
     description:
-      'SERVICE_UNAVAILABLE for frontend placement or unavailable MFA refresh authority. REFRESH_TRANSACTION_TIMEOUT when the rotation transaction expires. DATABASE_POOL_TIMEOUT when the database pool is exhausted.',
+      'SERVICE_UNAVAILABLE for frontend placement, MFA or staff authority. REFRESH_TRANSACTION_TIMEOUT when the rotation transaction expires. DATABASE_POOL_TIMEOUT when the database pool is exhausted.',
     headers: { 'Retry-After': POOL_TIMEOUT_HEADER },
     content: {
       'application/json': { schema: { $ref: '#/components/schemas/HttpExceptionResponse' } },

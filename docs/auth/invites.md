@@ -173,13 +173,15 @@ Use the same account, then reopen the original invitation email. If you forgot
 the account password, reset it before signing in. A later reissue can leave an
 ordinary account without access.
 
-`AUTH_PUBLIC_SIGNUP_ENABLED=true` is the default. Set it to `false` to close
+`AUTH_PUBLIC_SIGNUP_ENABLED` defaults to `true` only with [configurable signup](../product-admin/placement-and-sessions.md#set-product-access).
+Set it to `false` to close
 ordinary email and new-account OAuth registration. Existing accounts can still
 sign in. Valid invitation signup remains available; invited OAuth additionally
 requires matching canonical provider email and current invite intent. Existing
 provider verification/linking rules apply. Telegram remains link-only. Read
 `GET /auth/signup-policy` for a public projection; hiding a register button does
 not enforce this policy.
+Check that a new invitee can pass any staff admission check before receiving membership.
 
 Verification never joins or creates a session. A verification email opened in a
 new tab has no invitation selector: return to the invitation tab and refresh

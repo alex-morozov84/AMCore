@@ -173,6 +173,9 @@ export class MfaLoginController {
   }
 
   @Post('complete')
+  @ApiForbiddenResponse({
+    description: 'Mixed credentials, invalid private transport or denied staff admission',
+  })
   @ApiResponse({
     status: 200,
     headers: {

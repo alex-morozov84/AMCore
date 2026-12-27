@@ -2,6 +2,7 @@ import { desktopTlsDirectory, isDesktopTlsMount } from './desktop-preview-tls.mj
 import { standHostnames } from './hostnames.mjs'
 import { watchDefinition } from './watch.mjs'
 import { managedReadiness } from '../runner-disk/policy.mjs'
+import { readProductAccess } from '../lib/settings-files.mjs'
 import { mfaE2EEnvironment } from './mfa-e2e.mjs'
 import { operatorMfaEnvironment } from './operator-mfa.mjs'
 import { consoleSummaryServices } from './console-summary-fixture.mjs'
@@ -74,6 +75,7 @@ export function sharesWatchTypeCheck(watchExpected, services, nest) {
 
 export async function configuration(m) {
   assertOrganizationSetupFixture(m)
+  const access = readProductAccess(m.snapshot)
   const db = `postgresql://amcore:${m.dbPassword}@postgres:5432/amcore`
   const closedCreationProfiles = ['organization-shop']
   closedCreationProfiles.push('organization-establishment')
@@ -99,12 +101,14 @@ export async function configuration(m) {
     }),
     EMAIL_PROVIDER: 'mock',
     AUTH_PUBLIC_SIGNUP_ENABLED:
+      access.signup.mode === 'closed' ||
       (isOrganizationMailFixture(m) &&
         !['product-admin-oauth-path', 'organization-access'].includes(m.fixtureProfile)) ||
       m.fixtureProfile === closedSignupOAuthProfile
         ? 'false'
         : 'true',
     ORG_SELF_SERVICE_CREATION_ENABLED:
+      access.organizationCreation.mode === 'closed' ||
       (isOrganizationMailFixture(m) && m.fixtureProfile !== 'product-admin-oauth-path') ||
       m.fixtureProfile === closedSignupOAuthProfile ||
       closedCreationProfiles.includes(m.fixtureProfile)
@@ -307,6 +311,17 @@ export async function configuration(m) {
 export function validateModel(m) {
   assertOrganizationSetupFixture(m)
   assertAppleOAuthFixture(m)
+  const access = readProductAccess(m.snapshot)
+  for (const name of ['api', 'worker']) {
+    const env = m.model.services[name].environment
+    if (access.signup.mode === 'closed' && env.AUTH_PUBLIC_SIGNUP_ENABLED !== 'false')
+      throw new Error('Public signup closed by product-access.json')
+    if (
+      access.organizationCreation.mode === 'closed' &&
+      env.ORG_SELF_SERVICE_CREATION_ENABLED !== 'false'
+    )
+      throw new Error('Organization creation closed by product-access.json')
+  }
   if (m.fixtureProfile === closedSignupOAuthProfile) {
     for (const name of ['api', 'worker']) {
       if (

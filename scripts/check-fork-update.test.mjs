@@ -67,6 +67,7 @@ function setup(t) {
     'lib/ci-selection',
     'lib/product-admin-placement',
     'lib/settings-files',
+    'lib/shared-settings-fresh',
     'lib/inherited-browser-changes',
     'lib/configured-browser-cases',
     'lib/browser-case-replacements',

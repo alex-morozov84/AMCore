@@ -626,6 +626,8 @@ a failure class, never the URL.
 
 ## Public signup and invited sign-in
 
+Respect [product limits and separate staff admission](../product-admin/placement-and-sessions.md#set-product-access) during provider login.
+
 `AUTH_PUBLIC_SIGNUP_ENABLED=false` prevents creation of new ordinary OAuth
 accounts while preserving existing-account login. A validated invitation can
 permit new-account creation for the matching canonical provider email. Provider

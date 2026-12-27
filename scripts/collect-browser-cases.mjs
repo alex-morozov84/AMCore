@@ -153,7 +153,9 @@ async function collectLane(lane, profile, profileInventory = inventories) {
       if (checkUpdate)
         await assertCompiledSettings(
           { ...manifest, sourceSettings: settings, exercisedSettings: settings },
-          true
+          true,
+          undefined,
+          process.argv[3] === '--pr-base'
         )
       if (profile) {
         const cases = await collect(options, profile.files ?? [], project)

@@ -16,6 +16,7 @@ import { SettingsReader } from '../src/infrastructure/settings/settings-reader'
 import { StorageSettingDefinition } from '../src/infrastructure/settings/storage-setting.definition'
 import { StorageProbeIo } from '../src/infrastructure/storage/storage-probe.io'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   type E2ETestContext,
   noopPinoLogger,
@@ -24,6 +25,7 @@ import {
   teardownE2ETest,
 } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 
 describe('runtime settings persistence and admission', () => {
   let c: E2ETestContext
@@ -35,10 +37,10 @@ describe('runtime settings persistence and admission', () => {
   beforeAll(async () => {
     c = await setupE2ETest()
     await seedSystemRoles(c.prisma)
-    const registered = await request(c.app.getHttpServer())
-      .post('/auth/register')
-      .send({ email: 'settings@example.test', password: 'StrongP@ss123' })
-      .expect(201)
+    const registered = await signInFixtureAccount(c.app, {
+      email: 'settings@example.test',
+      password: 'StrongP@ss123',
+    })
     userId = registered.body.user.id
     await c.prisma.user.update({ where: { id: userId }, data: { systemRole: 'SUPER_ADMIN' } })
     const login = await loginDomainOperator(c, {
@@ -301,18 +303,14 @@ describe('runtime settings persistence and admission', () => {
   })
 
   it('denies organization admin and SUPER_ADMIN-owned API key on platform settings', async () => {
-    const org = await request(c.app.getHttpServer())
-      .post('/organizations')
-      .auth(token, { type: 'bearer' })
-      .send({ name: 'Settings authorization test' })
-      .expect(201)
+    const org = await prepareOrganization(c.app, token, { name: 'Settings authorization test' })
     const apiKey = await request(c.app.getHttpServer())
       .post('/api-keys')
       .auth(token, { type: 'bearer' })
-      .send({ name: 'Settings denied key', organizationId: org.body.id, scopes: ['read:User'] })
+      .send({ name: 'Settings denied key', organizationId: org.id, scopes: ['read:User'] })
       .expect(201)
     const exchanged = await request(c.app.getHttpServer())
-      .post(`/organizations/${org.body.id}/switch`)
+      .post(`/organizations/${org.id}/switch`)
       .auth(token, { type: 'bearer' })
       .expect(200)
     await request(c.app.getHttpServer())
@@ -324,7 +322,7 @@ describe('runtime settings persistence and admission', () => {
       .auth(exchanged.body.accessToken, { type: 'bearer' })
       .send({ intervalSeconds: 60, expectedRevision: 0 })
       .expect(403)
-    await get().set('X-AMCore-Organization-ID', org.body.id).expect(400)
+    await get().set('X-AMCore-Organization-ID', org.id).expect(400)
     await request(c.app.getHttpServer())
       .get(route)
       .auth(apiKey.body.key, { type: 'bearer' })

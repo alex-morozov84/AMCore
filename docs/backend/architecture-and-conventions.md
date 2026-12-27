@@ -498,6 +498,15 @@ Reuse existing API fixtures and managed runner cleanup. Prefer assertions about
 observable state over elapsed wall-clock timing. For exact time boundaries, use
 an existing controlled-clock fixture at the layer that owns the clock.
 
+For [closed products](../product-admin/placement-and-sessions.md#set-product-access), use
+`apps/api/test/account-fixture.ts` and `organization-fixture.ts` for ordinary prerequisites.
+`signInFixtureAccount` registers when open or prepares an unverified account and signs in when closed.
+Use `prepareLegacySession` only for old direct sessions. `prepareOrganization` creates ordinary data.
+For initial setup, verify the mailbox first and use the real setup command. Never seed the result under test.
+In `organization-provisioning-lifecycle.e2e-spec.ts` a valid invite reaches `verify_email`,
+then `ready` after verification. Require no membership until acceptance, then check the granted role.
+Keep real HTTP 201 signup tests in an explicitly open test module, separate from closed 403 checks.
+
 Concurrent HTTP requests do not arrive simultaneously at Redis. A replenishing
 rate limiter can accept another request while the batch is still arriving.
 Verify route burst configuration through a genuine idle request and its rate-limit

@@ -14,6 +14,8 @@ operations against a live installation.
 
 ## Establish the decision
 
+Check [staff admission](../../../docs/product-admin/placement-and-sessions.md#set-product-access) separately from operation permissions. Test revocation with existing credentials.
+
 Name the actor, accepted credentials, current authority, target organization and
 requested operation. Distinguish implementing a rule from changing a user's role
 through an existing UI. A successful login or a catalogue entry is not a grant.

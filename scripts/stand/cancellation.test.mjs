@@ -1,20 +1,10 @@
 import { test } from 'node:test'
-import { mkdtemp, mkdir, cp, rm, symlink } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { root } from './state.mjs'
+import { rm } from 'node:fs/promises'
+import { closeoutFixture } from './closeout-fixture.mjs'
 import { run } from './process.mjs'
 
 test('wrapper retains its lease/journal when managed runner cleanup is incomplete', async () => {
-  const fixture = await mkdtemp(join(tmpdir(), 'amcore-wrapper-state-'))
-  await mkdir(`${fixture}/scripts/runner-disk`, { recursive: true })
-  await cp(`${root}/scripts/runner-disk/policy.mjs`, `${fixture}/scripts/runner-disk/policy.mjs`)
-  await symlink(`${root}/node_modules`, `${fixture}/node_modules`)
-  await cp(`${root}/scripts/resources`, `${fixture}/scripts/resources`, { recursive: true })
-  await cp(`${root}/scripts/stand`, `${fixture}/scripts/stand`, {
-    recursive: true,
-    filter: (path) => !path.endsWith('.test.mjs'),
-  })
+  const fixture = await closeoutFixture('amcore-wrapper-state-')
   const program = `
     import assert from 'node:assert/strict';
     import {readFile,access} from 'node:fs/promises';

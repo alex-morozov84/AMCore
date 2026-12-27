@@ -10,6 +10,7 @@ import {
 
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import {
   cleanDatabase,
   cleanOrgData,
@@ -19,6 +20,7 @@ import {
   teardownE2ETest,
 } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 
 const BASE = '/admin/integrations'
 const PASSWORD = 'StrongP@ss123'
@@ -45,10 +47,7 @@ describe('Admin integrations (e2e)', () => {
   })
 
   async function register(email: string) {
-    const res = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password: PASSWORD })
-      .expect(201)
+    const res = await signInFixtureAccount(app, { email, password: PASSWORD })
     return { token: res.body.accessToken as string, userId: res.body.user.id as string }
   }
 
@@ -88,15 +87,11 @@ describe('Admin integrations (e2e)', () => {
 
     it('rejects a SUPER_ADMIN-owned API key (bearer-only)', async () => {
       const { token } = await operator('integ-key-admin@example.com')
-      const org = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Integrations Key Org' })
-        .expect(201)
+      const org = await prepareOrganization(app, token, { name: 'Integrations Key Org' })
       const key = await request(app.getHttpServer())
         .post('/api-keys')
         .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Attacker key', organizationId: org.body.id, scopes: ['read:User'] })
+        .send({ name: 'Attacker key', organizationId: org.id, scopes: ['read:User'] })
         .expect(201)
       const bearer = `Bearer ${key.body.key as string}`
       await request(app.getHttpServer()).get(BASE).set('Authorization', bearer).expect(401)

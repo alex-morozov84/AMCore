@@ -5,7 +5,30 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { assertCompleteProfile } from '../stand/test-inventory.mjs'
 import { checkCases, checkOwners } from './fork-update-browser.mjs'
-import { compareEntries, config, git } from './fork-update-tree.mjs'
+import { compareAccess, compareEntries, config, git } from './fork-update-tree.mjs'
+
+test('access restrictions survive an update even if the product tests were also replaced', () => {
+  const open = { mode: 'configurable' }
+  const closed = { mode: 'closed', reason: 'by invitation' }
+  const base = { staff: 'old', access: { signup: open, organizationCreation: open } }
+  const upstream = { ...base, staff: 'new' }
+  const product = { staff: 'own', access: { signup: closed, organizationCreation: closed } }
+  function levels(result, previous = product) {
+    const reports = []
+    compareAccess([base, previous, upstream, result], (level) => reports.push(level))
+    return reports
+  }
+  assert.deepEqual(levels(product), [])
+  assert.deepEqual(levels(upstream, {}), [])
+  assert.deepEqual(levels(upstream, base), [1])
+  assert.deepEqual(levels({ ...product, staff: 'adapted' }), [1])
+  for (const { staff } of [base, upstream]) assert.deepEqual(levels({ ...product, staff }), [2])
+  for (const key of ['signup', 'organizationCreation'])
+    assert.deepEqual(levels({ ...product, access: { ...product.access, [key]: open } }), [2])
+  assert.deepEqual(levels(upstream), [2, 2, 2])
+  assert.deepEqual(levels({}), [2, 2])
+  assert.throws(() => levels({ ...product, access: {} }), /Invalid/)
+})
 
 test('both parents, one parent, losses, agreed removals and competing edits', () => {
   function results(values, key = 'package.json dependencies library') {

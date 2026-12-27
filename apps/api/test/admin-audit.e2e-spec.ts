@@ -3,8 +3,10 @@ import request from 'supertest'
 
 import type { PrismaService } from '../src/prisma'
 
+import { signInFixtureAccount } from './account-fixture'
 import { type E2ETestContext, seedSystemRoles, setupE2ETest, teardownE2ETest } from './helpers'
 import { loginDomainOperator } from './operator-auth.fixture.js'
+import { prepareOrganization } from './organization-fixture'
 
 describe('Admin audit browser (e2e)', () => {
   let context: E2ETestContext
@@ -19,10 +21,10 @@ describe('Admin audit browser (e2e)', () => {
     app = context.app
     prisma = context.prisma
     await seedSystemRoles(prisma)
-    const register = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email: 'audit-operator@example.com', password: 'StrongP@ss123' })
-      .expect(201)
+    const register = await signInFixtureAccount(app, {
+      email: 'audit-operator@example.com',
+      password: 'StrongP@ss123',
+    })
     operatorId = register.body.user.id as string
     await prisma.user.update({ where: { id: operatorId }, data: { systemRole: 'SUPER_ADMIN' } })
     const login = await loginDomainOperator(context, {
@@ -43,10 +45,10 @@ describe('Admin audit browser (e2e)', () => {
 
   it('denies unauthenticated and non-super-admin reads', async () => {
     await request(app.getHttpServer()).get('/admin/audit-logs').expect(401)
-    const user = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email: 'audit-user@example.com', password: 'StrongP@ss123' })
-      .expect(201)
+    const user = await signInFixtureAccount(app, {
+      email: 'audit-user@example.com',
+      password: 'StrongP@ss123',
+    })
     await request(app.getHttpServer())
       .get('/admin/audit-logs')
       .set('Authorization', `Bearer ${user.body.accessToken}`)
@@ -184,15 +186,11 @@ describe('Admin audit browser (e2e)', () => {
   })
 
   it('rejects a SUPER_ADMIN-owned API key on this bearer-only route', async () => {
-    const organization = await request(app.getHttpServer())
-      .post('/organizations')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ name: 'Audit Key Organization' })
-      .expect(201)
+    const organization = await prepareOrganization(app, token, { name: 'Audit Key Organization' })
     const key = await request(app.getHttpServer())
       .post('/api-keys')
       .set('Authorization', `Bearer ${token}`)
-      .send({ name: 'Audit key', organizationId: organization.body.id, scopes: ['read:User'] })
+      .send({ name: 'Audit key', organizationId: organization.id, scopes: ['read:User'] })
       .expect(201)
     await request(app.getHttpServer())
       .get('/admin/audit-logs')

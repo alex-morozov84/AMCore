@@ -10,6 +10,7 @@ import type { OrgMember, User } from '../src/generated/prisma/client'
 import { type AppRedisClient, AuthRedis, REDIS_CLIENT } from '../src/infrastructure/redis'
 
 import { type E2ETestContext, signAccessToken } from './helpers'
+import { prepareOrganization } from './organization-fixture'
 
 type AuthRedisOperation = Parameters<AuthRedis['call']>[0]
 type AuthRedisClient = Parameters<AuthRedisOperation>[0]
@@ -56,13 +57,7 @@ export async function aclFixture(context: E2ETestContext) {
       systemRole: SystemRole.User,
       ...(orgId ? { organizationId: orgId, aclVersion: 0 } : {}),
     })
-  const org = (
-    await request(app.getHttpServer())
-      .post('/organizations')
-      .set('Authorization', `Bearer ${token(admin)}`)
-      .send({ name: 'ACL race fixture' })
-      .expect(201)
-  ).body as { id: string }
+  const org = await prepareOrganization(context.app, token(admin), { name: 'ACL race fixture' })
   const adminToken = token(admin, org.id)
   const targetToken = token(target, org.id)
   const base = `/organizations/${org.id}`

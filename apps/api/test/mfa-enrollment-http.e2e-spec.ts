@@ -12,6 +12,7 @@ import { MfaSecurityEvents } from '../src/core/auth/mfa/mfa-security-events.serv
 import { mfaDatabaseClock } from '../src/core/auth/mfa/mfa-transaction.js'
 import { EnvService } from '../src/env/env.service.js'
 
+import { prepareLegacySession } from './account-fixture'
 import { cleanDatabase, type E2ETestContext, setupE2ETest, teardownE2ETest } from './helpers.js'
 
 const key = '<fake-enrollment-http-private-transport-key-at-least-32>'
@@ -52,12 +53,9 @@ describe('Actual restricted enrollment HTTP and one-time setup transfer', () => 
       .set('x-mfa-continuation', continuation)
 
   async function initial(audience: 'product' | 'console' = 'product') {
-    const registered = await request(context.app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password })
-      .expect(201)
+    const { user: registered } = await prepareLegacySession(context.app, { email, password })
     await context.prisma.user.update({
-      where: { id: registered.body.user.id },
+      where: { id: registered.id },
       data: { systemRole: 'SUPER_ADMIN' },
     })
     // Isolated post-start active data proves transport, not deployment startup/activation.
@@ -86,16 +84,13 @@ describe('Actual restricted enrollment HTTP and one-time setup transfer', () => 
       .expect(202)
     headers[BROWSER_AUTH_HEADERS.generation] = String(start.body.browser.generation)
     return {
-      userId: registered.body.user.id as string,
+      userId: registered.id as string,
       headers,
       continuation: start.body.continuation as string,
     }
   }
   it('refuses ordinary-account Console login before creating a flow or publication', async () => {
-    await request(context.app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password })
-      .expect(201)
+    await prepareLegacySession(context.app, { email, password })
     const bootstrap = await request(context.app.getHttpServer())
       .post('/auth/browser-publications/bootstrap')
       .set(BROWSER_AUTH_HEADERS.key, key)

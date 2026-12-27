@@ -14,10 +14,11 @@ If you do not need a team panel yet, you can defer this choice. Revisit it befor
 opening access. Skipping setup does not remove existing pages.
 
 1. Can anyone sign up, or do people need an invitation?
-2. Can people create their own organizations? [Choose both policies](organization-establishment.md#choose-deployment-policies) separately. Both are on by default.
+2. Can people create their own organizations? [Choose both policies](organization-establishment.md#choose-deployment-policies) separately. Both default to on in the starter.
 3. Who can invite people? Staff use the administration panel. Platform operators
    use the Operations Console to monitor the system. Staff do not need the platform role `SUPER_ADMIN` to manage a team.
 4. Can staff switch teams? Should signing out of the site also sign them out of the panel?
+   If staff must qualify before login, [require a grant on a separate host](placement-and-sessions.md#set-product-access).
 
 The wizard saves product settings. It does not apply these access decisions.
 For a new product, continue with [initialization](#initialize-a-clean-product).
