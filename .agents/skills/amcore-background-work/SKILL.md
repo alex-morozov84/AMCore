@@ -1,6 +1,6 @@
 ---
 name: amcore-background-work
-description: Add or change AMCore scheduled jobs, notification definitions or delivery, queue handlers, or database-owned background work. Excludes ordinary CRUD and incident handling.
+description: Add or change AMCore scheduled jobs, notification definitions or delivery, queue handlers, or database-owned background work including AI field extraction. Excludes ordinary CRUD and incident handling.
 ---
 
 # AMCore background work
@@ -66,6 +66,10 @@ Identify the requested result, stable business identity and actual side effect.
   For retry or cancellation, read [delivery controls](../../../docs/notifications/control.md)
   and distinguish the automatic budget, possible external effect and manual grant.
   Use the deployment and integration owners for rollout and provider reachability.
+  For AI extraction without a conversation, read the
+  [private photo recipe](../../../docs/ai/photo-analysis.md) before choosing
+  retry and accounting policy. Test concurrent send admission, unknown
+  outcomes and atomic usage recording. A new key cannot authorize replay.
   AI runs/tools: [runs](../../../docs/ai/runs.md). Preserve their own request,
   certainty and retry contracts; do not generalize ordinary-job guarantees.
 - Registering external-service status/probes:

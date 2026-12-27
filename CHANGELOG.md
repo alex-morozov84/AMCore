@@ -12,6 +12,10 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Added
+
+- Forks can [extract fields from private photos without a chat](docs/ai/photo-analysis.md) using an executable example and record usage in their own transaction with `AiUsageLedgerService.recordTx`. The example is opt-in.
+
 ### Changed
 
 - Forks can keep HTTP and worker modules, shared exports, OpenAPI expectations and translations in [product files](docs/operations/updating-a-fork.md#preserve-product-registrations).
@@ -27,6 +31,8 @@ versions they name. For current source-update instructions, see
 - The included team process explains how to [transfer the next action](docs/contributing/team-workflow.md#transfer-the-next-action), including a review refusal when the reviewer cannot write to the task register.
 
 ### Fixed
+
+- OpenAI requests now use `max_completion_tokens` for the configured output limit, including reasoning tokens. Other compatible providers keep `max_tokens`.
 
 - Direct links to Organizations and My API keys on a separate administration host keep the active menu item through hydration.
 

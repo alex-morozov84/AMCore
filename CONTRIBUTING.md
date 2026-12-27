@@ -43,6 +43,10 @@ If Docker holds a slot after a stop, follow the [queue recovery steps](docs/oper
 | `pnpm test:observability-contract:live`                           | Live observability-contract checks — boots the monitoring harness above and Grafana's old-volume migration smoke, then tears both down; needs Docker                                                                                                 |
 | `pnpm test:scripts`                                               | Script contract tests (init:product with its engine core, product-admin placement, lint, Lighthouse, migrator and deployment tooling); the CI job "Script contracts" runs this command                                                               |
 
+For the [private photo analysis example](docs/ai/photo-analysis.md#run-the-example-locally),
+prepare API E2E and run `pnpm --filter api test:e2e --runTestsByPath test/ai-photo-extraction.e2e-spec.ts`
+with Docker. The test substitutes the provider transport.
+
 `pnpm test:extension-contracts` runs notification/channel/tool/provider registration
 and migration conformance in an isolated copy with PostgreSQL/Redis Testcontainers.
 Docker is required; ordinary `.env` and owner preview data are excluded. It is

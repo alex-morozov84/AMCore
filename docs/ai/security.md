@@ -27,7 +27,8 @@ Input guard:
 - `flag` records/counts findings but does not block;
 - `block` hard-blocks attacks on AMCore's own envelope/markers.
 
-Output guard:
+Output guard for the assistant run loop (direct gateway callers must apply
+their own [output and publication checks](photo-analysis.md#adapt-the-example)):
 
 - always runs before persistence;
 - discards model output that leaks boundary/preamble markers or hidden

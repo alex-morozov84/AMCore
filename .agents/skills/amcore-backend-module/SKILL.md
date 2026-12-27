@@ -1,6 +1,6 @@
 ---
 name: amcore-backend-module
-description: Add or change AMCore backend features, product email sending or templates, AI extensions, or environment configuration. Includes choosing direct or queued mail for an existing template. Excludes routine refactors, documentation and test-only changes.
+description: Add or change AMCore backend features, product email sending or templates, AI extensions or field extraction from saved private photos, or environment configuration. Includes choosing direct or queued mail for an existing template. Excludes routine refactors, documentation and test-only changes.
 ---
 
 # AMCore backend features
@@ -36,6 +36,15 @@ Queue a non-secret template only after explicit classification for background de
 Use background-work for queued recovery and notification definitions. Use
 integration-extension for provider checks and the [email runbook](../../../docs/operations/runbooks/email.md)
 for incidents.
+
+## Extract fields from saved photos
+
+For a background draft without a chat, start with the
+[executable photo example](../../../docs/ai/photo-analysis.md) and apply
+[background work](../amcore-background-work/SKILL.md). Keep access, transfer
+permission, confirmation and action identity in the product. Verify the SDK
+request, disposition of unknown sends and preservation of edits. A schema
+checks format. Measure accuracy separately on an approved sample.
 
 ## Extend AI providers, assistants or tools
 
