@@ -241,13 +241,19 @@ async function signOutFromSecurity(page, labels, prefix) {
 }
 
 async function repeatEntry(page, button, prefix) {
-  const expected = new URL(page.url()).searchParams.get('entryId')
+  // entryId identifies the page. Only the optional return entry travels to browser-context.
+  const query = new URL(page.url()).searchParams
   const bootstrap = page.waitForRequest(
     (request) => new URL(request.url()).pathname === '/api/auth/browser-context'
   )
   await button.press('Enter')
   const data = (await bootstrap).postDataJSON()
-  if (!expected || data.entryId !== expected || (prefix && data.locale !== prefix.slice(1)))
+  if (
+    !query.get('entryId') ||
+    data.intent !== 'sign-in' ||
+    data.returnEntryId !== (query.get('returnEntryId') ?? undefined) ||
+    (prefix && data.locale !== prefix.slice(1))
+  )
     throw new Error('Repeat sign-in changed its entry or locale')
 }
 

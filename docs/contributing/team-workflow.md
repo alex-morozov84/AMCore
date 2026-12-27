@@ -166,8 +166,8 @@ Add a check before showing only when a concrete risk prevents safe inspection.
    any operating system prompt. For every preview, verify sign-in for the
    required role and check the agreed screen before handoff.
 3. When the agreed screen supports phone access, prepare the
-   [private Wi-Fi portal](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
-   Use one HTTPS stand for the same portal screen on both devices. Reuse an
+   [private Wi-Fi preview](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
+   Use one HTTPS stand for the same screen, including enabled panels, on both devices. Reuse an
    existing compatible stand for the task. Reuse trust from earlier previews
    on the same Mac. On a new phone, provide
    the public certificate or profile and the steps the owner needs.

@@ -32,11 +32,16 @@ export async function create(
   const choices = await projectChoices(root)
   if (fixtureProfile === 'organization-access' && choices.productAdminHost)
     throw new Error('Organization access requires the ready panel on the product site')
-  const mobilePreserve = mobileNames && settingsPolicy === 'preserve'
+  const previewTls =
+    settingsPolicy === 'preserve' &&
+    (mobileNames ||
+      (process.platform === 'darwin' &&
+        purpose === 'preview' &&
+        ['default', 'user'].includes(fixtureProfile)))
   assertPreserveRequest(
     settingsPolicy,
     fixtureProfile,
-    mobilePreserve ? choices.topology : topology,
+    previewTls ? choices.topology : topology,
     choices
   )
   if (
@@ -64,7 +69,7 @@ export async function create(
     consoleTopology = fixtureProfile === 'support-mail-host' ? 'host' : 'path'
   }
   if (consoleSummary) consoleTopology = 'path'
-  if (mobilePreserve) topology = 'host'
+  if (previewTls) topology = 'host'
   topology ??= consoleSummary ? 'path' : pathOAuth || productAdminHost ? 'host' : choices.topology
   if (productAdminHost && topology !== 'host')
     throw new Error('Staff rehearsal requires HTTPS transport')

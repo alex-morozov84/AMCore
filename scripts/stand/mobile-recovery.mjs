@@ -1,3 +1,4 @@
+import { previewOrigins } from './preview-addresses.mjs'
 import { basename } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { composeArguments } from './docker.mjs'
@@ -28,8 +29,10 @@ function proveMobileChild(m, entry, rows) {
   const watch = ` ${composeArguments(m).join(' ')} watch --no-up --prune=false web api worker`
   if (['docker', 'docker-compose'].includes(basename(command)) && leader.command.endsWith(watch))
     return leader.pgid
-  const announcement = mobileAnnouncementArgs(new URL(m.origins.product), m.mobilePreview.address)
-  if (leader.command === `/usr/bin/dns-sd ${announcement.join(' ')}`) return leader.pgid
+  for (const url of previewOrigins(m)) {
+    const announcement = mobileAnnouncementArgs(url, m.mobilePreview.address)
+    if (leader.command === `/usr/bin/dns-sd ${announcement.join(' ')}`) return leader.pgid
+  }
   throw new Error('Surviving process is neither the confirmed Watch nor the name publisher')
 }
 

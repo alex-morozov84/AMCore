@@ -6,6 +6,8 @@ access boundary. This page covers topology and deployment. Complete required
 grant access from a prepared deployment.
 
 See [local panel hostnames](../operations/local-stands.md#local-panel-hostnames) for managed stands.
+For review on a second device, use the [Wi-Fi preview](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
+Check the printed panel address and its session on the same stand as the portal.
 
 ## Topology
 

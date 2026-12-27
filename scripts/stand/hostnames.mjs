@@ -28,13 +28,17 @@ export function standHostnames({
     : uuid.replaceAll('-', '').slice(0, 12)
   const domain = mobileNames ? 'local' : 'localhost'
   const product = `app-${suffix}.${domain}`
+  // Legacy mobileNames=true records keep their nested names. New .local web
+  // names have one label so resolvers do not also query unicast DNS for them.
+  const panelName = (label) =>
+    productAdminHost && mobileNames !== 'flat'
+      ? `${label}.${product}`
+      : `${label}-${suffix}.${domain}`
   const names = {
     product,
-    console: productAdminHost
-      ? `${consoleLabel}.${product}`
-      : `${consoleLabel}-${suffix}.${domain}`,
-    api: productAdminHost ? `api.${product}` : `api-${suffix}.${domain}`,
-    ...(productAdminHost && { staff: `${staff}.${product}` }),
+    console: panelName(consoleLabel),
+    api: panelName('api'),
+    ...(productAdminHost && { staff: panelName(staff) }),
   }
   const panels = [...(productAdminHost ? ['staff'] : []), ...(consoleHost ? ['console'] : [])]
   for (const panel of panels) {

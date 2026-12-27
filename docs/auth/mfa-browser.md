@@ -156,6 +156,10 @@ recovery permissions.
 
 Developers: use the [browser adapter contract](mfa-foundation.md#browser-adapter-contract)
 and [extension instructions](mfa-foundation.md#extend-mfa-to-other-users).
+For real [demo operator sign-in](../operations/local-stands.md#operator-sign-in-on-a-preview),
+use the managed preview's current code on the portal for path mode or on the
+Console host for host mode. Keep the factor file on the machine running the stand.
+
 For a simulated UI preview, use an owned managed stand with
 `--profile account-mfa-ui`; see [local stands](../operations/local-stands.md#account-security-ui-preview).
 Simulation does not prove enrollment, recovery, publication or enforcement.

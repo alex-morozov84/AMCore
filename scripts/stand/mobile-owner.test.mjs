@@ -43,7 +43,8 @@ test('cancelling mobile preview never launches or signals an owner after cancell
         stop()
         return { fd: 37, async close() {} }
       }
-      if (phase === 'log') throw Object.assign(new Error('missing'), { code: 'ENOENT' })
+      if (phase === 'log' || phase === 'legacy')
+        throw Object.assign(new Error('missing'), { code: 'ENOENT' })
       ++opens
       if (opens === 3 && phase === 'address change') stop()
       if (opens === 4 && phase === 'after stop') {
@@ -94,6 +95,21 @@ test('cancelling mobile preview never launches or signals an owner after cancell
     delete globalThis.mobileOwnerFixture
   })
   const { managedMobilePreview } = await import('./mobile-owner.mjs')
+  phase = 'legacy'
+  stored = { mobileNames: true, fixtureProfile: 'user', consoleEnabled: true, operatorMfa: false }
+  await assert.rejects(
+    () =>
+      managedMobilePreview(
+        'phone',
+        [],
+        'new',
+        'preserve',
+        'normal',
+        new globalThis.AbortController().signal
+      ),
+    /fresh preview ID/
+  )
+  assert.equal(forbidden.mock.callCount(), 0)
   for (phase of ['settings', 'log', 'waiting', 'address change', 'after stop', 'health']) {
     cancellation = new globalThis.AbortController()
     opens = health = signals = 0
@@ -101,6 +117,7 @@ test('cancelling mobile preview never launches or signals an owner after cancell
       settingsPolicy: 'preserve',
       sourceSettings: {},
       mobilePreview: {
+        allPanels: true,
         token: owner.token,
         lane: 'normal',
         address: ['address change', 'after stop'].includes(phase) ? 'old' : 'new',

@@ -5,7 +5,7 @@ import { DEMO_EMAILS } from './demo-credentials.mjs'
 export async function printOperatorCode(m) {
   if (!m.operatorMfa)
     throw new Error(
-      'This stand has no operator MFA. Create a fresh preview stand with the Console enabled in path mode.'
+      'This stand has no operator MFA. Create a fresh preview stand with the Console enabled.'
     )
   const factor = await loadFactor(m)
   if (!factor)

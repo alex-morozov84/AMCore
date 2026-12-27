@@ -76,3 +76,29 @@ test('rejects an alias only when its generated panel HTTPS address is invalid', 
     /alias "xn__a".*invalid HTTPS address/
   )
 })
+
+test('flat Wi-Fi names reserve portal and API labels and retain old stand addresses', () => {
+  const options = {
+    id: 'phone',
+    worktree: '/product',
+    mobileNames: 'flat',
+    productAdminHost: true,
+    consoleEnabled: true,
+    consoleTopology: 'host',
+    panelAliases: { staff: 'team_space', console: 'ops' },
+  }
+  const names = standHostnames(options)
+  const suffix = names.product.slice(4)
+  assert.equal(names.staff, 'team-space-' + suffix)
+  assert.equal(names.console, 'ops-' + suffix)
+  assert.equal(names.api, 'api-' + suffix)
+  const old = standHostnames({ ...options, mobileNames: true })
+  assert.equal(old.product, names.product)
+  assert.equal(old.staff, 'team-space.' + names.product)
+  assert.equal(old.console, 'ops.' + names.product)
+  for (const staff of ['api', 'app', 'ops'])
+    assert.throws(
+      () => standHostnames({ ...options, panelAliases: { ...options.panelAliases, staff } }),
+      /Conflicting managed hostname/
+    )
+})
