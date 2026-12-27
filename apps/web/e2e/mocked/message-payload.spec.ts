@@ -1,17 +1,13 @@
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
-
 import { localePathPrefix, SERVED_LOCALES } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
 import { ROOT_CLIENT_NAMESPACES } from '../../src/i18n/message-selection'
 import { embeddedFlight, serializedClientMessages } from '../shared/client-message-payload'
+import { messagesForLocale } from '../shared/product-settings'
 
 for (const locale of SERVED_LOCALES) {
   test(`login serializes only core and auth messages (${locale})`, async ({ request }) => {
-    const catalogue = JSON.parse(
-      readFileSync(path.join(__dirname, `../../messages/${locale}.json`), 'utf8')
-    )
+    const catalogue = messagesForLocale(locale)
     const allowed = [...ROOT_CLIENT_NAMESPACES, 'auth'].sort()
     const excluded = Object.keys(catalogue).filter((key) => !allowed.includes(key))
     expect(excluded.length).toBeGreaterThan(0)

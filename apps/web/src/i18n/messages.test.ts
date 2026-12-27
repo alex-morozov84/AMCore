@@ -1,12 +1,12 @@
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { LOCALE_CATALOGUES, SERVED_LOCALES } from '@amcore/shared'
 import { describe, expect, it } from 'vitest'
 
 import { messagesForLocale } from '../../e2e/shared/product-settings'
-import en from '../../messages/en.json'
 
+import { combineMessages } from './catalogue'
 import { routing } from './routing'
 
 type Catalogue = Record<string, unknown>
@@ -15,16 +15,7 @@ const catalogues = Object.fromEntries(
   LOCALE_CATALOGUES.map((locale) => [locale, messagesForLocale(locale)])
 )
 
-/** Flatten to dotted leaf paths, e.g. `auth.login`. */
-function leafPaths(value: unknown, prefix = ''): string[] {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    return [prefix]
-  }
-  return Object.entries(value as Catalogue).flatMap(([key, child]) =>
-    leafPaths(child, prefix ? `${prefix}.${key}` : key)
-  )
-}
-
+/** Flatten to dotted paths and their values, e.g. `auth.login`. */
 function leafEntries(value: unknown, prefix = ''): Array<[string, unknown]> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return [[prefix, value]]
@@ -34,25 +25,27 @@ function leafEntries(value: unknown, prefix = ''): Array<[string, unknown]> {
   )
 }
 
-describe('message catalogues', () => {
+const layers = ['../../messages', '../../messages/product']
+function source(layer: string, locale: string): Catalogue {
+  return JSON.parse(readFileSync(join(__dirname, layer, `${locale}.json`), 'utf8'))
+}
+
+describe.each(layers)('source catalogues in %s', (layer) => {
   it('matches the registered catalogue files in both directions', () => {
-    const files = readdirSync(join(__dirname, '../../messages')).filter((file) =>
-      file.endsWith('.json')
-    )
+    const files = readdirSync(join(__dirname, layer)).filter((file) => file.endsWith('.json'))
     expect(files.sort()).toEqual(LOCALE_CATALOGUES.map((locale) => `${locale}.json`).sort())
   })
 
-  it('routing is derived from the shared locale contract', () => {
-    expect([...routing.locales].sort()).toEqual([...SERVED_LOCALES].sort())
-    expect(SERVED_LOCALES).toContain(routing.defaultLocale)
-  })
-
-  const basePaths = leafPaths(en).sort()
+  const pathsFor = (locale: string) =>
+    leafEntries(source(layer, locale))
+      .map(([key]) => key)
+      .sort()
+  const basePaths = pathsFor('en')
 
   it.each(LOCALE_CATALOGUES.filter((locale) => locale !== 'en'))(
     '%s has exactly the same keys as the en source catalogue',
     (locale) => {
-      const paths = leafPaths(catalogues[locale]).sort()
+      const paths = pathsFor(locale)
 
       // Reported as two explicit sets rather than a bare deep-equal, so a
       // failure names the offending keys instead of dumping both catalogues.
@@ -62,6 +55,20 @@ describe('message catalogues', () => {
       expect({ missing, extra }).toEqual({ missing: [], extra: [] })
     }
   )
+})
+
+describe('message catalogues', () => {
+  it('routing is derived from the shared locale contract', () => {
+    expect([...routing.locales].sort()).toEqual([...SERVED_LOCALES].sort())
+    expect(SERVED_LOCALES).toContain(routing.defaultLocale)
+  })
+
+  it.each(LOCALE_CATALOGUES)('%s retains every source value under its original path', (locale) => {
+    const expected = layers.flatMap((layer) => leafEntries(source(layer, locale)))
+    const actual = leafEntries(catalogues[locale])
+    expect(actual).toHaveLength(expected.length)
+    expect(Object.fromEntries(actual)).toEqual(Object.fromEntries(expected))
+  })
 
   it.each(LOCALE_CATALOGUES)('%s has no empty message values', (locale) => {
     const empty = leafEntries(catalogues[locale])
@@ -95,5 +102,49 @@ describe('message catalogues', () => {
       .map(([path]) => path)
 
     expect(offenders).toEqual([])
+  })
+})
+
+describe('product messages', () => {
+  it.each([
+    'null',
+    '[]',
+    '"root"',
+    '{"a":1}',
+    '{"a":null}',
+    '{"a":[]}',
+    '{"":"empty"}',
+    '{"a.b":"dotted"}',
+    '{"__proto__":{}}',
+    '{"a":{"constructor":{}}}',
+    '{"prototype":{}}',
+  ])('rejects invalid input in either layer: %s', (json) => {
+    const invalid = JSON.parse(json)
+    expect(() => combineMessages({}, invalid)).toThrow('Invalid message')
+    expect(() => combineMessages(invalid, {})).toThrow('Invalid message')
+  })
+
+  it('adds groups and siblings without changing either source', () => {
+    const core = { account: { title: 'Account' } }
+    const product = { account: { hint: 'Hint' }, orders: { title: 'Orders' } }
+    expect(combineMessages(core, {})).toEqual(core)
+    expect(combineMessages(core, product)).toEqual({
+      account: { title: 'Account', hint: 'Hint' },
+      orders: { title: 'Orders' },
+    })
+    expect(core.account).toEqual({ title: 'Account' })
+    expect(product.account).toEqual({ hint: 'Hint' })
+  })
+
+  it.each(['same', 'other', { nested: 'text' }])('rejects a shadowed leaf %j', (title) => {
+    expect(() => combineMessages({ account: { title: 'same' } }, { account: { title } })).toThrow(
+      'account.title'
+    )
+  })
+
+  it('rejects replacing a group with a leaf', () => {
+    expect(() => combineMessages({ account: { title: 'Title' } }, { account: 'Account' })).toThrow(
+      'shadows core: account'
+    )
   })
 })

@@ -5,11 +5,15 @@ import type { Preview } from '@storybook/nextjs-vite'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { mswLoader } from 'msw-storybook-addon/csf3'
 
+import { combineMessages } from '@/i18n/catalogue'
 import { handlers } from '@/test/msw/handlers'
 
-import defaultMessages from '../messages/en.json'
+import core from '../messages/en.json'
+import product from '../messages/product/en.json'
 
 import '../src/app/globals.css'
+
+const defaultMessages = combineMessages(core, product)
 
 // Fresh QueryClient per story render — not the app's `getQueryClient()`
 // singleton, so one story's cache never bleeds into the next within the
@@ -52,7 +56,7 @@ const preview: Preview = {
       themes: { light: '', dark: 'dark' },
       defaultTheme: 'light',
     }),
-    // The stories are written against the English catalogue (`messages/en.json`), so they render
+    // The stories are written against the combined English catalogue, so they render
     // as `en` whatever locales the build serves: the locale must match the messages it formats.
     (Story, context) => (
       <NextIntlClientProvider

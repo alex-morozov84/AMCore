@@ -49,6 +49,7 @@ import { StorageModule, StoragePublicModule } from './infrastructure/storage/ind
 import { ThrottlingModule } from './infrastructure/throttling/index.js'
 import { WebhooksModule } from './infrastructure/webhooks/index.js'
 import { PrismaModule } from './prisma/index.js'
+import { productWebImports, productWorkerImports } from './product/modules.js'
 import { ShutdownService } from './shutdown.service.js'
 
 type Imports = NonNullable<ModuleMetadata['imports']>
@@ -141,7 +142,7 @@ export function coreImports(
     PrismaModule,
     SettingsModule,
 
-    // Health check (served by every role; the worker's only HTTP surface)
+    // Every role serves health probes and exposes metrics according to its settings.
     HealthModule,
 
     // Queue infrastructure — producers (registerQueue) + the BullMQ connection.
@@ -183,6 +184,7 @@ export const webImports: Imports = [
   AuthModule,
   // Core: Organizations, Roles & Permissions
   OrganizationsModule,
+  ...productWebImports,
   // Core: Admin (SUPER_ADMIN only)
   AdminModule,
   // Notifications HTTP feed (producer/registry come from NotificationsModule).
@@ -198,6 +200,7 @@ export const webImports: Imports = [
  */
 export function workerImports(): Imports {
   return [
+    ...productWorkerImports(),
     import('./core/auth/mfa/mfa-maintenance.module.js').then(({ MfaMaintenanceModule }) => ({
       module: MfaMaintenanceModule,
     })),

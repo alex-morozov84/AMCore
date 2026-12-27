@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import {
   DEFAULT_LOCALE,
   localePathPrefix,
@@ -11,8 +8,8 @@ import {
 } from '@amcore/shared'
 import { type APIResponse, expect, test } from '@playwright/test'
 
-import { ROOT_CLIENT_NAMESPACES } from '../../src/i18n/message-selection'
 import { embeddedFlight, serializedClientMessages } from '../shared/client-message-payload'
+import { messagesForLocale } from '../shared/product-settings'
 
 import {
   ensureAdministrationSession,
@@ -21,9 +18,7 @@ import {
   uniqueEmail,
 } from './helpers'
 
-const messages = JSON.parse(
-  readFileSync(join(__dirname, `../../messages/${DEFAULT_LOCALE}.json`), 'utf8')
-)
+const messages = messagesForLocale(DEFAULT_LOCALE)
 
 test('sibling navigation sends new section messages without the departed section catalogue', async ({
   page,
@@ -83,10 +78,8 @@ for (const locale of SERVED_LOCALES) {
   test(`production login excludes MFA messages from HTML and RSC (${locale})`, async ({
     request,
   }) => {
-    const catalogue = JSON.parse(
-      readFileSync(join(__dirname, `../../messages/${locale}.json`), 'utf8')
-    )
-    const allowed = [...ROOT_CLIENT_NAMESPACES, 'auth'].sort()
+    const catalogue = messagesForLocale(locale)
+    const allowed = ['auth', 'common', 'errors', 'locale', 'validation'] as const
     const url = `${localePathPrefix(locale)}/login`
     for (const transport of ['html', 'rsc'] as const) {
       const response = await request.get(url, {

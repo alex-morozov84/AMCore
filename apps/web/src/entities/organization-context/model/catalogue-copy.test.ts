@@ -1,14 +1,16 @@
 import { CAPABILITY_CATALOGUE, SERVED_LOCALES } from '@amcore/shared'
 import { describe, expect, it } from 'vitest'
 
+import { messagesForLocale } from '../../../../e2e/shared/product-settings'
+
 /**
  * The role editor and the member Access view render the catalogue and only the catalogue: a
  * capability a product registers appears in both with the copy declared here. Without it a screen
  * would fall back to a raw id, so a missing key is caught where the capability is registered.
  */
 describe.each([...SERVED_LOCALES])('catalogue copy (%s)', (locale) => {
-  it('names every capability, its area and the levels it offers', async () => {
-    const messages = (await import(`../../../../messages/${locale}.json`)).default
+  it('names every capability, its area and the levels it offers', () => {
+    const messages = messagesForLocale(locale)
     const roles = messages.organizationRoles as {
       capabilities: Record<string, { label?: string; description?: string }>
       areas: Record<string, string>

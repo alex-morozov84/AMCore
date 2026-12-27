@@ -5,8 +5,7 @@
  * module. Disabled in production unless `ENABLE_BULL_BOARD=true` — the router
  * is then absent from the module graph (zero attack surface). Always enabled
  * outside production, but still auth-protected by the Bull Board middleware.
- * **Never** mounted on the `worker` role, which exposes a health-only HTTP
- * surface.
+ * **Never** mounted on the `worker` role, which serves only health and configured metrics.
  *
  * The Board has no writable mode: every adapter is built read-only and the
  * HTTP boundary rejects everything but GET/HEAD (see "Bull Board Dashboard" in

@@ -80,7 +80,7 @@ async function bootstrap(): Promise<void> {
   // Global prefix
   app.setGlobalPrefix(API_GLOBAL_PREFIX)
 
-  // Swagger - only in development, and never on the worker (health-only surface)
+  // The worker has no application API or Swagger UI.
   if (!isProduction && !isWorker) {
     SwaggerModule.setup('docs', app, buildApiDocument(app, API_GLOBAL_PREFIX))
   }
@@ -94,7 +94,7 @@ async function bootstrap(): Promise<void> {
 
   logger.log(`🚀 AMCore [${role}] running on http://localhost:${port}`)
   if (isWorker) {
-    logger.log('⚙️  worker role: processors + cron, health-only HTTP')
+    logger.log('⚙️  worker role: processors + cron, HTTP for health and configured metrics')
   } else if (!isProduction) {
     logger.log(`📚 Swagger docs: http://localhost:${port}/docs`)
   } else {
