@@ -62,8 +62,8 @@ For a shared identity change, edit `widgets/account-menu/ui/account-identity.tsx
 Both menus use its name, email and action class. For a site-only identity,
 use a separate dashboard component with `useCurrentUser` and `useAvatarEditor`.
 Keep the trigger accessible, reserve its width and include `TimeMenu` in the dropdown.
-The starter supplies `account.settings` in English and Russian. Add that key
-to every extra core catalogue. Put product labels in the product catalogues.
+The starter supplies `account.settings` and `accountMfa.reloadSettings` in English
+and Russian. Add both keys to every extra core catalogue. Put product labels in the product catalogues.
 Select missing client namespaces once at the owning server boundary.
 
 ### Upgrade a custom header
@@ -104,6 +104,8 @@ that starts a new flow. Keep owner synchronization outside the keyed group.
 
 A late sign-out response must leave a replacement session's cache, tabs and
 current page intact. A new login by the same person also replaces the session.
+If the old security screen is still waiting, reload settings with the button
+to read the current session. Check that the old account details have disappeared.
 
 Keep forced sign-in, expired sessions, active MFA cancellation, staff and Console
 outside the product prompt. Restore the product safeguard before rolling back.
