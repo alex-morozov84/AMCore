@@ -18,6 +18,9 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- Products can [replace the dashboard header and guard sign-out](docs/product-admin/account-menu-and-profile.md#place-or-replace-the-menu) and [add an organization panel](docs/product-admin/integration.md#add-a-panel-above-the-organization-overview).
+  **Custom headers:** remove duplicate session and time providers when upgrading `OrganizationAccessFrame`. Add `account.settings` to extra locales.
+
 - Forks can keep HTTP and worker modules, shared exports, OpenAPI expectations and translations in [product files](docs/operations/updating-a-fork.md#preserve-product-registrations).
   **Breaking for forks with extra languages.** Before building, add `apps/web/messages/product/<locale>.json` for each, even if disabled. Use `{}` for an empty file. Check catalogue parity.
 

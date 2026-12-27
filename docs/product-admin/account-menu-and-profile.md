@@ -52,21 +52,63 @@ browser limits and a replacement view. Calling the hook directly skips image pre
 
 ## Place or replace the menu
 
-`AccountMenu` is placed once in each shell composition:
+For the personal dashboard, change the `DashboardHeader` export in
+`apps/web/src/_app/site-account-menu/index.ts`. Export a product component
+that renders `<AccountMenu settingsHref="/settings" />` from `@/widgets/account-menu`.
+Provide that route. The localized Settings link replaces the profile dialog.
+Omit the prop to restore Profile. Keep `ProductAdminHeader` and its staff actions.
 
-```tsx
-<AppShell headerEnd={<AccountMenu />} /* ... */ />
-```
+For a shared identity change, edit `widgets/account-menu/ui/account-identity.tsx`.
+Both menus use its name, email and action class. For a site-only identity,
+use a separate dashboard component with `useCurrentUser` and `useAvatarEditor`.
+Keep the trigger accessible, reserve its width and include `TimeMenu` in the dropdown.
+The starter supplies `account.settings` in English and Russian. Add that key
+to every extra core catalogue. Put product labels in the product catalogues.
+Select missing client namespaces once at the owning server boundary.
 
-To move it (for example into your own sidebar footer or shell), render `<AccountMenu />` elsewhere. To restyle it, edit the
-JSX; it uses shared primitives and semantic tokens. To replace it, build your own UI over
-`useCurrentUser` and `useAvatarEditor` and pass it to `headerEnd`, or drop the slot.
+### Upgrade a custom header
 
-To move just the time choice in product administration, keep `ProductAdminHeader`
-and its staff security and logout options. Move `<TimeMenu />` from `AccountMenu`
-into another dropdown's content under the same `PortalTime`. Both time components
-come from `@/features/time-mode`. If the portal should retain the original placement,
-make the slot conditional in the shared menu and select it in `ProductAdminHeader`.
+`OrganizationAccessFrame` now always supplies `PortalSessionBoundary` and
+`PortalTime`, including with a custom `headerEnd`. Remove duplicate providers
+in the same update. Set `sessionLoginHref` for the intended login destination.
+If your shell owns a different session model, compose `AppShell` directly
+with your session check, one time provider and the required client messages.
+Keep the page admission check. A header cannot authorize a page.
+
+Check both languages, narrow screens, keyboard focus, time choice and active links.
+On a shared path, sign-out ends the shared session. On a separate staff host,
+check independent logins and sign-out. Verify one session check per intended
+trigger, including return to the tab, and the correct login URL.
+To roll back, restore the previous frame, providers, header and guard together.
+
+### Ask before a voluntary sign-out
+
+1. In a client component, pass `requestLogout` and `logoutDisabled` to the personal
+   menu and render the product dialog alongside it. In `_app/account-security`,
+   return the same guard's request, blocked state and dialog as `request`, `blocked`
+   and `feedback` from `ui/personal-logout.ts`. Supply missing translations in
+   `server/personal-logout-messages.tsx`.
+2. The request receives `(proceed, expected, current)`. Bind the draft to its owner
+   and the expected session. Block further starts while deciding. On cancellation,
+   drop the continuation. Keep the form, files and session. On confirmation, check
+   `current()` after the last wait immediately before any deletion. Reject stale
+   dialogs after navigation, session changes or a new authentication flow.
+3. Call `proceed()` once. It rechecks the attempt and session. Deletion and
+   sign-out are separate operations. Explain irreversible loss before confirmation.
+   If a reply is lost, check the session and remaining data before retrying.
+   Test cancellation, double confirmation and a user switch during the request.
+
+If the header survives navigation, reset the guard, dialog and menu together
+when the page changes. Key that group by pathname and any query parameter
+that starts a new flow. Keep owner synchronization outside the keyed group.
+
+A late sign-out response must leave a replacement session's cache, tabs and
+current page intact. A new login by the same person also replaces the session.
+
+Keep forced sign-in, expired sessions, active MFA cancellation, staff and Console
+outside the product prompt. Restore the product safeguard before rolling back.
+
+### Place the time choice
 
 For a settings page or sidebar, build your own radio group with `useTimeZone()`
 from `@/shared/lib/console-time-zone`. Read `mode` when `ready`. Disable changes

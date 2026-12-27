@@ -64,13 +64,9 @@ export async function OrganizationAccessFrame({
         'dashboard',
       ]}
     >
-      {!headerEnd || sessionLoginHref ? (
-        <PortalSessionBoundary loginHref={sessionLoginHref}>
-          <PortalTime>{shell}</PortalTime>
-        </PortalSessionBoundary>
-      ) : (
-        shell
-      )}
+      <PortalSessionBoundary loginHref={sessionLoginHref}>
+        <PortalTime>{shell}</PortalTime>
+      </PortalSessionBoundary>
     </ClientMessages>
   )
 }

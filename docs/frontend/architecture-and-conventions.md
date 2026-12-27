@@ -615,6 +615,9 @@ content mount without AppShell), `index.client.ts` (menu), and `index.config.ts`
 slice; lower layers and arbitrary deep imports remain forbidden. The existing
 slice index preserves compatibility but has a mixed module graph. See
 [product integration](../product-admin/integration.md).
+Select a [personal header](../product-admin/account-menu-and-profile.md#place-or-replace-the-menu)
+or an [authorized organization panel](../product-admin/integration.md#add-a-panel-above-the-organization-overview)
+at the application boundary. Pass rendered content across the server/client boundary.
 
 Invitation routes use the named `_app/invitation-flow/index.server.ts`,
 `index.client.ts`, and `index.config.ts` capability entries for server wiring,

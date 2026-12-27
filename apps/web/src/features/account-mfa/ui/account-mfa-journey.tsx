@@ -21,6 +21,7 @@ import { MfaSecuritySettings } from './security-settings'
 export function AccountMfaJourney({
   controller,
   onExit,
+  requestExit,
   onComplete,
   passwordRecoveryHref,
   embedded = false,
@@ -30,6 +31,7 @@ export function AccountMfaJourney({
 }: {
   controller: AccountMfaController
   onExit: () => void | Promise<void>
+  requestExit?: (exit: () => Promise<void>) => void | Promise<void>
   onComplete: () => void
   passwordRecoveryHref?: string
   embedded?: boolean
@@ -71,7 +73,7 @@ export function AccountMfaJourney({
     }
   }, [controller, state.phase, state.view])
   const pending = state.phase === 'submitting' || exiting
-  const exit = async () => {
+  const completeExit = async () => {
     if (exiting) return
     setExiting(true)
     setExitError(undefined)
@@ -84,6 +86,7 @@ export function AccountMfaJourney({
       setExiting(false)
     }
   }
+  const exit = () => (requestExit ? requestExit(completeExit) : completeExit())
   const { view } = state
   const settingsPage = settingsContent !== undefined
   const hideProtection =

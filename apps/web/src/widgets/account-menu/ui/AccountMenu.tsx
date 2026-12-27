@@ -2,25 +2,23 @@
 
 import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { LogOut, Shield, UserRound } from 'lucide-react'
+import { LogOut, Settings, Shield, UserRound } from 'lucide-react'
 
 import { useCurrentUser, UserAvatar } from '@/entities/user'
-import { useLogout } from '@/features/auth-logout'
+import { type RequestLogout, useLogout, useRequestedLogout } from '@/features/auth-logout'
 import { TimeMenu } from '@/features/time-mode'
 import type { AuthActionBase } from '@/shared/api/auth-api'
 import { Button } from '@/shared/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
 import { RouteProgressLink } from '@/shared/ui/route-progress-link'
 import { Skeleton } from '@/shared/ui/skeleton'
 
+import { accountActionClass, AccountIdentity } from './account-identity'
 import { ProfileDialog } from './ProfileDialog'
 
 /**
@@ -29,10 +27,16 @@ import { ProfileDialog } from './ProfileDialog'
  * shell: the application places it, a downstream can move, restyle or replace it.
  */
 export function AccountMenu({
+  settingsHref,
+  requestLogout,
+  logoutDisabled,
   logoutOptions,
   passwordOptions,
   securityHref = '/account/security',
 }: {
+  settingsHref?: string
+  requestLogout?: RequestLogout
+  logoutDisabled?: boolean
   securityHref?: string
   passwordOptions?: {
     actionBase: AuthActionBase
@@ -46,6 +50,7 @@ export function AccountMenu({
   const tAuth = useTranslations('auth')
   const { data, isPending } = useCurrentUser()
   const logout = useLogout(logoutOptions)
+  const request = useRequestedLogout(logoutOptions ? undefined : requestLogout)
   const [profileOpen, setProfileOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const user = data?.user
@@ -69,37 +74,52 @@ export function AccountMenu({
           <span className="hidden w-36 truncate text-left text-sm sm:inline-block">{label}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)]">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel className="flex flex-col gap-0.5">
-              <span className="truncate text-sm font-medium text-foreground">{label}</span>
-              {user.name && <span className="truncate">{user.email}</span>}
-            </DropdownMenuLabel>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => setProfileOpen(true)}>
-            <UserRound className="size-4" />
-            {t('profile')}
-          </DropdownMenuItem>
-          <DropdownMenuItem render={<RouteProgressLink href={securityHref} />}>
+          <AccountIdentity name={user.name} email={user.email} />
+          {settingsHref ? (
+            <DropdownMenuItem
+              className={accountActionClass}
+              nativeButton={false}
+              render={<RouteProgressLink href={settingsHref} />}
+            >
+              <Settings className="size-4" />
+              {t('settings')}
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem className={accountActionClass} onClick={() => setProfileOpen(true)}>
+              <UserRound className="size-4" />
+              {t('profile')}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            className={accountActionClass}
+            render={<RouteProgressLink href={securityHref} />}
+          >
             <Shield className="size-4" />
             {t('securityLink')}
           </DropdownMenuItem>
           <TimeMenu />
           <DropdownMenuItem
-            onClick={() => logout.mutate(data?.contextSession)}
-            disabled={logout.isPending}
+            className={accountActionClass}
+            onClick={() => {
+              const session = data?.contextSession
+              if (!request) logout.mutate(session)
+              else if (session) void request(() => logout.mutate(session), session)
+            }}
+            disabled={logout.isPending || (!!request && (logoutDisabled || !data?.contextSession))}
           >
             <LogOut className="size-4" />
             {tAuth('logout')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <ProfileDialog
-        open={profileOpen}
-        onOpenChange={setProfileOpen}
-        finalFocus={trigger}
-        {...passwordOptions}
-      />
+      {!settingsHref && (
+        <ProfileDialog
+          open={profileOpen}
+          onOpenChange={setProfileOpen}
+          finalFocus={trigger}
+          {...passwordOptions}
+        />
+      )}
     </>
   )
 }

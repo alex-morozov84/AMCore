@@ -9,6 +9,9 @@ See [local panel hostnames](../operations/local-stands.md#local-panel-hostnames)
 For review on a second device, use the [Wi-Fi preview](../operations/local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi).
 Check the printed panel address and its session on the same stand as the portal.
 
+When replacing the site header, [keep one session boundary and one time provider](account-menu-and-profile.md#upgrade-a-custom-header).
+Leave the staff login destination and staff account actions in the administration shell.
+
 ## Public addresses
 
 The checked-in source is `packages/shared/src/config/product-admin.json`:

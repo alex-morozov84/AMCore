@@ -1,3 +1,4 @@
+export { renderOrganizationPanel } from './organization-panel'
 export { requireProductAdmin } from './server/admission'
 export { productAdminAuthHandlers } from './server/auth-handlers'
 export { ProductAdminDeniedPage, ProductAdminRecovery } from './server/denied-page'
