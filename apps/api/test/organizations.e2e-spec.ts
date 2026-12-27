@@ -493,6 +493,11 @@ describe('Organizations (e2e)', () => {
         })
         .expect(201)
       const apiKey = keyRes.body.key as string
+      const own = await request(app.getHttpServer())
+        .get(`/organizations/${orgRes.id}`)
+        .set('Authorization', `Bearer ${apiKey}`)
+        .expect(200)
+      expect(own.body.id).toBe(orgRes.id)
 
       await request(app.getHttpServer())
         .post('/organizations')
@@ -515,6 +520,11 @@ describe('Organizations (e2e)', () => {
         })
         .expect(201)
       const apiKey = keyRes.body.key as string
+      const own = await request(app.getHttpServer())
+        .get(`/organizations/${orgRes.id}`)
+        .set('Authorization', `Bearer ${apiKey}`)
+        .expect(200)
+      expect(own.body.id).toBe(orgRes.id)
 
       await request(app.getHttpServer())
         .get('/organizations')

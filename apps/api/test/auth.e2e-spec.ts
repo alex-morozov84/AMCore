@@ -1146,6 +1146,10 @@ describe('Auth (e2e)', () => {
         .send({ name: 'Carrier', organizationId: org.id, scopes: ['read:User'] })
         .expect(201)
       const apiKey = keyRes.body.key as string
+      await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${apiKey}`)
+        .expect(200)
 
       await request(app.getHttpServer())
         .patch('/auth/me')
@@ -1369,6 +1373,10 @@ describe('Auth (e2e)', () => {
         .expect(201)
 
       apiKey = keyRes.body.key as string
+      await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${apiKey}`)
+        .expect(200)
     })
 
     it('rejects GET /auth/sessions with api key auth', async () => {
