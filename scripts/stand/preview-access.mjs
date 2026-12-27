@@ -76,8 +76,9 @@ function checkBuild(settings) {
 
 export async function selection({ use, profile, lane = 'real-stack', mobile, policy }, recorded) {
   const purpose = use === 'e2e' ? 'e2e' : 'preview'
+  const advice = use === 'local' ? 'Use a separate checkout' : 'Use a fresh ID'
   if (recorded && (recorded.state === 'purged' || recorded.purpose !== purpose || recorded.mocked))
-    throw new Error('Stand purpose or state is incompatible. Use a fresh ID')
+    throw new Error(`Stand purpose or state is incompatible. ${advice}`)
   const settings = {
     locales: config.readLocaleSettings(root),
     'admin-console': config.readAdminConsoleSettings(root),
@@ -85,7 +86,7 @@ export async function selection({ use, profile, lane = 'real-stack', mobile, pol
   }
   const access = config.readProductAccess(root)
   if (recorded && !isDeepStrictEqual(access, config.readProductAccess(recorded.snapshot)))
-    throw new Error('Stand access changed. Use a fresh ID')
+    throw new Error(`Stand access changed. ${advice}`)
   const consoleEnabled = settings['admin-console'].mode !== 'disabled'
   const staff = settings['product-admin'].mode === 'host'
   const topology = staff || settings['admin-console'].mode === 'host' ? 'host' : 'path'
@@ -99,7 +100,7 @@ export async function selection({ use, profile, lane = 'real-stack', mobile, pol
     if (use === 'local') profile = module.localProfile
     if (use === 'local' && profile === undefined) {
       if (recorded?.productStand || recorded?.fixtureProfile)
-        throw new Error('Local profile changed')
+        throw new Error(`Local profile changed. ${advice}`)
       return { settings, access }
     }
     const entry = module.productProfiles.get(profile)
@@ -132,7 +133,7 @@ export async function selection({ use, profile, lane = 'real-stack', mobile, pol
       !!recorded.mobileNames !== !!mobile ||
       (policy === 'preserve' && !isDeepStrictEqual(recorded.sourceSettings, settings)))
   )
-    throw new Error('Preview profile or settings changed. Use a fresh stand ID')
+    throw new Error(`Stand profile or settings changed. ${advice}`)
   if (use !== 'e2e') checkBuild(settings)
   return { profile, policy, product, settings, access }
 }

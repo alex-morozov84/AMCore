@@ -65,6 +65,7 @@ Within a checkout, `pnpm local` selects a local database from these settings:
 Changing only the default language selects a separate database. Returning
 to the previous settings reuses the previous database if you retained it.
 Changes to code, themes, or CI keep the same database.
+If access or mail capture changes, restore compatible settings or use a separate checkout.
 
 When using a separate local HTTPS host, follow the browser trust instructions
 below. For native watch mode, see [API development](../backend/api-build.md#development).

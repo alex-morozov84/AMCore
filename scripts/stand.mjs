@@ -521,10 +521,9 @@ async function launch() {
   if (action === 'preview' || productFixture || token) {
     original = await existingStand()
     if (original && productFixture) throw new Error('Product tests require a fresh stand ID')
-    const use = token ? 'local' : action
     const profile = fixture ?? value('--profile', original?.fixtureProfile ?? 'default')
     const policy = value('--settings-policy', original?.settingsPolicy)
-    request = { use, profile, lane, mobile: mobileNames, policy }
+    request = { use: token ? 'local' : action, profile, lane, mobile: mobileNames, policy }
     selected = await access.selection(request, original)
     settingsPolicy = selected.policy ?? settingsPolicy
     if (token) await assertLocalDispatch(id, token, selected)
