@@ -17,6 +17,7 @@ import { directApi } from './credential-containment.helpers'
 import {
   browserCredentialRequest,
   ensureAdministrationSession,
+  loginViaUi,
   probeRefusalEvidence,
   productAdministrationOrigin,
   signInPreparedBrowserAccount,
@@ -403,11 +404,42 @@ test('adoption issues, reads and revokes an invitation in one journey', async ({
   await expect(invitationRow).toHaveCount(0)
 })
 
+async function expectColleagueDenied(staff: BrowserContext, email: string) {
+  const origin = productAdministrationOrigin()
+  expect(origin).not.toBe(activeTarget().origins.product)
+  const page = await staff.newPage()
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.url() === `${origin}/api/product-admin/auth/login` && r.request().method() === 'POST'
+    ),
+    loginViaUi(page, email, { origin }),
+  ])
+  // Playwright's JSON parse error can include the entire credential body.
+  let matches: boolean
+  try {
+    const data = response.request().postDataJSON()
+    matches = data?.email === email && data?.password === TEST_PASSWORD
+  } catch {
+    throw new Error('Invalid staff login body')
+  }
+  expect(matches).toBe(true)
+  expect(response.status()).toBe(403)
+  expect((await response.json()).errorCode).not.toBe('AUTH_ORIGIN_REJECTED')
+  const cookies = await staff.cookies(origin)
+  expect(cookies.some((c) => c.name === '__Host-amcore_staff_session')).toBe(false)
+  const profile = await staff.request.get(`${origin}/api/auth/me`, { maxRedirects: 0 })
+  expect(profile.status()).toBe(401)
+}
+
 async function issueColleagueKey(browser: Browser, team: Awaited<ReturnType<typeof adoptionTeam>>) {
   const { colleagueEmail, org, target, messages } = team
+  // This context is registered for failure-DOM cleanup before its first credential-bearing step.
+  const staff = await browser.newContext()
+  ownedContexts.push(staff)
   if (!colleagueCanUseAdmin) {
     const auth = await safeApi('auth/login', { email: colleagueEmail, password: TEST_PASSWORD })
     expect(auth.user.id).toBe(team.colleague.id)
+    await expectColleagueDenied(staff, colleagueEmail)
     const result = await safeApi(
       'api-keys',
       { name: 'Adopter export', organizationId: org, scopes: ['read:Organization'] },
@@ -416,9 +448,6 @@ async function issueColleagueKey(browser: Browser, team: Awaited<ReturnType<type
     return result.key as string
   }
   const roles = messages.organizationRoles
-  // This context is registered for failure-DOM cleanup before its first credential-bearing step.
-  const staff = await browser.newContext()
-  ownedContexts.push(staff)
   expect(
     (
       await browserCredentialRequest(staff.request, `${target.origins.product}/api/auth/login`, {
