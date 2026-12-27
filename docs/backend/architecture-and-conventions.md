@@ -515,11 +515,40 @@ an existing controlled-clock fixture at the layer that owns the clock.
 For [closed products](../product-admin/placement-and-sessions.md#set-product-access), use
 `apps/api/test/account-fixture.ts` and `organization-fixture.ts` for ordinary prerequisites.
 `signInFixtureAccount` registers when open or prepares an unverified account and signs in when closed.
-Use `prepareLegacySession` only for old direct sessions. `prepareOrganization` creates ordinary data.
+Use `prepareLegacySession` only for an old direct session with a session ID and no session family record.
+Use `prepareOrganization` for an ordinary organization with its ADMIN. Add the other user with
+`seedOrgMember` when membership is a prerequisite. Verify distinct users, roles and the initial access
+revision. Exercise the actual role change and check access again with the original token.
 For initial setup, verify the mailbox first and use the real setup command. Never seed the result under test.
 In `organization-provisioning-lifecycle.e2e-spec.ts` a valid invite reaches `verify_email`,
 then `ready` after verification. Require no membership until acceptance, then check the granted role.
-Keep real HTTP 201 signup tests in an explicitly open test module, separate from closed 403 checks.
+
+When the open action itself matters, use the test helpers in `apps/api/test`:
+
+- For a series of signups, call `setupWithOpenSignup()` from `open-signup.fixture.ts` before importing
+  the application. It selects configurable signup and sets `AUTH_PUBLIC_SIGNUP_ENABLED=true` at startup,
+  even with inherited false. Its `finally` removes the module override and restores the previous value
+  or absence on error and success. Use a separate process. Check HTTP 201 and the actual welcome job.
+- For one action in a mixed suite, use `withOpenAction(app, flag, action)` from `open-action.fixture.ts`.
+  Choose `AUTH_PUBLIC_SIGNUP_ENABLED` or `ORG_SELF_SERVICE_CREATION_ENABLED`. The helper changes only
+  that flag on this application and restores its previous settings reader in `finally`.
+  Avoid concurrent unrelated tests. In a race, watch both operations for early completion or failure
+  while waiting for the lock. Preserve the first failure. Release the barrier and await all started
+  operations in `finally` inside the action, before the helper restores the flag.
+
+Check prerequisites before relying on an error or a neutral response. For a switch denial, verify a
+real organization ID, its owner and the caller's lack of membership. For resend, check the unverified
+user's old token row is consumed and a single unused row has a new ID. Never log the token.
+
+Verify product restrictions separately on the compiled closed build without overrides. Keep independent
+mode expectations. If startup rejects true, set the closed flag to false and check the build settings.
+Expect 403 with `PUBLIC_SIGNUP_DISABLED` for a valid anonymous signup and `ORGANIZATION_CREATION_DISABLED`
+for creation with a working ordinary user token. Check for no new account, session, organization,
+membership, creation result or email.
+
+See [role changes and aclVersion](../../apps/api/test/organization-members.e2e-spec.ts), [locks](../../apps/api/test/organization-establishment-races.e2e-spec.ts)
+and [creation results](../../apps/api/test/organization-establishment.e2e-spec.ts). For startup and queue checks see [email tests](../../apps/api/test/email-secrets.e2e-spec.ts).
+[Session setup](../../apps/api/test/account-fixture.ts) verifies the session ID and checks for a family record.
 
 Concurrent HTTP requests do not arrive simultaneously at Redis. A replenishing
 rate limiter can accept another request while the batch is still arriving.

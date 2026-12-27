@@ -12,6 +12,8 @@ import {
 import { InvitationContinuationService } from '../../src/core/invitations/invitation-continuation.service'
 import { invitationClock } from '../../src/core/invitations/invitation-locks'
 import type { InvitationProofFixture } from '../helpers/invitation-proof'
+import { withOpenAction } from '../open-action.fixture.js'
+
 const jest = import.meta.jest
 
 const EMAIL = 'commit-boundary@example.test'
@@ -126,10 +128,12 @@ export function registerRegistrationCommitProofs(getFixture: () => InvitationPro
   it('RC3 ordinary and invited signup for one canonical email leave exactly one account', async () => {
     const { f, admission, auth } = await admitted()
 
-    const results = await Promise.allSettled([
-      auth.register({ email: EMAIL, password: PASSWORD }, {}),
-      auth.registerInvited({ password: PASSWORD }, admission.credential, { handoff: proof() }),
-    ])
+    const results = await withOpenAction(f.context.app, 'AUTH_PUBLIC_SIGNUP_ENABLED', () =>
+      Promise.allSettled([
+        auth.register({ email: EMAIL, password: PASSWORD }, {}),
+        auth.registerInvited({ password: PASSWORD }, admission.credential, { handoff: proof() }),
+      ])
+    )
 
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
     for (const result of results) {

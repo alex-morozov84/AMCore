@@ -17,6 +17,7 @@ import { PermissionsCacheService } from '../src/core/auth/permissions-cache.serv
 import { OrganizationsService } from '../src/core/organizations/organizations.service'
 import type { PrismaService } from '../src/prisma'
 
+import { prepareLegacySession } from './account-fixture.js'
 import { assertFamiliesCloseRoutes, scopedContextRoutes } from './context-policy-coverage'
 import {
   cleanDatabase,
@@ -27,7 +28,9 @@ import {
   setupE2ETest,
   teardownE2ETest,
 } from './helpers'
+import { withOpenAction } from './open-action.fixture.js'
 import { loginDomainOperator } from './operator-auth.fixture.js'
+import { prepareOrganization } from './organization-fixture.js'
 
 const jest = import.meta.jest
 
@@ -52,32 +55,24 @@ describe('Organizations (e2e)', () => {
     await cleanDatabase(prisma, context.cache, context.throttlerStorage)
   })
 
-  /** Register a user and return their access token */
-  async function registerAndLogin(email: string, password = 'StrongP@ss123') {
-    const res = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password })
-      .expect(201)
-    return res.body.accessToken as string
+  async function personalToken(email: string, password = 'StrongP@ss123') {
+    const { accessToken } = await prepareLegacySession(app, { email, password })
+    return accessToken
   }
 
   describe('personal JWT explicit organization context', () => {
     it('recomputes capability after role loss and conceals removed membership with the same personal JWT', async () => {
-      const token = await registerAndLogin('context-freshness@example.com')
+      const token = await personalToken('context-freshness@example.com')
       const actor = app.get(JwtService).verify(token)
-      const org = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Fresh context' })
-        .expect(201)
+      const org = await prepareOrganization(app, token, { name: 'Fresh context' })
       const initial = await request(app.getHttpServer())
-        .get(`/organizations/${org.body.id}/context`)
+        .get(`/organizations/${org.id}/context`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200)
       expect(initial.body.canManageTeamAccess).toBe(true)
       expect(initial.body.actorAffordances['teamAccess.manage']).toBe('allowed')
       const member = await prisma.orgMember.findUniqueOrThrow({
-        where: { userId_organizationId: { userId: actor.sub, organizationId: org.body.id } },
+        where: { userId_organizationId: { userId: actor.sub, organizationId: org.id } },
       })
       const memberRole = await prisma.role.findFirstOrThrow({
         where: { name: 'MEMBER', isSystem: true },
@@ -86,12 +81,12 @@ describe('Organizations (e2e)', () => {
         await tx.memberRole.deleteMany({ where: { memberId: member.id } })
         await tx.memberRole.create({ data: { memberId: member.id, roleId: memberRole.id } })
         await tx.organization.update({
-          where: { id: org.body.id },
+          where: { id: org.id },
           data: { aclVersion: { increment: 1 } },
         })
       })
       const changed = await request(app.getHttpServer())
-        .get(`/organizations/${org.body.id}/context`)
+        .get(`/organizations/${org.id}/context`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200)
       expect(changed.body.canManageTeamAccess).toBe(false)
@@ -99,12 +94,12 @@ describe('Organizations (e2e)', () => {
       await prisma.$transaction(async (tx) => {
         await tx.orgMember.delete({ where: { id: member.id } })
         await tx.organization.update({
-          where: { id: org.body.id },
+          where: { id: org.id },
           data: { aclVersion: { increment: 1 } },
         })
       })
       await request(app.getHttpServer())
-        .get(`/organizations/${org.body.id}/context`)
+        .get(`/organizations/${org.id}/context`)
         .set('Authorization', `Bearer ${token}`)
         .expect(404)
     })
@@ -123,12 +118,9 @@ describe('Organizations (e2e)', () => {
       )
     })
     it('reads safe current authority and writes selected target without switch; body overrides cannot mutate', async () => {
-      const token = await registerAndLogin('context-owner@example.com')
-      const org = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Selected' })
-        .expect(201)
+      const token = await personalToken('context-owner@example.com')
+      const org = await prepareOrganization(app, token, { name: 'Selected' })
+      const { slug } = await prisma.organization.findUniqueOrThrow({ where: { id: org.id } })
       const versions = jest.spyOn(app.get(OrgAclVersionService), 'getCurrent')
       const memberships = jest.spyOn(prisma.orgMember, 'findUnique')
       const organizations = jest.spyOn(prisma.organization, 'findUnique')
@@ -136,11 +128,11 @@ describe('Organizations (e2e)', () => {
       const cacheBefore = permissions.getMetrics()
       try {
         const context = await request(app.getHttpServer())
-          .get(`/organizations/${org.body.id}/context`)
+          .get(`/organizations/${org.id}/context`)
           .set('Authorization', `Bearer ${token}`)
           .expect(200)
         expect(context.body).toMatchObject({
-          organization: { id: org.body.id, name: 'Selected', slug: org.body.slug },
+          organization: { id: org.id, name: 'Selected', slug },
           canManageTeamAccess: true,
           actorAffordances: { 'teamAccess.manage': 'allowed', 'organization.read': 'allowed' },
           recordAffordances: {
@@ -159,49 +151,37 @@ describe('Organizations (e2e)', () => {
         organizations.mockRestore()
       }
       await request(app.getHttpServer())
-        .patch(`/organizations/${org.body.id}`)
+        .patch(`/organizations/${org.id}`)
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'Renamed' })
         .expect(200)
-      const before = await prisma.organization.findUniqueOrThrow({ where: { id: org.body.id } })
+      const before = await prisma.organization.findUniqueOrThrow({ where: { id: org.id } })
       await request(app.getHttpServer())
-        .patch(`/organizations/${org.body.id}`)
+        .patch(`/organizations/${org.id}`)
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'Must not write', organizationId: 'foreign' })
         .expect(400)
-      expect(await prisma.organization.findUniqueOrThrow({ where: { id: org.body.id } })).toEqual(
-        before
-      )
+      expect(await prisma.organization.findUniqueOrThrow({ where: { id: org.id } })).toEqual(before)
       await request(app.getHttpServer())
-        .patch(`/organizations/${org.body.id}`)
+        .patch(`/organizations/${org.id}`)
         .set('Authorization', `Bearer ${token}`)
         .set('X-AMCore-Organization-ID', 'foreign')
         .send({ name: 'Must not write' })
         .expect(400)
-      expect(await prisma.organization.findUniqueOrThrow({ where: { id: org.body.id } })).toEqual(
-        before
-      )
+      expect(await prisma.organization.findUniqueOrThrow({ where: { id: org.id } })).toEqual(before)
     })
 
     it('conceals missing/nonmember context, enforces legacy target and requires platform membership on new overview', async () => {
-      const actorToken = await registerAndLogin('context-actor@example.com')
-      const ownerToken = await registerAndLogin('context-foreign@example.com')
-      const own = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${actorToken}`)
-        .send({ name: 'Own' })
-        .expect(201)
-      const foreign = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${ownerToken}`)
-        .send({ name: 'Foreign' })
-        .expect(201)
+      const actorToken = await personalToken('context-actor@example.com')
+      const ownerToken = await personalToken('context-foreign@example.com')
+      const own = await prepareOrganization(app, actorToken, { name: 'Own' })
+      const foreign = await prepareOrganization(app, ownerToken, { name: 'Foreign' })
       const selected = await request(app.getHttpServer())
-        .post(`/organizations/${own.body.id}/switch`)
+        .post(`/organizations/${own.id}/switch`)
         .set('Authorization', `Bearer ${actorToken}`)
         .expect(200)
       await request(app.getHttpServer())
-        .get(`/organizations/${foreign.body.id}/context`)
+        .get(`/organizations/${foreign.id}/context`)
         .set('Authorization', `Bearer ${actorToken}`)
         .expect(404)
       await request(app.getHttpServer())
@@ -209,7 +189,7 @@ describe('Organizations (e2e)', () => {
         .set('Authorization', `Bearer ${actorToken}`)
         .expect(404)
       await request(app.getHttpServer())
-        .get(`/organizations/${foreign.body.id}/context`)
+        .get(`/organizations/${foreign.id}/context`)
         .set('Authorization', `Bearer ${selected.body.accessToken}`)
         .expect(403)
       const jwt = app.get(JwtService)
@@ -232,16 +212,16 @@ describe('Organizations (e2e)', () => {
         systemRole: SystemRole.SuperAdmin,
       })
       await request(app.getHttpServer())
-        .get(`/organizations/${foreign.body.id}/context`)
+        .get(`/organizations/${foreign.id}/context`)
         .set('Authorization', `Bearer ${platform}`)
         .expect(404)
       await request(app.getHttpServer())
-        .get(`/organizations/${own.body.id}/context`)
+        .get(`/organizations/${own.id}/context`)
         .set('Authorization', `Bearer ${platform}`)
         .expect(200)
       // Promotion invalidates the original unprotected token before member discovery.
       await request(app.getHttpServer())
-        .get(`/organizations/${foreign.body.id}`)
+        .get(`/organizations/${foreign.id}`)
         .set('Authorization', `Bearer ${actorToken}`)
         .expect(409)
     })
@@ -249,20 +229,12 @@ describe('Organizations (e2e)', () => {
 
   describe('current privileged admission before tenant bypasses', () => {
     it('demotion closes ordinary row-lock and TeamAccess bypasses without session/cache cleanup', async () => {
-      const actorToken = await registerAndLogin('privilege@example.com')
-      const ownerToken = await registerAndLogin('foreign@example.com')
+      const actorToken = await personalToken('privilege@example.com')
+      const ownerToken = await personalToken('foreign@example.com')
       const jwt = app.get(JwtService)
       const actor = jwt.verify(actorToken)
-      const own = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${actorToken}`)
-        .send({ name: 'Owned' })
-        .expect(201)
-      const foreign = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${ownerToken}`)
-        .send({ name: 'Foreign' })
-        .expect(201)
+      const own = await prepareOrganization(app, actorToken, { name: 'Owned' })
+      const foreign = await prepareOrganization(app, ownerToken, { name: 'Foreign' })
       await prisma.user.update({
         where: { id: actor.sub },
         data: { systemRole: SystemRole.SuperAdmin },
@@ -284,37 +256,37 @@ describe('Organizations (e2e)', () => {
         fid: protectedClaims.fid,
         securityVersion: protectedClaims.securityVersion,
         systemRole: SystemRole.SuperAdmin,
-        organizationId: foreign.body.id,
+        organizationId: foreign.id,
         aclVersion: 0,
       })
       await request(app.getHttpServer())
-        .get(`/organizations/${foreign.body.id}/roles`)
+        .get(`/organizations/${foreign.id}/roles`)
         .set('Authorization', `Bearer ${stale}`)
         .expect(200)
       await request(app.getHttpServer())
-        .patch(`/organizations/${foreign.body.id}`)
+        .patch(`/organizations/${foreign.id}`)
         .set('Authorization', `Bearer ${stale}`)
         .send({ name: 'Live platform write' })
         .expect(200)
       await prisma.user.update({ where: { id: actor.sub }, data: { systemRole: SystemRole.User } })
-      const before = await prisma.organization.findUniqueOrThrow({ where: { id: foreign.body.id } })
+      const before = await prisma.organization.findUniqueOrThrow({ where: { id: foreign.id } })
       await request(app.getHttpServer())
-        .get(`/organizations/${foreign.body.id}/roles`)
+        .get(`/organizations/${foreign.id}/roles`)
         .set('Authorization', `Bearer ${stale}`)
         .expect(403)
       await request(app.getHttpServer())
-        .patch(`/organizations/${foreign.body.id}`)
+        .patch(`/organizations/${foreign.id}`)
         .set('Authorization', `Bearer ${stale}`)
         .send({ name: 'Must not write' })
         .expect(403)
-      const after = await prisma.organization.findUniqueOrThrow({ where: { id: foreign.body.id } })
+      const after = await prisma.organization.findUniqueOrThrow({ where: { id: foreign.id } })
       expect(after).toEqual(before)
       await request(app.getHttpServer())
         .get('/admin/access')
         .set('Authorization', `Bearer ${stale}`)
         .expect(403)
       const derived = await request(app.getHttpServer())
-        .post(`/organizations/${own.body.id}/switch`)
+        .post(`/organizations/${own.id}/switch`)
         .set('Authorization', `Bearer ${stale}`)
         .expect(200)
       expect(jwt.verify(derived.body.accessToken).systemRole).toBe(SystemRole.User)
@@ -325,13 +297,13 @@ describe('Organizations (e2e)', () => {
       }
       try {
         await request(app.getHttpServer())
-          .patch(`/organizations/${foreign.body.id}`)
+          .patch(`/organizations/${foreign.id}`)
           .set('Authorization', `Bearer ${stale}`)
           .send({ name: 'Outage write' })
           .expect(500)
-        expect(
-          await prisma.organization.findUniqueOrThrow({ where: { id: foreign.body.id } })
-        ).toEqual(before)
+        expect(await prisma.organization.findUniqueOrThrow({ where: { id: foreign.id } })).toEqual(
+          before
+        )
       } finally {
         roles.readPrimaryProjection = lookup
       }
@@ -340,13 +312,15 @@ describe('Organizations (e2e)', () => {
 
   describe('POST /organizations', () => {
     it('creates org and returns it', async () => {
-      const token = await registerAndLogin('admin@example.com')
+      const token = await personalToken('admin@example.com')
 
-      const res = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme Corp', slug: 'acme' })
-        .expect(201)
+      const res = await withOpenAction(app, 'ORG_SELF_SERVICE_CREATION_ENABLED', () =>
+        request(app.getHttpServer())
+          .post('/organizations')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ name: 'Acme Corp', slug: 'acme' })
+          .expect(201)
+      )
 
       expect(res.body).toMatchObject({ name: 'Acme Corp', slug: 'acme' })
     })
@@ -358,11 +332,8 @@ describe('Organizations (e2e)', () => {
 
   describe('GET /organizations', () => {
     it('returns orgs the user belongs to', async () => {
-      const token = await registerAndLogin('admin@example.com')
-      await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme Corp' })
+      const token = await personalToken('admin@example.com')
+      await prepareOrganization(app, token, { name: 'Acme Corp' })
 
       const res = await request(app.getHttpServer())
         .get('/organizations')
@@ -380,13 +351,8 @@ describe('Organizations (e2e)', () => {
 
   describe('POST /organizations/:id/switch', () => {
     it('returns new access token with org context', async () => {
-      const token = await registerAndLogin('admin@example.com')
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme Corp' })
-
-      const orgId = orgRes.body.id as string
+      const token = await personalToken('admin@example.com')
+      const { id: orgId } = await prepareOrganization(app, token, { name: 'Acme Corp' })
 
       const switchRes = await request(app.getHttpServer())
         .post(`/organizations/${orgId}/switch`)
@@ -407,17 +373,13 @@ describe('Organizations (e2e)', () => {
     })
 
     it('bounds recursive A-to-B exchanges by the authenticated parent expiry', async () => {
-      const parent = await registerAndLogin('exchange@example.com')
+      const parent = await personalToken('exchange@example.com')
       const jwt = app.get(JwtService)
       const original = jwt.verify(parent)
       const orgs = []
       for (const name of ['Organization A', 'Organization B']) {
-        const res = await request(app.getHttpServer())
-          .post('/organizations')
-          .set('Authorization', `Bearer ${parent}`)
-          .send({ name })
-          .expect(201)
-        orgs.push(res.body.id)
+        const res = await prepareOrganization(app, parent, { name })
+        orgs.push(res.id)
       }
       const exp = Math.floor(Date.now() / 1000) + 60
       let token = jwt.sign(
@@ -446,18 +408,24 @@ describe('Organizations (e2e)', () => {
     })
 
     it('returns 403 when user is not a member', async () => {
-      const adminToken = await registerAndLogin('admin@example.com')
-      const otherToken = await registerAndLogin('other@example.com')
+      const adminToken = await personalToken('admin@example.com')
+      const otherToken = await personalToken('other@example.com')
 
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ name: 'Acme Corp' })
-
-      await request(app.getHttpServer())
-        .post(`/organizations/${orgRes.body.id}/switch`)
+      const org = await prepareOrganization(app, adminToken, { name: 'Acme Corp' })
+      const ownerId = app.get(JwtService).verify(adminToken).sub
+      const outsiderId = app.get(JwtService).verify(otherToken).sub
+      expect(outsiderId).not.toBe(ownerId)
+      expect(org.id).toBeTruthy()
+      const members = await prisma.orgMember.findMany({
+        where: { organizationId: org.id },
+        select: { userId: true },
+      })
+      expect(members).toEqual([{ userId: ownerId }])
+      const refusal = await request(app.getHttpServer())
+        .post(`/organizations/${org.id}/switch`)
         .set('Authorization', `Bearer ${otherToken}`)
         .expect(403)
+      expect(refusal.body).not.toHaveProperty('accessToken')
     })
 
     /**
@@ -468,13 +436,9 @@ describe('Organizations (e2e)', () => {
      * target a different organization the owner happens to belong to.
      */
     it('OA-01: rejects API key with 401, even when bound to the target org', async () => {
-      const token = await registerAndLogin('owner@example.com')
+      const token = await personalToken('owner@example.com')
 
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme Corp' })
-      const orgId = orgRes.body.id as string
+      const { id: orgId } = await prepareOrganization(app, token, { name: 'Acme Corp' })
 
       const keyRes = await request(app.getHttpServer())
         .post('/api-keys')
@@ -516,19 +480,15 @@ describe('Organizations (e2e)', () => {
    */
   describe('OA-03: api keys cannot operate outside their bound org', () => {
     it('rejects POST /organizations with 401 (JWT-only — would otherwise let a scoped key spin up a new org with owner as admin)', async () => {
-      const token = await registerAndLogin('owner@example.com')
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme' })
-        .expect(201)
+      const token = await personalToken('owner@example.com')
+      const orgRes = await prepareOrganization(app, token, { name: 'Acme' })
 
       const keyRes = await request(app.getHttpServer())
         .post('/api-keys')
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: 'Create attempt',
-          organizationId: orgRes.body.id as string,
+          organizationId: orgRes.id,
           scopes: ['read:Organization'],
         })
         .expect(201)
@@ -542,19 +502,15 @@ describe('Organizations (e2e)', () => {
     })
 
     it('rejects GET /organizations with 401 (JWT-only — would otherwise leak the owner org-membership topology)', async () => {
-      const token = await registerAndLogin('owner@example.com')
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme' })
-        .expect(201)
+      const token = await personalToken('owner@example.com')
+      const orgRes = await prepareOrganization(app, token, { name: 'Acme' })
 
       const keyRes = await request(app.getHttpServer())
         .post('/api-keys')
         .set('Authorization', `Bearer ${token}`)
         .send({
           name: 'List attempt',
-          organizationId: orgRes.body.id as string,
+          organizationId: orgRes.id,
           scopes: ['read:Organization'],
         })
         .expect(201)
@@ -567,13 +523,8 @@ describe('Organizations (e2e)', () => {
     })
 
     it('rejects GET /organizations/:id with 403 when api key is bound to that org but scope does not include read:Organization (userPerms ∩ scopes per ADR-033)', async () => {
-      const token = await registerAndLogin('owner@example.com')
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme' })
-        .expect(201)
-      const orgId = orgRes.body.id as string
+      const token = await personalToken('owner@example.com')
+      const { id: orgId } = await prepareOrganization(app, token, { name: 'Acme' })
 
       // Key bound to the exact same org, but scope is read:User —
       // owner is ADMIN of this org (so userPerms include
@@ -606,13 +557,8 @@ describe('Organizations (e2e)', () => {
     })
 
     it('allows GET /organizations/:id when the api key is bound to that exact org', async () => {
-      const token = await registerAndLogin('owner@example.com')
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme' })
-        .expect(201)
-      const orgId = orgRes.body.id as string
+      const token = await personalToken('owner@example.com')
+      const { id: orgId } = await prepareOrganization(app, token, { name: 'Acme' })
 
       const keyRes = await request(app.getHttpServer())
         .post('/api-keys')
@@ -635,22 +581,12 @@ describe('Organizations (e2e)', () => {
 
     it('rejects GET /organizations/:id with 403 when api key targets a different org (owner is a member of both — proves the bound-org boundary fires, not the generic membership check)', async () => {
       // userA owns org A.
-      const tokenA = await registerAndLogin('user-a@example.com')
-      const orgARes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${tokenA}`)
-        .send({ name: 'Org A' })
-        .expect(201)
-      const orgA = orgARes.body.id as string
+      const tokenA = await personalToken('user-a@example.com')
+      const { id: orgA } = await prepareOrganization(app, tokenA, { name: 'Org A' })
 
       // userB owns org B.
-      const tokenB = await registerAndLogin('user-b@example.com')
-      const orgBRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${tokenB}`)
-        .send({ name: 'Org B' })
-        .expect(201)
-      const orgB = orgBRes.body.id as string
+      const tokenB = await personalToken('user-b@example.com')
+      const { id: orgB } = await prepareOrganization(app, tokenB, { name: 'Org B' })
 
       // Attach userA to org B as MEMBER directly. The OB-02 Stage C invite
       // flow is two-step (pending invite + accept); going through it just
@@ -725,15 +661,10 @@ describe('Organizations (e2e)', () => {
    */
   describe('OB-04: organization existence concealed from non-members (JWT)', () => {
     it('GET /organizations/:id from JWT non-member returns 404 (existing org)', async () => {
-      const ownerToken = await registerAndLogin('owner@example.com')
-      const otherToken = await registerAndLogin('other@example.com')
+      const ownerToken = await personalToken('owner@example.com')
+      const otherToken = await personalToken('other@example.com')
 
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${ownerToken}`)
-        .send({ name: 'Hidden Corp' })
-        .expect(201)
-      const orgId = orgRes.body.id as string
+      const { id: orgId } = await prepareOrganization(app, ownerToken, { name: 'Hidden Corp' })
 
       await request(app.getHttpServer())
         .get(`/organizations/${orgId}`)
@@ -742,7 +673,7 @@ describe('Organizations (e2e)', () => {
     })
 
     it('GET /organizations/:id from JWT for a non-existent CUID also returns 404 (status parity)', async () => {
-      const token = await registerAndLogin('lonely@example.com')
+      const token = await personalToken('lonely@example.com')
 
       await request(app.getHttpServer())
         .get('/organizations/cmnonexistent00000000000000')
@@ -757,17 +688,17 @@ describe('Organizations (e2e)', () => {
     let orgId: string
 
     beforeEach(async () => {
-      adminToken = await registerAndLogin('admin@example.com')
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ name: 'Acme Corp' })
-      orgId = orgRes.body.id as string
+      adminToken = await personalToken('admin@example.com')
+      const orgRes = await prepareOrganization(app, adminToken, { name: 'Acme Corp' })
+      orgId = orgRes.id
 
       const switchRes = await request(app.getHttpServer())
         .post(`/organizations/${orgId}/switch`)
         .set('Authorization', `Bearer ${adminToken}`)
-      orgToken = switchRes.body.accessToken as string
+        .expect(200)
+      orgToken = switchRes.body.accessToken
+      if (!orgToken || app.get(JwtService).verify(orgToken).organizationId !== orgId)
+        throw new Error('Expected a valid token for the selected organization')
     })
 
     it('GET /organizations/:id/roles — returns system roles with org context', async () => {
@@ -790,7 +721,7 @@ describe('Organizations (e2e)', () => {
     })
 
     it('POST /organizations/:id/invites — returns uniform 202 and does NOT auto-create membership (OB-02 Stage C)', async () => {
-      await registerAndLogin('member@example.com')
+      await personalToken('member@example.com')
 
       const rolesRes = await request(app.getHttpServer())
         .get(`/organizations/${orgId}/roles`)
@@ -1090,13 +1021,8 @@ describe('Organizations (e2e)', () => {
   describe('OA-05: role ownership across orgs', () => {
     it('rejects invite carrying a custom roleId from a different organization with 403', async () => {
       // userA admin in org A.
-      const tokenA = await registerAndLogin('user-a@example.com')
-      const orgARes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${tokenA}`)
-        .send({ name: 'Org A' })
-        .expect(201)
-      const orgA = orgARes.body.id as string
+      const tokenA = await personalToken('user-a@example.com')
+      const { id: orgA } = await prepareOrganization(app, tokenA, { name: 'Org A' })
       const switchARes = await request(app.getHttpServer())
         .post(`/organizations/${orgA}/switch`)
         .set('Authorization', `Bearer ${tokenA}`)
@@ -1104,13 +1030,8 @@ describe('Organizations (e2e)', () => {
       const orgAToken = switchARes.body.accessToken as string
 
       // userB admin in org B; creates a custom role X scoped to org B.
-      const tokenB = await registerAndLogin('user-b@example.com')
-      const orgBRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${tokenB}`)
-        .send({ name: 'Org B' })
-        .expect(201)
-      const orgB = orgBRes.body.id as string
+      const tokenB = await personalToken('user-b@example.com')
+      const { id: orgB } = await prepareOrganization(app, tokenB, { name: 'Org B' })
       const switchBRes = await request(app.getHttpServer())
         .post(`/organizations/${orgB}/switch`)
         .set('Authorization', `Bearer ${tokenB}`)
@@ -1145,13 +1066,8 @@ describe('Organizations (e2e)', () => {
     })
 
     it('returns 403 for non-existent roleId — uniform with foreign-org rejection (no enumeration)', async () => {
-      const token = await registerAndLogin('admin@example.com')
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme' })
-        .expect(201)
-      const orgId = orgRes.body.id as string
+      const token = await personalToken('admin@example.com')
+      const { id: orgId } = await prepareOrganization(app, token, { name: 'Acme' })
       const switchRes = await request(app.getHttpServer())
         .post(`/organizations/${orgId}/switch`)
         .set('Authorization', `Bearer ${token}`)
@@ -1184,13 +1100,8 @@ describe('Organizations (e2e)', () => {
   describe('OA-06: list roles requires matching org context', () => {
     it('rejects GET /organizations/:orgB/roles when the admin is switched into org A', async () => {
       // userA admin in org A.
-      const tokenA = await registerAndLogin('user-a@example.com')
-      const orgARes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${tokenA}`)
-        .send({ name: 'Org A' })
-        .expect(201)
-      const orgA = orgARes.body.id as string
+      const tokenA = await personalToken('user-a@example.com')
+      const { id: orgA } = await prepareOrganization(app, tokenA, { name: 'Org A' })
       const switchARes = await request(app.getHttpServer())
         .post(`/organizations/${orgA}/switch`)
         .set('Authorization', `Bearer ${tokenA}`)
@@ -1201,13 +1112,8 @@ describe('Organizations (e2e)', () => {
       // surface (org-B catalogue) is non-trivial — the test would
       // still hold with only system roles, but a custom role makes
       // the leak concretely visible if the boundary were absent.
-      const tokenB = await registerAndLogin('user-b@example.com')
-      const orgBRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${tokenB}`)
-        .send({ name: 'Org B' })
-        .expect(201)
-      const orgB = orgBRes.body.id as string
+      const tokenB = await personalToken('user-b@example.com')
+      const { id: orgB } = await prepareOrganization(app, tokenB, { name: 'Org B' })
       const switchBRes = await request(app.getHttpServer())
         .post(`/organizations/${orgB}/switch`)
         .set('Authorization', `Bearer ${tokenB}`)
@@ -1233,13 +1139,8 @@ describe('Organizations (e2e)', () => {
     })
 
     it('allows GET /organizations/:orgA/roles when the admin is switched into the same org A', async () => {
-      const token = await registerAndLogin('admin@example.com')
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme' })
-        .expect(201)
-      const orgId = orgRes.body.id as string
+      const token = await personalToken('admin@example.com')
+      const { id: orgId } = await prepareOrganization(app, token, { name: 'Acme' })
       const switchRes = await request(app.getHttpServer())
         .post(`/organizations/${orgId}/switch`)
         .set('Authorization', `Bearer ${token}`)
@@ -1266,13 +1167,8 @@ describe('Organizations (e2e)', () => {
    */
   describe('OA-04/OA-12: RBAC freshness for stale JWT aclVersion', () => {
     it('revokes role permissions on the next request without waiting for JWT refresh', async () => {
-      const adminToken = await registerAndLogin('admin@example.com')
-      const orgRes = await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ name: 'Acme' })
-        .expect(201)
-      const orgId = orgRes.body.id as string
+      const adminToken = await personalToken('admin@example.com')
+      const { id: orgId } = await prepareOrganization(app, adminToken, { name: 'Acme' })
       const adminOrgToken = (
         await request(app.getHttpServer())
           .post(`/organizations/${orgId}/switch`)
@@ -1280,7 +1176,7 @@ describe('Organizations (e2e)', () => {
           .expect(200)
       ).body.accessToken as string
 
-      await registerAndLogin('target@example.com')
+      await personalToken('target@example.com')
       const rolesRes = await request(app.getHttpServer())
         .get(`/organizations/${orgId}/roles`)
         .set('Authorization', `Bearer ${adminOrgToken}`)

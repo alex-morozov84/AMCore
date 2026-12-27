@@ -15,9 +15,10 @@ import {
   cleanOrgData,
   type E2ETestContext,
   seedSystemRoles,
-  setupE2ETest,
   teardownE2ETest,
 } from './helpers'
+import { setupWithOpenSignup } from './open-signup.fixture.js'
+import { prepareOrganization } from './organization-fixture.js'
 
 /**
  * EQS-02 — secret-bearing emails are sent directly (EmailService.sendNow) and
@@ -38,7 +39,7 @@ describe('Email secret payloads (e2e — EQS-02)', () => {
   const SECRET_MARKERS = ['token=', 'resetUrl', 'verificationUrl', 'acceptUrl']
 
   beforeAll(async () => {
-    context = await setupE2ETest()
+    context = await setupWithOpenSignup()
     app = context.app
     prisma = context.prisma
     await seedSystemRoles(prisma)
@@ -142,13 +143,7 @@ describe('Email secret payloads (e2e — EQS-02)', () => {
   it('org invite: enqueues no accept-token job', async () => {
     const token = (await registerUser('admin@example.com')).accessToken
 
-    const orgId = (
-      await request(app.getHttpServer())
-        .post('/organizations')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: 'Acme Corp' })
-        .expect(201)
-    ).body.id as string
+    const { id: orgId } = await prepareOrganization(app, token, { name: 'Acme Corp' })
 
     const orgToken = (
       await request(app.getHttpServer())

@@ -18,7 +18,8 @@ import type { OAuthProvider } from '../src/core/auth/oauth/providers/oauth-provi
 import { EmailService } from '../src/infrastructure/email/index.js'
 import type { PrismaService } from '../src/prisma'
 
-import { cleanDatabase, type E2ETestContext, setupE2ETest, teardownE2ETest } from './helpers'
+import { cleanDatabase, type E2ETestContext, teardownE2ETest } from './helpers'
+import { setupWithOpenSignup } from './open-signup.fixture.js'
 
 /**
  * Mock OAuth provider registered under 'google' name
@@ -75,7 +76,7 @@ describe('OAuth (e2e)', () => {
   let providerFactory: OAuthProviderFactory
 
   beforeAll(async () => {
-    context = await setupE2ETest()
+    context = await setupWithOpenSignup()
     app = context.app
     prisma = context.prisma
     stateService = app.get(OAuthStateService)

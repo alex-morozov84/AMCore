@@ -17,6 +17,7 @@ import {
 } from './helpers'
 import { holdLoginSnapshot } from './helpers/login-diagnostics-snapshot'
 import { seedDomainOperatorSession } from './operator-auth.fixture.js'
+import { prepareOrganization } from './organization-fixture.js'
 
 describe('Admin login diagnostics (HTTP and real database)', () => {
   let context: E2ETestContext
@@ -131,26 +132,26 @@ describe('Admin login diagnostics (HTTP and real database)', () => {
       systemRole: 'USER',
     })
     await detail(user.id, regular).expect(403)
-    await http()
-      .post('/organizations')
-      .set('Authorization', `Bearer ${regular}`)
-      .send({ name: 'Diagnostic organization' })
-      .expect(201)
+    const org = await prepareOrganization(context.app, regular, { name: 'Diagnostic organization' })
+    expect(
+      await context.prisma.memberRole.count({
+        where: {
+          member: { organizationId: org.id, userId: user.id },
+          role: { name: 'ADMIN', isSystem: true },
+        },
+      })
+    ).toBe(1)
     await detail(user.id, regular).expect(403)
     await context.prisma.user.update({ where: { id: actorId }, data: { systemRole: 'USER' } })
     await detail(user.id).expect(403)
   })
 
   it('rejects a genuine SUPER_ADMIN-owned API key at this exact endpoint', async () => {
-    const org = await http()
-      .post('/organizations')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ name: 'Diagnostic key owner' })
-      .expect(201)
+    const org = await prepareOrganization(context.app, token, { name: 'Diagnostic key owner' })
     const key = await http()
       .post('/api-keys')
       .set('Authorization', `Bearer ${token}`)
-      .send({ organizationId: org.body.id, name: 'Diagnostics probe', scopes: ['read:User'] })
+      .send({ organizationId: org.id, name: 'Diagnostics probe', scopes: ['read:User'] })
       .expect(201)
     await http().get('/auth/me').set('Authorization', `Bearer ${key.body.key}`).expect(200)
     await detail(actorId, key.body.key).expect(401)
