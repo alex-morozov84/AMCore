@@ -178,6 +178,7 @@ Check [product access](../product-admin/placement-and-sessions.md#set-product-ac
 For development, `pnpm local` starts Watch without demo accounts unless the product
 sets a local profile. `pnpm stand up --id sandbox` starts a snapshot without
 profile preparation. Both work with empty data and closed registration.
+For any review, even of a public screen, use a verified `preview` link.
 
 For a review, run `pnpm stand preview --id review --profile <name>`.
 Omitting the name selects `default` for a new ID and the recorded profile on reuse.
@@ -193,8 +194,8 @@ sharing a link. Verify the URL, source, role and intended screen again.
   extra requirement applies only on Wi-Fi. Only default, user and passkeys-user
   support standard phone review. Panel-specific prerequisites still apply.
 - To test [initial setup](#initial-organization-installation-proof) with both
-  actions closed, use the dedicated fresh E2E command. Its registration request
-  tests rejection. The setup CLI prepares the account.
+  actions closed, use the dedicated fresh E2E command. It tests signup refusal
+  and CLI setup. Check self-service creation refusal separately.
 - If the checkout's shared package is stale or lacks `dist/index.cjs`, rebuild
   it with `pnpm --filter @amcore/shared build` before retrying. E2E prepares
   its own snapshot. Never change access settings to fix a build.
@@ -210,6 +211,19 @@ It cannot isolate the machine from malicious product code.
    Watch. Use `preview(m)` for a separate review. Set `snapshotOnly: true`
    for a review without Watch or phone access. Each function receives the
    admitted stand record. Check real sign-in and return `true` only on success.
+
+   Import your preparation functions before registering a name.
+
+   ```js
+   productProfiles.set('review-lab', {
+     local: prepareLocal,
+     preview: prepareReview,
+     snapshotOnly: true,
+     e2e: 'product-admin-real-stack',
+     capture: true,
+   })
+   ```
+
 2. For phone access, implement `verifyMobile(m)` and `printMobile(m)`.
    Verify the portal and every enabled panel, including operator MFA and
    separate host sessions. Return `true` only after all checks. Print only
@@ -219,25 +233,33 @@ It cannot isolate the machine from malicious product code.
 3. For an isolated staff test, set `e2e: 'product-admin-real-stack'` on the entry.
    With staff on its own host, use that lane and `--fixture <name>`. Select
    the actual spec in the product Playwright config. In `apps/web/e2e/support/product-setup.ts`,
-   narrow `ProductSetupCommand` and `acceptsProductSetup` to the required requests.
+   define `ProductSetupCommand` as a tuple for `setupCommand(command, input)`.
+   In `acceptsProductSetup(m, script, request)`, allow only the required fields
+   for `setup-command` or `setup-mail-consume` and the intended fixture.
 4. Enforce each request again in `scripts/stand/product-setup.mjs`.
    `productSetupRequest(m, use, request, query)` must check the profile, use
    (local, preview, e2e or mail), exact fields and values. Bind identities
    to actual rows with a fixed, parameterized `query(m, sql, variables)`.
    Require the verified administrator of the initial organization for grants.
-   Return `true` for a permitted built-in operation or recipient, otherwise deny.
-   Call `executeSetupCommand` in `scripts/stand/setup-command.mjs` from preparation.
-   Use `setupCommand` in `apps/web/e2e/support/organization-setup.ts` from a test.
-   For a custom setup operation construct its fixed CLI arguments from validated
-   fields. Never forward a command, argument list, SQL or endpoint from input.
-5. For test mail set `capture: true`. This closes both public actions and
-   keeps the replacement transport in the snapshot under Watch. Use
+   Requests have the form `{ command }`, `{ command, input }` or `{ to }` for mail.
+   Return `true` for a permitted built-in operation or recipient. Return
+   `undefined` to refuse. For your own operation, return a string array with
+   the exact command name first, then fixed options and checked values.
+   Await `executeSetupCommand(m, request)` from `scripts/stand/setup-command.mjs`.
+   Tests call `setupCommand` in `apps/web/e2e/support/organization-setup.ts` synchronously.
+   Both return parsed CLI results. Check the status and IDs.
+   Never forward a command, argument list, SQL or endpoint from input.
+5. `capture: true` applies to the whole entry. Use separate names for different
+   mail needs. It closes both public actions and keeps capture under Watch. Use
    `consumeSetupMail(m, email)` from `scripts/stand/setup-mail-consume.mjs` or
    `consumeSetupMail(email)` in the E2E helper for one authorized recipient.
    For a private link from a verified review with Watch stopped, export
    `mailCommand` in `scripts/stand/product-preview.mjs` with a unique
    `name` and `print(m, email)`. Run `pnpm stand <name> --id <id> --email <address>`.
-   Allow only designated test inboxes. Reject the owner even with different casing.
+   Each read returns `{ html, text }` once. The collector accepts addresses like
+   `reviewer@e2e.amcore.test` with 1–180 letters (ASCII), digits or `._+-` before
+   the fixed domain. Allow only the designated inbox. Reject all others, including
+   the owner in any letter case. The domain alone never grants access.
    Check the link's origin and route. Keep its single-use contents out of logs.
 6. Test each use independently. Check exact IDs, actions and denials on another
    target. A changed owner or attempt must stop the request without writing to
@@ -279,7 +301,7 @@ concurrent scenarios within a test retain their own process and stand orchestrat
 
 | Goal                                | Command                                    | Data lifetime                                         |
 | ----------------------------------- | ------------------------------------------ | ----------------------------------------------------- |
-| Start a preview from a snapshot     | `pnpm stand up`                            | Persistent preview data                               |
+| Start a development snapshot        | `pnpm stand up`                            | Persistent data, no profile preparation               |
 | Prepare accounts and prove login    | `pnpm stand preview`                       | Persistent. A ready Wi-Fi preview reuses its links.   |
 | Browser mocks and server MSW        | `pnpm stand e2e --lane mocked`             | Per-run source/output, no Docker                      |
 | Full product/browser stack          | `pnpm stand e2e --lane real-stack`         | Fresh disposable database                             |
@@ -718,7 +740,11 @@ Replace `mobile-review` with the ID from the failed command. Stay in that checko
 3. Check the stand lock in `.amcore/stands/mobile-review/lease`. If it is gone,
    skip recovery. After resolving the issue, repeat the preview with the same
    ID and current IP. To stop the containers instead, use `down` below.
-4. If the owner is alive, wait or use the normal stop command. If the owner,
+4. On macOS, read only `pid`, `birth` and `worktree` from the lock's `owner.json`.
+   Keep the token private. Check the checkout and compare `birth` with
+   `LC_ALL=C ps -p <pid> -o lstart=` on this Mac. A failed process check
+   alone does not prove exit. The managed command checks again.
+   If the owner is alive, wait or use the normal stop command. If the owner,
    record or attempt changed, start diagnosis again. Leave an incomplete
    lock or an uncertain owner untouched. Never remove the lock yourself.
 5. Only if the same owner exited and left its lock, run
@@ -1474,13 +1500,17 @@ failed; test setup does not certify a production deployment.
 
 This profile registers an extra probe account even when the demo account exists.
 It requires public signup. A desktop HTTPS preview can run with organization
-creation disabled. Phone access also requires organization creation.
+creation disabled. With either panel on a separate host, use
+`pnpm stand preview --id passkeys-mac --profile passkeys-user --settings-policy preserve`
+on macOS. Check the printed Portal URL for HTTPS before signing in.
+
+Phone access also requires organization creation. For Wi-Fi, run
 
 ```sh
 pnpm stand preview --id passkeys-review --profile passkeys-user --mobile-ip <private-ip>
 ```
 
-Use the printed Portal address on both devices. Sign in with the printed
+For Wi-Fi, use the same printed Portal address on both devices. Sign in with the printed
 user account, open **Account security**, and add a key. The fixture confirms this
 demo user's email. Chromium first proves registration and revocation with a virtual
 authenticator. Use a physical device to check the platform prompt, synchronization

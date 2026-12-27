@@ -77,7 +77,9 @@ test('cancelling mobile preview never launches or signals an owner after cancell
       export async function lstat(){return {isDirectory:()=>true,isFile:()=>true}}`,
     './state.mjs': `export const root=${JSON.stringify(root)}, directory=()=>"/tmp";
       export const standDirectory=directory, load=${fixture}.load`,
-    './lease-status.mjs': `export const readOwner=${fixture}.readOwner, leaseChildren=${fixture}.forbidden`,
+    './lease-status.mjs': `
+      export * from "${new URL('./lease-status.mjs', import.meta.url)}"
+      export const readOwner=${fixture}.readOwner, leaseChildren=${fixture}.forbidden`,
     './settings-policy.mjs': `export const sourceSettings=${fixture}.settings`,
     './process-groups.mjs': `export const processTable=()=>[${fixture}.row]`,
     './local-watch-status.mjs': 'export const localWatchStatus=()=>"running"',
