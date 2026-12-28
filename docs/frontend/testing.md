@@ -533,9 +533,9 @@ accessibility rules. A green94 can therefore fail. A private page must retain no
 a public descriptor must match the product's actual indexing configuration. Do not
 open a private page to improve Lighthouse's raw SEO score.
 
-Each case has a90-second deadline including fixture/sign-in and output. The audit
-phase has15 minutes, with30 seconds reserved for export. Forced child termination
-has30 seconds; cleanup has a separate120-second reserve. The runner preserves
+Each case has a 90-second deadline including fixture setup, sign-in and output.
+The [audit phase](#ci-evidence-and-admission) allows 10 to 15 minutes, including 30 seconds for export.
+Termination gets 30 seconds and cleanup gets 120 seconds. The runner preserves
 all earlier failure causes. On cleanup-incomplete, inspect the exact new stand and
 use the [managed recovery procedure](../operations/local-stands.md); never prune
 unrelated resources. Keep reusable dependency/browser caches. A tool error does
@@ -602,13 +602,17 @@ aggregate independently resolves ownership, retrieves those IDs and checks hashe
 source/config/build identity, coverage and scenario outcomes. Earlier test, report,
 transfer or cleanup failures remain failures.
 
-Job ceilings are40 minutes per owning job,25 per non-owner and5 for the
-aggregate. Both browser job types allow20 minutes for preparation and ordinary
-tests, measured from the enclosing job epoch. Owners additionally allow15 minutes
-for audits. Both reserve30 seconds for termination,120 seconds for cleanup,
+CI starts the clock before checkout. Setup steps still check the 20-minute budget.
+Browser lanes without Lighthouse get 20 minutes for setup and tests combined.
+Lighthouse must start by minute 25. For starts after minute 20, the log shows
+the delay and time left. Audits have up to 15 minutes and must end by minute 35.
+For example, starting at minute 24 leaves 11 minutes for audits.
+
+Job limits are 40 minutes with audits, 25 without and 5 for the aggregate.
+Browser jobs reserve 30 seconds for termination, 120 seconds for cleanup,
 90 seconds for transfer and one minute for status and action post steps.
-These are ceilings, not target durations; an exhausted phase remains a failure. Report pairs allow8MiB. The complete physical upload, including payload, copied HTML
-and index, allows256MiB and200 files, retained seven days.
+Exhausting a phase fails the run. Report pairs allow 8 MiB. The full upload,
+including the payload, HTML and index, allows 256 MiB and 200 files for seven days.
 Transfer and aggregate actions use absolute phase deadlines in addition to GitHub's
 minute-based fallback. No phase spends the owned termination/cleanup reserve.
 Hosted cold/warm cost and real upload/download/hash admission must pass before CI

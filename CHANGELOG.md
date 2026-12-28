@@ -40,6 +40,7 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- [Browser tests with Lighthouse](docs/frontend/testing.md#ci-evidence-and-admission) can use up to five minutes of audit time on slower runners. Job limits and cleanup reserves stay the same.
 - Stand restarts now refuse incompatible saved access settings without deleting data. [Use a new stand](docs/operations/local-stands.md#reuse-data-after-an-update) for snapshots missing these settings.
 - [Console summary tests and Lighthouse](docs/frontend/testing.md#lighthouse-audits) respect separate staff hosts, restricted staff access and Console on the site.
 - Shared API tests now support products that disable public signup or organization creation. [Test guidance](docs/backend/architecture-and-conventions.md#tests) explains how to verify each restriction.

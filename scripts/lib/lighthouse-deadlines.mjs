@@ -3,6 +3,7 @@ import { invariant } from './lighthouse-plan.mjs'
 export const durations = {
   preAudit: 20 * 60_000,
   audit: 15 * 60_000,
+  minimumAudit: 10 * 60_000,
   case: 90_000,
   export: 30_000,
   terminate: 30_000,
@@ -16,16 +17,16 @@ export function laneJobMinutes(owner) {
 }
 export function standDeadline(epoch, phase, owner, now = Date.now()) {
   invariant(Number.isSafeInteger(epoch) && epoch > 0 && epoch <= now, 'invalid-job-epoch')
-  if (phase === 'prepare') return epoch + durations.preAudit
   const work = durations.preAudit + (owner ? durations.audit : 0)
+  if (phase === 'prepare') return epoch + work - (owner ? durations.minimumAudit : 0)
   if (phase === 'terminate')
     return Math.min(now + durations.terminate, epoch + work + durations.terminate)
   invariant(phase === 'cleanup', 'unknown-stand-phase')
   return Math.min(now + durations.cleanup, epoch + work + durations.terminate + durations.cleanup)
 }
 export function phaseDeadline(epoch, now = Date.now()) {
-  invariant(Number.isSafeInteger(epoch) && epoch > 0 && epoch <= now, 'invalid-job-epoch')
-  invariant(now <= epoch + durations.preAudit, 'pre-audit-deadline-exhausted')
+  const latestStart = standDeadline(epoch, 'prepare', true, now)
+  invariant(now <= latestStart, 'pre-audit-deadline-exhausted')
   return Math.min(now + durations.audit, epoch + durations.preAudit + durations.audit)
 }
 export function admitCase(deadline, now = Date.now()) {

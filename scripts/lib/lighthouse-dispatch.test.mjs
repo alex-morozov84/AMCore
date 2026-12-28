@@ -149,11 +149,14 @@ test('sequential local owners get independent clocks while hosted setup time can
   assert.ok(local.rows.length >= 2)
   assert.ok(local.rows[1].began - local.rows[0].began > 20 * 60_000)
   for (const row of local.rows) assert.equal(row.epoch, row.began)
-  const hosted = clockDispatch(root, 'path-standard', epoch + 5 * 60_000, epoch)
-  assert.equal(hosted.result.status, 0, hosted.result.stderr)
-  assert.equal(hosted.rows[0].epoch, epoch)
-  assert.equal(hosted.rows[0].began, epoch + 5 * 60_000)
-  const expired = clockDispatch(root, 'path-standard', epoch + 25 * 60_000, epoch)
+  for (const minutes of [5, 24, 25]) {
+    const now = epoch + minutes * 60_000
+    const hosted = clockDispatch(root, 'path-standard', now, epoch)
+    assert.equal(hosted.result.status, 0, hosted.result.stderr)
+    assert.equal(hosted.rows[0].epoch, epoch)
+    assert.equal(hosted.rows[0].began, now)
+  }
+  const expired = clockDispatch(root, 'path-standard', epoch + 25 * 60_000 + 1, epoch)
   assert.equal(expired.result.status, 1)
   assert.equal(expired.rows[0].epoch, epoch)
   assert.match(expired.result.stderr, /pre-audit-deadline-exhausted/)
