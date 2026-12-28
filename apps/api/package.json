@@ -60,7 +60,7 @@
     "@bull-board/nestjs": "9.15.0",
     "@casl/ability": "^7.1.4",
     "@casl/prisma": "^2.2.1",
-    "@fastify/compress": "9.4.2",
+    "@fastify/compress": "9.4.3",
     "@fastify/cookie": "11.1.6",
     "@fastify/helmet": "13.2.1",
     "@fastify/multipart": "10.1.10",
