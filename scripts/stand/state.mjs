@@ -103,7 +103,7 @@ export async function lease(id, operation) {
     const current = m && (await load(id))
     if (m && (current.uuid !== m.uuid || current.attempt !== m.attempt))
       throw new Error('Stand allocation changed; retry recovery')
-    if (booted && m?.purpose === 'e2e' && !m.mocked && targetProof(m) !== targetProof(current))
+    if (booted && m?.purpose === 'e2e' && targetProof(m) !== targetProof(current))
       throw new Error('Browser test target changed')
     if ((await readFile(join(lock, 'owner.json'), 'utf8')) !== identity)
       throw new Error('Stand lease changed')

@@ -7,12 +7,9 @@ import { fixtureSql } from './local-sql.mjs'
 
 async function active() {
   const { AMCORE_STAND_MANIFEST, AMCORE_STAND_TOKEN } = process.env
-  return JSON.parse(
-    await run(process.execPath, [`${import.meta.dirname}/active.mjs`], {
-      capture: true,
-      env: cleanEnvironment({ AMCORE_STAND_MANIFEST, AMCORE_STAND_TOKEN }),
-    })
-  )
+  const env = cleanEnvironment({ AMCORE_STAND_MANIFEST, AMCORE_STAND_TOKEN })
+  const args = [`${import.meta.dirname}/active.mjs`]
+  return JSON.parse(await run(process.execPath, args, { env, capture: true }))
 }
 
 export async function setupInput(limit) {

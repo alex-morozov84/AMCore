@@ -386,7 +386,7 @@ async function execute() {
         ready: false,
         allPanels: true,
       }
-    m.watchExpected = watch
+    if (!m.mocked) m.watchExpected = watch
     if (request) await access.confirmSelection(request, selected, m)
     if (lane !== 'mocked') await boot(m, !existing)
     booted = true

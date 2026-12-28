@@ -14,7 +14,7 @@ test('mobile exit recommends recovery only for the same abandoned lease', async 
   const owner = {
     pid: 45678,
     token: 'a',
-    birth: 'old',
+    birth: 'Mon Jan  1 00:00:00 2024',
     operation: 'mobile-preview',
     worktree: root,
   }

@@ -68,10 +68,8 @@ test('incompatible profiles fail in both entrypoints before resource or stand ac
        reached as standBuildOperation, reached as bypass}`
   )
   const reject = (entry, args, message) => {
-    const result = spawnSync(process.execPath, ['scripts/' + entry + '.mjs', ...args], {
-      cwd,
-      encoding: 'utf8',
-    })
+    const argv = [`scripts/${entry}.mjs`, ...args]
+    const result = spawnSync(process.execPath, argv, { cwd, encoding: 'utf8' })
     assert.equal(result.status, 1, result.stderr)
     assert.match(result.stderr, message)
     assert.equal(existsSync(join(cwd, '.amcore')), false)

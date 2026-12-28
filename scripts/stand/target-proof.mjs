@@ -4,6 +4,7 @@ const fields = [
   'uuid',
   'attempt',
   'purpose',
+  'mocked',
   'fixtureProfile',
   'productStand',
   'state',

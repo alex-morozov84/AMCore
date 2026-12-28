@@ -8,10 +8,8 @@ export const missing = (e) => {
 }
 
 async function leaseFile(id, name) {
-  const file = await open(
-    `${directory(id)}/lease/${name}.json`,
-    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-  )
+  const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+  const file = await open(`${directory(id)}/lease/${name}.json`, flags)
   try {
     if (!(await file.stat()).isFile()) throw new Error('Unsafe lease file')
     return JSON.parse(await file.readFile('utf8'))
@@ -33,10 +31,13 @@ export async function readOwner(id, starting = false) {
     throw new Error('Incomplete or unreadable stand lease')
   })
   if (owner === undefined || (starting && owner === null)) return owner
-  const present = (value) => typeof value === 'string' && value.trim()
   if (!Number.isInteger(owner?.pid) || owner.pid <= 1 || owner.worktree !== root)
     throw new Error('Incomplete recovery identity')
-  if (!present(owner.token) || (owner.birth !== undefined && !present(owner.birth)))
+  const { birth, token } = owner
+  const lstart =
+    /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( [1-9]|[12]\d|3[01]) ([01]\d|2[0-3]):[0-5]\d:[0-5]\d \d{4}$/
+  const valid = birth === undefined || (typeof birth === 'string' && lstart.test(birth))
+  if (!valid || typeof token !== 'string' || !token.trim())
     throw new Error('Invalid stand owner identity')
   return owner
 }

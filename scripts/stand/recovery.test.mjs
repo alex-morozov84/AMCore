@@ -105,11 +105,13 @@ test('interrupted mobile user without operator preparation stops even after losi
   await save({ ...m, operatorMfa: false })
   await writeFile(file, JSON.stringify({ ...owner, worktree: root + '/other' }))
   await assert.rejects(restore, /Incomplete recovery identity/)
-  const malformed = JSON.stringify({ ...owner, birth: 123, pid: process.pid })
-  await writeFile(file, malformed)
-  await assert.rejects(restore, /Invalid stand owner identity/)
-  assert.equal(await readFile(file, 'utf8'), malformed)
-  assert.equal((await load(id)).state, 'app-ready')
+  for (const birth of [123, '123', {}, ' ', ['Mon Jan  1 00:00:00 2024']]) {
+    const malformed = JSON.stringify({ ...owner, birth, pid: process.pid })
+    await writeFile(file, malformed)
+    await assert.rejects(restore, /Invalid stand owner identity/)
+    assert.equal(await readFile(file, 'utf8'), malformed)
+    assert.equal((await load(id)).state, 'app-ready')
+  }
   await writeFile(file, JSON.stringify(owner))
   assert.match(await restore(), /stopped with data retained.*fresh preview ID/)
   const retained = await load(id)

@@ -48,6 +48,7 @@ test('active controller pins transport, source and resource generation; tamperin
     await held.check(m)
     for (const [field, value] of [
       ['attempt', randomUUID()],
+      ['mocked', true],
       ['state', 'stopped'],
       ['relay', 'http://foreign.invalid:24445'],
       ['ports', { web: 24446 }],
