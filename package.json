@@ -12,9 +12,9 @@
   },
   "engines": {
     "node": ">=24.15.0",
-    "pnpm": ">=12.30.1"
+    "pnpm": ">=12.31.0"
   },
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "build": "node scripts/resources.mjs task build -- pnpm run build:body",
     "check:route-budgets": "node scripts/check-route-budgets.mjs",
@@ -54,7 +54,7 @@
   },
   "devDependencies": {
     "@amcore/eslint-config": "workspace:*",
-    "@clack/prompts": "^1.8.1",
+    "@clack/prompts": "^1.9.1",
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@eslint/js": "10.0.1",

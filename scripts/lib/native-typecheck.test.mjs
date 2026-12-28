@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
 
 const helper = resolve('scripts/typecheck-native.mjs')
-function fixture(version = '7.0.2', body = 'console.log(JSON.stringify(process.argv.slice(2)))') {
+function fixture(version = '7.1.2', body = 'console.log(JSON.stringify(process.argv.slice(2)))') {
   const root = mkdtempSync(join(tmpdir(), 'native-check-'))
   writeFileSync(join(root, 'package.json'), '{}')
   const pkg = join(root, 'node_modules/@typescript/native')
@@ -52,7 +52,7 @@ test('missing or wrong native alias refuses rather than selects legacy compiler'
 
 test('interruption stops public wrapper and its fallback child, with non-success exit', async () => {
   const f = fixture(
-    '7.0.2',
+    '7.1.2',
     `const {spawn}=require('node:child_process');const fs=require('node:fs');const child=spawn(process.execPath,['-e','process.on("SIGTERM",()=>{});require("node:fs").writeFileSync("child.pid",String(process.pid));setInterval(()=>{},100)'],{stdio:'inherit'});setInterval(()=>{},100)`
   )
   let child, compilerPid
@@ -135,9 +135,9 @@ test('real native CLI rejects bad config and invalidates its own incremental cac
     writeFileSync(join(f.root, 'tsconfig.json'), JSON.stringify(config))
     assert.equal(check().status, 0)
     assert.notEqual(readFileSync(cache, 'utf8'), before)
-    writeFileSync(cache, before.replaceAll('7.0.2', '0.0.0'))
+    writeFileSync(cache, before.replaceAll('7.1.2', '0.0.0'))
     assert.equal(check().status, 0)
-    assert.match(readFileSync(cache, 'utf8'), /7\.0\.2/)
+    assert.match(readFileSync(cache, 'utf8'), /7\.1\.2/)
     writeFileSync(join(f.root, 'tsconfig.json'), '{bad')
     assert.notEqual(check().status, 0)
   } finally {
