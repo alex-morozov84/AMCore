@@ -380,6 +380,7 @@ test('audit preparation and browser checks honor each page across panel placemen
     console: 'https://console.test',
   }
   const members = { id: 'members', scope: 'product-admin', path: '/members' }
+  const home = { id: 'staff-home', scope: 'product-admin', path: '/' }
   const overview = { id: 'console-overview', scope: 'console', path: '/' }
   const login = { id: 'login', scope: 'product', path: '/login' }
   const page = { setDefaultTimeout() {} }
@@ -399,16 +400,23 @@ test('audit preparation and browser checks honor each page across panel placemen
       await prepare(login)
       assert.deepEqual(calls, [])
       const staff = productAdminHost ? 'staff' : 'product'
-      const result = await prepare(members)
-      const { email, otherSubject } = result.fixture
-      assert.equal(otherSubject, 'other-subject')
-      assert.deepEqual(calls.splice(0), [
-        ['member', subject],
+      const expectedLogin = (email) => [
         ...(productAdminHost ? [['grant', email]] : []),
         origins[staff],
         ['login', email, undefined],
-      ])
+      ]
+      const { fixture: user } = await prepare(home)
+      assert.equal(sessionAudience(home, user), staff)
+      assert.equal(user.otherSubject, undefined)
+      assert.deepEqual(calls.splice(0), expectedLogin(user.email))
+
+      const result = await prepare(members)
+      const { email, otherSubject } = result.fixture
+      assert.equal(otherSubject, 'other-subject')
+      assert.deepEqual(calls.splice(0), [['member', subject], ...expectedLogin(email)])
+      assert.equal(sessionAudience({ ...members, scope: 'product' }, result.fixture), 'product')
       await checkLogout(restoreAcceptance, dir, members, result, staff)
+
       if (consoleTopology === 'disabled') continue
       const { fixture: operator, url } = await prepare(overview)
       const host = consoleTopology === 'host'

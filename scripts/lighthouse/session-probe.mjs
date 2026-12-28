@@ -5,7 +5,7 @@ export const probeProof = (context) => observations.get(context) ?? []
 
 export function sessionAudience(scenario, fixture) {
   if (scenario.scope === 'console') return fixture.consoleHost ? 'console' : 'product'
-  return scenario.id === 'members' && fixture.staffHost ? 'staff' : 'product'
+  return scenario.scope === 'product-admin' && fixture.staffHost ? 'staff' : 'product'
 }
 
 export function sessionCookie(cookies, audience) {
