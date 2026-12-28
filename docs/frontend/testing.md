@@ -602,13 +602,18 @@ aggregate independently resolves ownership, retrieves those IDs and checks hashe
 source/config/build identity, coverage and scenario outcomes. Earlier test, report,
 transfer or cleanup failures remain failures.
 
-Job ceilings are40 minutes per owning job,25 per non-owner and5 for the
-aggregate. Both browser job types allow20 minutes for preparation and ordinary
-tests, measured from the enclosing job epoch. Owners additionally allow15 minutes
-for audits. Both reserve30 seconds for termination,120 seconds for cleanup,
+CI starts the job clock before checkout. Setup steps still check the 20-minute
+budget before launching a lane. Browser lanes without Lighthouse have 20 minutes
+for setup and tests combined. Lanes with Lighthouse can start audits up to
+25 minutes from the same clock. After minute 20 the log shows the delay and
+the remaining audit time. Audits have at most 15 minutes and must finish by
+minute 35. For example, starting at minute 24 leaves 11 minutes for audits.
+
+Job limits are 40 minutes with audits, 25 without and 5 for the aggregate.
+Browser jobs reserve 30 seconds for termination, 120 seconds for cleanup,
 90 seconds for transfer and one minute for status and action post steps.
-These are ceilings, not target durations; an exhausted phase remains a failure. Report pairs allow8MiB. The complete physical upload, including payload, copied HTML
-and index, allows256MiB and200 files, retained seven days.
+Exhausting a phase fails the run. Report pairs allow 8 MiB. The full upload,
+including the payload, HTML and index, allows 256 MiB and 200 files for seven days.
 Transfer and aggregate actions use absolute phase deadlines in addition to GitHub's
 minute-based fallback. No phase spends the owned termination/cleanup reserve.
 Hosted cold/warm cost and real upload/download/hash admission must pass before CI

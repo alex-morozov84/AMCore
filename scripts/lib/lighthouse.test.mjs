@@ -283,15 +283,42 @@ test('expected lane evidence refuses skipped/duplicate/wrong-run owners and prio
   )
 })
 
+test('only lanes with audits can use five extra minutes for preparation and tests', () => {
+  const epoch = 1000
+  const minute = 60_000
+  for (const elapsed of [0, 20 * minute, 20 * minute + 1, 25 * minute]) {
+    const now = epoch + elapsed
+    assert.equal(standDeadline(epoch, 'prepare', false, now), epoch + 20 * minute)
+    assert.equal(standDeadline(epoch, 'prepare', true, now), epoch + 25 * minute)
+  }
+  assert.throws(() => standDeadline(epoch, 'prepare', true, epoch - 1), /invalid-job-epoch/)
+})
+
+test('late audit entry spends only the remaining work time, never the closing reserves', () => {
+  const epoch = 1000
+  const minute = 60_000
+  assert.equal(phaseDeadline(epoch, epoch + 5 * minute), epoch + 20 * minute)
+  // Include the two observed cutoffs, 130 ms and 220 ms past the old boundary.
+  for (const elapsed of [
+    20 * minute,
+    20 * minute + 1,
+    1_200_130,
+    1_200_220,
+    24 * minute,
+    25 * minute,
+  ]) {
+    assert.equal(phaseDeadline(epoch, epoch + elapsed), epoch + 35 * minute)
+  }
+  assert.throws(() => phaseDeadline(epoch, epoch + 25 * minute + 1), /pre-audit-deadline-exhausted/)
+  assert.throws(() => phaseDeadline(0, epoch), /invalid-job-epoch/)
+})
+
 test('case admission preserves export, termination and cleanup; timeout invokes owned stop', async () => {
   const epoch = 1000
-  assert.equal(phaseDeadline(epoch, epoch + durations.preAudit), epoch + 35 * 60_000)
-  assert.throws(() => phaseDeadline(epoch, epoch + durations.preAudit + 1))
   for (const owner of [false, true]) {
-    const workEnd = epoch + durations.preAudit + (owner ? durations.audit : 0)
+    const workEnd = epoch + (owner ? 35 : 20) * 60_000
     const terminated = standDeadline(epoch, 'terminate', owner, workEnd)
     const cleaned = standDeadline(epoch, 'cleanup', owner, terminated)
-    assert.equal(standDeadline(epoch, 'prepare', owner, epoch), epoch + durations.preAudit)
     assert.equal(terminated, workEnd + durations.terminate)
     assert.equal(cleaned, terminated + durations.cleanup)
     assert.equal(cleaned + durations.transfer + 60_000, epoch + laneJobMinutes(owner) * 60_000)

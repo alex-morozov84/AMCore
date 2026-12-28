@@ -7,7 +7,7 @@ import { mkdir, readFile, copyFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { auditPlan, digest, invariant } from '../lib/lighthouse-plan.mjs'
 import { collectCoverage } from '../lib/lighthouse-coverage.mjs'
-import { phaseDeadline, admitCase } from '../lib/lighthouse-deadlines.mjs'
+import { phaseDeadline, admitCase, durations } from '../lib/lighthouse-deadlines.mjs'
 import { writeManifest, verifyBundle } from '../lib/lighthouse-reports.mjs'
 import { run, cleanEnvironment, stopChildren, setProcessDeadline } from './process.mjs'
 import { directory, save } from './state.mjs'
@@ -48,9 +48,17 @@ export async function runAuditPhase(m, token) {
   invariant(process.env.AMCORE_AUDIT_OUTPUT === output, 'foreign-audit-output')
   await mkdir(join(output, '..'), { recursive: true, mode: 0o700 })
   await mkdir(join(output, '../invocation'), { recursive: false, mode: 0o700 })
-  const deadline = phaseDeadline(Number(process.env.AMCORE_AUDIT_EPOCH))
+  const epoch = Number(process.env.AMCORE_AUDIT_EPOCH)
+  const now = Date.now()
+  const deadline = phaseDeadline(epoch, now)
   setProcessDeadline(deadline)
-  m.auditStarted = Date.now()
+  const elapsed = now - epoch
+  if (elapsed > durations.preAudit) {
+    console.warn(
+      `Lighthouse started after ${elapsed} ms (${elapsed - durations.preAudit} ms late), ${deadline - now} ms remaining`
+    )
+  }
+  m.auditStarted = now
   await save(m)
   await invocationTarget(m)
   admitAuditAfterTests(m, process.env.CI)

@@ -612,9 +612,9 @@ against arbitrary future workload growth. Reassess capacity when the application
   Grouped runs verify actual Playwright inventory before browser execution.
   All lanes retain browser reports/test results/inventories for seven days.
   Parallelism changes wall time, not coverage or within-stand concurrency.
-  Browser lanes retain a20-minute preparation/test phase. Job ceilings include
-  separate finalization reserves; see [phase budgets](../frontend/testing.md#ci-evidence-and-admission).
-  These limits are emergency headroom, not a runtime target or performance proof. Measure cold setup and runner-minutes as well as test time.
+  Only browser lanes with Lighthouse can use part of the audit time to finish
+  ordinary tests. The [phase budgets](../frontend/testing.md#ci-evidence-and-admission) protect termination and cleanup.
+  Measure cold setup and runner-minutes as well as test time.
   [Local reproduction and isolation](../frontend/testing.md#complete-ci-e2e-locally).
   In `ci.yml`, browser jobs prefer the existing Ubuntu
   archive mirror over the Azure entry in the hosted runner's APT mirror list.
