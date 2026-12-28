@@ -28,7 +28,7 @@
     "typescript": "^5.0.0"
   },
   "devDependencies": {
-    "eslint-plugin-jest": "^29.18.3"
+    "eslint-plugin-jest": "^29.18.8"
   },
   "scripts": {
     "lint": "node ../../scripts/resources.mjs nested eslint-config-lint -- pnpm run lint:body",

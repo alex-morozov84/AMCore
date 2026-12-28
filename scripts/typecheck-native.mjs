@@ -8,8 +8,8 @@ import { clearTimeout, setTimeout } from 'node:timers'
 const require = createRequire(resolve('package.json'))
 const manifestPath = require.resolve('@typescript/native/package.json')
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-if (manifest.name !== 'typescript' || manifest.version !== '7.0.2' || !manifest.bin?.tsc)
-  throw new Error('Install the declared @typescript/native alias (TypeScript 7.0.2)')
+if (manifest.name !== 'typescript' || manifest.version !== '7.1.2' || !manifest.bin?.tsc)
+  throw new Error('Install the declared @typescript/native alias (TypeScript 7.1.2)')
 
 const child = spawn(
   process.execPath,

@@ -19,6 +19,8 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- Use pnpm 12.31.0 for frozen installs and container builds.
+
 - Managed stands now [check compatibility before startup](docs/operations/local-stands.md#choose-a-profile) and distinguish a failed phone launch from an abandoned lock. Move custom setup to [product profiles](docs/operations/local-stands.md#connect-a-product-profile). Stop existing previews with the old version and retain their data before switching.
 
 - Products can [replace the dashboard header and guard sign-out](docs/product-admin/account-menu-and-profile.md#place-or-replace-the-menu) and [add an organization panel](docs/product-admin/integration.md#add-a-panel-above-the-organization-overview).
