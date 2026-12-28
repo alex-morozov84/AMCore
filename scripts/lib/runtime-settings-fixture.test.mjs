@@ -43,6 +43,7 @@ test('fixture repeats only supervisor admission timeout and still requires compl
 })
 
 const prefix = '/tmp/owned-fixture'
+const cmdline = (program) => ['node', '-e', program(prefix), ''].join('\0')
 function container() {
   let now = 0,
     exited = false,
@@ -75,7 +76,7 @@ function container() {
     require(id) {
       if (id === 'node:fs') return fs
       assert.equal(id, './dist/main.js')
-      command = launchApi2(prefix)
+      command = cmdline(launchApi2)
     },
     console: { error: (e) => errors.push(e) },
     Date: { now: () => now },
@@ -119,18 +120,27 @@ test('fixture waits for owned API2 to exit before allowing a fresh start', async
   assert.deepEqual(c.errors, [])
 })
 
-test('fixture keeps foreign and non-exiting PID records and requires readiness', async () => {
-  for (const foreign of [false, true]) {
+test('fixture rejects another program for the same attempt even with a ready log', async () => {
+  for (const other of [readyApi2, stopApi2]) {
     const c = container()
     c.run(launchApi2)
-    if (foreign) c.replace('other node script')
+    c.ready()
+    c.replace(cmdline(other))
+    await c.run(readyApi2)
     await c.run(stopApi2)
-    assert.deepEqual(c.errors, [foreign ? 'Foreign proof pid' : 'Proof API2 did not exit'])
-    assert.equal(c.signals.length, foreign ? 0 : 1)
+    assert.deepEqual(c.errors, ['Foreign proof pid', 'Foreign proof pid'])
+    assert.deepEqual(c.signals, [])
     assert.equal(c.pid(), '12345')
   }
+})
+
+test('fixture keeps a non-exiting PID record and requires readiness', async () => {
   const c = container()
   c.run(launchApi2)
   await c.run(readyApi2)
   assert.deepEqual(c.errors, ['Proof API2 did not become ready'])
+  await c.run(stopApi2)
+  assert.deepEqual(c.errors, ['Proof API2 did not become ready', 'Proof API2 did not exit'])
+  assert.deepEqual(c.signals, [[12345, 'SIGTERM']])
+  assert.equal(c.pid(), '12345')
 })

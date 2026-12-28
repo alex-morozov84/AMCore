@@ -1,14 +1,5 @@
 // These programs run inside the verified API container.
 const input = (prefix) => `const fs = require('node:fs'); const p = ${JSON.stringify(prefix)};`
-const identity = `
-const pid = Number(fs.readFileSync(p + '.pid', 'utf8'));
-if (!Number.isInteger(pid) || pid < 2) throw Error('Invalid proof pid');
-const command = () => {
-  try { return fs.readFileSync('/proc/' + pid + '/cmdline', 'utf8'); }
-  catch (error) { if (error.code !== 'ENOENT') throw error; return ''; }
-};
-const owned = cmd => cmd.includes(JSON.stringify(p));
-`
 
 export const launchApi2 = (prefix) => `${input(prefix)}
 fs.writeFileSync(p + '.pid', String(process.pid), { flag: 'wx' });
@@ -16,17 +7,29 @@ setTimeout(() => process.kill(process.pid, 'SIGTERM'), 300000).unref();
 require('./dist/main.js');
 `
 
+// All three programs use the same path. Only the exact launch argv identifies API2.
+const identity = (prefix) => `
+const pid = Number(fs.readFileSync(p + '.pid', 'utf8'));
+if (!Number.isInteger(pid) || pid < 2) throw Error('Invalid proof pid');
+const expected = ${JSON.stringify(['node', '-e', launchApi2(prefix), ''].join('\0'))};
+const running = () => {
+  let cmd;
+  try { cmd = fs.readFileSync('/proc/' + pid + '/cmdline', 'utf8'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; return false; }
+  if (cmd && cmd !== expected) throw Error('Foreign proof pid');
+  return Boolean(cmd);
+};
+`
+
 export const stopApi2 = (prefix) => `${input(prefix)}
 (async () => {
   if (!fs.existsSync(p + '.pid')) return;
-  ${identity}
-  const cmd = command();
-  if (cmd && !owned(cmd)) throw Error('Foreign proof pid');
-  if (cmd) {
+  ${identity(prefix)}
+  if (running()) {
     try { process.kill(pid, 'SIGTERM'); }
     catch (error) { if (error.code !== 'ESRCH') throw error; }
     const deadline = Date.now() + 5000;
-    while (owned(command())) {
+    while (running()) {
       if (Date.now() >= deadline) throw Error('Proof API2 did not exit');
       await new Promise(resolve => setTimeout(resolve, 50));
     }
@@ -42,8 +45,8 @@ export const readyApi2 = (prefix) => `${input(prefix)}
   const deadline = Date.now() + 20000;
   while (Date.now() < deadline) {
     if (fs.existsSync(p + '.pid')) {
-      ${identity}
-      if (!owned(command())) throw Error('Proof API2 did not start');
+      ${identity(prefix)}
+      if (!running()) throw Error('Proof API2 did not start');
       if (fs.readFileSync(p + '.log', 'utf8').includes('AMCore [web] running on http://localhost:5003'))
         return;
     }
