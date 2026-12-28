@@ -146,9 +146,9 @@ Run one lane with `node scripts/e2e-ci.mjs path-standard` (also `safety`, `mocke
 `path-disruptive` and `host` when applicable). New ordinary specs automatically join
 `path-standard`; runtime-settings/background-work specs join `path-disruptive`.
 Product-administration specs use declared fixture groups from
-`scripts/product-admin-e2e-plan.mjs`. The required Web E2E aggregate includes
-`staff-oauth` and the applicable retained integration profiles. Each spec belongs
-to one profile; missing declared files fail inventory checks. Signed path OAuth
+`scripts/product-admin-e2e-plan.mjs`. The starter includes `staff-oauth`.
+Configured product CI takes only profiles marked `configured` from this list.
+Each spec belongs to one profile. Missing declared files fail inventory checks. Signed path OAuth
 uses its dedicated fixture, outside ordinary path groups. These fixtures prove
 application transport and verified identity handling, not live provider registration.
 
@@ -158,6 +158,16 @@ OAuth fixture. A UI-only plan adds neither fixture. With Console disabled,
 the ordinary browser group checks that both the page and its API reject an
 authenticated operator with HTTP 404. The runtime plan requires a report
 matching the selected fixture cases before Web E2E can succeed.
+
+For Console on the site, run
+`pnpm stand e2e --lane real-stack --fixture console-summary -- admin-overview.spec.ts -g "summary fixture"`.
+This keeps the staff placement. A separate staff host uses HTTPS. Check the
+operator's summary with partial and unavailable sources, then follow the metrics
+link to the local Grafana dashboard. Verify 11:45–12:15 UTC on 2026-10-25.
+Grafana listens on a separate loopback port. The internal fault source has no published port.
+
+For a separate Console host, verify closed signup with
+`pnpm stand e2e --lane console-real-stack --fixture console-closed-signup-oauth -- invitation-closed-signup.spec.ts`.
 
 The separate `setup-cli` lane proves closed-registration installation with the
 compiled command and an actual captured recovery email. It always applies.
@@ -381,15 +391,26 @@ Other platforms stop with `browser-platform-not-admitted`; admit their binary ha
 and runtime compatibility separately. HTTPS stands use the existing managed relay
 and disposable certificate. No production CSP or authentication bypass is added.
 
-`path-standard` owns the anonymous login page in every composition. It also owns
+For local audits, `path-standard` owns anonymous login. It also owns
 members in product-administration path mode. In product-administration host mode,
 run `pnpm audit:web staff-oauth` for members on the staff origin. That lane uses
-real password/MFA admission; its name does not turn the audit into a provider mock.
+real sign-in. On a restricted host, implement [`prepareStaffAccess`](#write-a-browser-test-for-the-product-settings).
+The audit calls it once for the measured user before staff sign-in. Keep the grant
+separate from organization roles. Stop on failure. Do not grant it to the
+comparison user or the Console operator. The members page uses the staff
+session on its own host and the site session on a path.
 
-The enabled Operations Console Overview belongs to `path-standard` in path mode.
+The audit prepares a `SUPER_ADMIN` operator for the enabled Console.
+The Console Overview belongs to `path-standard` in path mode.
 In host mode, run `pnpm audit:web host` for its separate owning stand. Canonical
-URL helpers resolve the configured locale and slug. Removing Console removes its
-scenario catalogue and fixture contributions; it does not remove product audits.
+URL helpers resolve the configured locale and slug. On the site, the operator
+uses the site session even with a separate staff host. Check HTTP 200 and the
+user ID from `/api/auth/me`, then HTTP 204 from `/api/console/access`.
+On the Console host, require the Console session, MFA and HTTP 204 from `/api/access`.
+Disabling Console keeps product audits.
+
+Configured CI runs login, members and site Console in `configured-standard`.
+A separate Console host uses `configured-console`.
 
 At most three initial scenarios and three existing owning lanes apply. Each owner
 reuses its own production build/stack and runs one audit per assigned scenario.

@@ -51,9 +51,9 @@ If the command reports a source change during startup, run it again. Each
 launch takes a fresh snapshot. The existing stand retains its URL, database
 and keys when its product settings stay the same.
 
-To upgrade an existing managed stand, keep its checkout and `.amcore` directory.
-Run `pnpm local` from that checkout after updating. Open the same URL and check
-a known record. Use the ordinary stop command if needed, without `--purge`.
+Before updating, stop Watch and run `pnpm local down`. Keep the checkout and
+`.amcore`. Check [whether you can reuse the data](#reuse-data-after-an-update)
+before starting the updated version.
 
 Within a checkout, `pnpm local` selects a local database from these settings:
 
@@ -76,6 +76,30 @@ It also clears interrupted startup locks that have no stand record.
 If a stand still has an interrupted per-stand operation, recover its ID with
 the stand recovery procedure below. Recovery preserves datasets unless you
 explicitly request a purge through the stand recovery procedure.
+
+### Reuse data after an update
+
+1. Check `packages/shared/src/config/product-access.json` in the updated checkout.
+   Fix a missing or invalid file there first. Changing the ID cannot repair it.
+2. On restart, the saved snapshot must contain the same signup and organization
+   creation settings, including the reasons for closure. Key order and whitespace
+   between fields do not matter. With compatible settings, repeat the original
+   command. Open the printed URL and verify a known record.
+3. If the checkout file is valid but the saved file is missing (as in v0.15.0),
+   unreadable or different, keep the original stand.
+   Look for `Stand access changed or product-access.json is unreadable`.
+   Stopping it with `down` retains data and does not change compatibility.
+   Never edit the snapshot or manifest, relax access or
+   run `--purge` to get past a refusal.
+4. For independent data, run `pnpm local` in a separate checkout. For a development
+   snapshot use `pnpm stand up --id sandbox-next` with an unused ID. For a review,
+   [choose a compatible profile](#choose-a-profile) and use a new preview ID.
+   New stands do not import your data.
+
+To return to the original data, use the original checkout and compatible
+version, settings and profile. Compare the migrations applied to that database
+with the version's supported schema and [rollback limits](deployment.md#rollback).
+There is no automatic database downgrade. If unsure, leave the old stand stopped.
 
 ### Stop repeated page reloads after a web restart
 
@@ -276,7 +300,7 @@ It cannot isolate the machine from malicious product code.
    Check that Watch has stopped and all printed addresses are unreachable.
    An older version may not recognize the new flat names or stop every publisher.
 2. Keep the worktree and `.amcore`. Repeat the original preview command with
-   the same ID, product settings, profile and placement. Compatible stands
+   the same ID, [compatible settings](#reuse-data-after-an-update), profile and placement. Compatible stands
    keep their data and addresses, including older nested names.
 3. If you see `Running mobile preview uses different settings`, stop the old
    process with its original version first. If the settings policy changed
@@ -651,7 +675,7 @@ This command preserves the product's locales and panel placement. Use the same
 worktree and ID for the same application. Repeating the command on a healthy stand
 returns the existing URL. For dependency or version changes, follow
 [Update or roll back a preview](#update-or-roll-back-a-preview). Keep local and network IDs separate. If the placement
-or preview type changes, preserve the old data and start a fresh ID. A new
+or preview type changes, [preserve the old data](#reuse-data-after-an-update) and start a fresh ID. A new
 stand has independent data and sessions.
 
 Use a trusted network. Anyone who knows the demo password can change data
