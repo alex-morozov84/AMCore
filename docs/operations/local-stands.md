@@ -212,6 +212,8 @@ It cannot isolate the machine from malicious product code.
    Watch. Use `preview(m)` for a separate review. Set `snapshotOnly: true`
    for a review without Watch or phone access. Each function receives the
    admitted stand record. Check real sign-in and return `true` only on success.
+   Have `preview(m)` print the verified computer links and sign-in instructions.
+   Use `printMobile(m)` for the phone links after the checks below.
 
    Import your preparation functions before registering a name.
 
@@ -506,7 +508,7 @@ pnpm stand preview --id initial-organization --profile organization-establishmen
 
 This preview keeps demo registration available and disables self-service organization creation.
 It prepares the usual two demo accounts and marks only the recorded demo USER mailbox as confirmed.
-This is demo data, not proof of production email delivery. The isolated test above supplies that proof.
+The isolated test above verifies the link through its internal collector. Neither run proves delivery to an external inbox.
 In Console, open **Organizations → First organization**, enter `demo.user@preview.amcore.test`, and select **Continue**.
 The next step explains that this demo account has already confirmed its email. Enter the organization details,
 continue to confirmation, then select **Create organization**. The operator receives no organization membership automatically.
@@ -1081,8 +1083,8 @@ count too, so several rebuilds plus scripted probes in a row end with "Too many 
 is the limit working, not a broken stand. A new stand starts at zero, so creating one is also a
 valid way to continue at once.
 
-**Every owner walkthrough for a Console screen must include these steps** (sign in, run
-`pnpm stand code`, enter the code). Without them the reviewer cannot reach the screen.
+For the demo operator, include sign-in, `pnpm stand code` and code entry in every Console walkthrough.
+For a product operator, use the product profile's verified MFA instructions. The command prints only the demo operator's code.
 
 The `account-mfa-ui` fixture simulates enrollment and cannot prove operator access.
 If the saved factor is missing, preserve the old stand and use a new ID.
@@ -1384,16 +1386,13 @@ Before building stand images, the managed runner checks for the digest-pinned
 pnpm image used by the migrator. If the image is missing, the runner pulls it and
 retries transient registry failures before starting the build.
 
-The `apps/api` and `apps/web` Dockerfiles keep the pnpm store (and, for the api
-`deploy` step, pnpm's registry-metadata cache) in BuildKit cache mounts
-(`id=pnpm-store`, `id=pnpm-metadata`), not in image layers. The mounts are shared by
-every build on the machine, so all worktrees and stands reuse one set of downloaded
-packages. A lockfile, manifest or `apps/api/prisma` change that invalidates the
-install layer re-links packages from disk instead of downloading them again; a
-source-only change costs no package traffic. This matters on metered connections:
-a cold api+web build downloads a few hundred MB once, later builds download close
-to nothing. Integrity checking is unchanged — `--frozen-lockfile` still verifies
-every package against the lockfile hashes.
+The API and web builds can reuse the pnpm store on the same builder
+(`pnpm-store`). The API deployment step also caches registry metadata
+(`pnpm-metadata`). The migrator uses separate mounts
+(`migrator-pnpm-store` and `migrator-pnpm-metadata`).
+These caches live outside the images. A builder can evict them between runs.
+Even a source-only edit can then trigger package and Prisma engine downloads.
+The builds still use the frozen lockfile and package integrity checks.
 
 pnpm 12 reads these settings from `pnpm_config_*` variables; `npm_config_*` and
 `PNPM_STORE_DIR` are ignored, which silently disables the cache mount. Check

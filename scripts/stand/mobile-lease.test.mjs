@@ -38,6 +38,11 @@ test('mobile exit recommends recovery only for the same abandoned lease', async 
     rows() {
       if (++reads === (phase.startsWith('late-') ? 2 : 1)) {
         child.exitCode = 1
+        if (phase === 'late-journal') rmSync(lease + '/children.json')
+        if (phase === 'late-record') {
+          m.attempt = randomUUID()
+          writeFileSync(dir + '/manifest.json', JSON.stringify(m))
+        }
         if (phase.endsWith('gone')) rmSync(lease, { recursive: true })
         if (phase.endsWith('changed')) writeFileSync(file, JSON.stringify({ ...owner, token: 'b' }))
       }
@@ -78,17 +83,13 @@ test('mobile exit recommends recovery only for the same abandoned lease', async 
     mobilePreview: { token: owner.token },
   }
   await save(m)
-  const profile = 'passkeys-user',
-    lane = 'real-stack',
-    address = '192.0.2.1',
-    settingsPolicy = 'preserve'
   const run = () =>
     managedMobilePreview({
       id,
-      profile,
-      lane,
-      address,
-      settingsPolicy,
+      profile: 'passkeys-user',
+      lane: 'real-stack',
+      address: '192.0.2.1',
+      settingsPolicy: 'preserve',
       signal,
       installPreviewCa: true,
     })
@@ -100,6 +101,8 @@ test('mobile exit recommends recovery only for the same abandoned lease', async 
     'changed',
     'late-gone',
     'late-changed',
+    'late-record',
+    'late-journal',
     'incomplete',
   ]) {
     reads = 0
@@ -109,29 +112,18 @@ test('mobile exit recommends recovery only for the same abandoned lease', async 
       if (phase === 'throw' || phase === 'error')
         assert.match(error.message, /EACCES.*mobile-preview.log/)
       if (phase.endsWith('gone')) assert.match(error.message, /exited.*mobile-preview.log/)
-      if (phase.endsWith('changed')) assert.match(error.message, /changed/)
+      if (phase.endsWith('changed') || phase === 'late-record')
+        assert.match(error.message, /changed/)
       if (phase === 'kept') assert.match(error.message, /stand recover --id/)
-      if (phase === 'incomplete') assert.match(error.message, /child journal/)
+      if (['incomplete', 'late-journal'].includes(phase))
+        assert.match(error.message, /child journal/)
       return true
     })
     assert.deepEqual(await load(id), m)
-    assert.deepEqual(attempts.splice(0), [
-      [
-        'preview',
-        '--id',
-        id,
-        '--stand-mobile-owner',
-        '--profile',
-        profile,
-        '--lane',
-        lane,
-        '--settings-policy',
-        settingsPolicy,
-        '--mobile-ip',
-        address,
-        '--install-preview-ca',
-      ],
-    ])
+    const expected =
+      `preview --id ${id} --stand-mobile-owner --profile passkeys-user` +
+      ' --lane real-stack --settings-policy preserve --mobile-ip 192.0.2.1 --install-preview-ca'
+    assert.deepEqual(attempts.splice(0), [expected.split(' ')])
     if (['throw', 'error', 'gone', 'late-gone'].includes(phase))
       assert.equal(existsSync(lease), false)
     else {

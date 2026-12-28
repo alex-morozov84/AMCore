@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { canonicalStringify } from '../lib/path-algebra-canonical.mjs'
-import { readOwner, missing } from './lease-status.mjs'
-import { lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises'
+import { readOwner, missing, leaseChildren, recoveryOwner } from './lease-status.mjs'
+import { lstat, mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { directory, load, root, stateRoot } from './state.mjs'
 import { assertGroupsAbsent, processTable } from './process-groups.mjs'
@@ -41,19 +41,10 @@ function stat(path) {
   })
 }
 
-async function inspectLease(dir) {
-  const lock = join(dir, 'lease')
-  const state = await stat(lock)
-  if (!state) return
-  if (!state.isDirectory()) throw new Error('Unsafe local lease')
-  const read = async (file) => {
-    const path = join(lock, file)
-    if (!(await lstat(path)).isFile()) throw new Error('Unsafe local lease record')
-    return JSON.parse(await readFile(path, 'utf8'))
-  }
-  const owner = await read('owner.json')
-  if (owner.worktree !== root || !Number.isInteger(owner.pid) || !owner.birth || !owner.token)
-    throw new Error('Incomplete local process identity')
+async function inspectLease(id) {
+  const owner = await readOwner(id)
+  if (!owner) return
+  if (!owner.birth) throw new Error('Incomplete local process identity')
   const processes = processTable()
   assertSupervisorAbsent(owner, processes)
   const childMarker = `--local-dispatch-token ${owner.token}`
@@ -64,8 +55,11 @@ async function inspectLease(dir) {
     )
   )
     throw new Error('A stand command is still running in this checkout. Wait and retry recovery.')
-  assertGroupsAbsent(await read('children.json'), processes)
-  return lock
+  assertGroupsAbsent(await leaseChildren(id), processes)
+  return async () => {
+    await recoveryOwner(id, owner)
+    await rm(join(directory(id), 'lease'), { recursive: true })
+  }
 }
 
 async function recoverUnallocated(id) {
@@ -77,8 +71,8 @@ async function recoverUnallocated(id) {
   try {
     // Creation saves a manifest before building any Docker resources.
     if (await stat(join(dir, 'manifest.json'))) return
-    const lock = await inspectLease(dir)
-    if (lock) await rm(lock, { recursive: true })
+    const release = await inspectLease(id)
+    await release?.()
   } finally {
     await rm(guard, { recursive: true })
   }
@@ -97,10 +91,10 @@ export async function recoverLocalDispatch() {
   const guard = join(dir, 'recovery')
   await mkdir(guard, { mode: 0o700 })
   try {
-    const lock = await inspectLease(dir)
+    const release = await inspectLease(localDispatchId)
     for (const id of (await readdir(stateRoot)).filter(isProductStandId))
       await recoverUnallocated(id)
-    if (lock) await rm(lock, { recursive: true })
+    await release?.()
     console.log('Local dispatcher recovered. Stand records and datasets are preserved.')
   } finally {
     await rm(guard, { recursive: true })

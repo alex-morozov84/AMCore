@@ -9,11 +9,9 @@ import {
 /** The active verifier authenticates the exact supervisor lease before any Docker access. */
 export async function consumeSetupMail(m, to) {
   assertOrganizationSetupFixture(m)
-  if (
-    typeof to !== 'string' ||
-    !isOrganizationMailFixture(m) ||
-    !/^[a-z0-9._+-]{1,180}@e2e\.amcore\.test$/i.test(to)
-  )
+  const validRecipient =
+    typeof to === 'string' && /^[a-z0-9._+-]{1,180}@e2e\.amcore\.test$/i.test(to)
+  if (!validRecipient || !isOrganizationMailFixture(m))
     throw new Error('Setup mail fixture unavailable')
   to = to.toLowerCase()
   const { execute } = await setupAccess(m, { to })

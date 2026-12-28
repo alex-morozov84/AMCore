@@ -1,6 +1,7 @@
 import { lstat, mkdir, readFile, rename, writeFile, rm, access } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { targetProof } from './target-proof.mjs'
 import { processTable } from './process-groups.mjs'
 
 export const root = resolve(import.meta.dirname, '../..')
@@ -83,7 +84,8 @@ export async function lease(id, operation) {
     )
     if (recovering) throw new Error('Stand recovery in progress; mutation refused')
   }
-  const birth = processTable().find((row) => row.pid === process.pid).started
+  const pid = process.pid
+  const birth = processTable().find((row) => row.pid === pid).started
   const lock = join(directory(id), 'lease')
   try {
     await mkdir(lock, { mode: 0o700 })
@@ -92,23 +94,20 @@ export async function lease(id, operation) {
     throw new Error(`Stand ${id} busy. Inspect status before retrying`)
   }
   const token = randomUUID()
-  await writeFile(
-    join(lock, 'owner.tmp'),
-    JSON.stringify({
-      pid: process.pid,
-      birth,
-      token,
-      operation,
-      started: new Date().toISOString(),
-      worktree: root,
-    }),
-    { mode: 0o600 }
-  )
+  const started = new Date().toISOString()
+  const identity = JSON.stringify({ pid, birth, token, operation, started, worktree: root })
+  await writeFile(join(lock, 'owner.tmp'), identity, { mode: 0o600 })
   await writeFile(join(lock, 'children.json'), '[]', { mode: 0o600 })
   await rename(join(lock, 'owner.tmp'), join(lock, 'owner.json'))
-  async function check() {
-    const owner = JSON.parse(await readFile(join(lock, 'owner.json'), 'utf8'))
-    if (owner.token !== token || owner.pid !== process.pid) throw new Error('Stand lease changed')
+  async function check(m, booted = true) {
+    const current = m && (await load(id))
+    if (m && (current.uuid !== m.uuid || current.attempt !== m.attempt))
+      throw new Error('Stand allocation changed; retry recovery')
+    if (booted && m?.purpose === 'e2e' && !m.mocked && targetProof(m) !== targetProof(current))
+      throw new Error('Browser test target changed')
+    if ((await readFile(join(lock, 'owner.json'), 'utf8')) !== identity)
+      throw new Error('Stand lease changed')
+    return current
   }
   async function release() {
     await check()

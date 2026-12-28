@@ -20,11 +20,8 @@ export function assertOrganizationSetupFixture(m) {
     throw new Error('Organization shop fixture requires a fresh Docker E2E allocation')
   if (!isOrganizationMailFixture(m)) return
   const preview = m.purpose === 'preview' && ['preview', 'local'].includes(m.productStand?.use)
-  if (
-    (!preview && m.purpose !== 'e2e') ||
-    m.mocked ||
-    !/^[a-f0-9]{64}$/.test(m.mailCaptureKey ?? '')
-  )
+  const validKey = /^[a-f0-9]{64}$/.test(m.mailCaptureKey ?? '')
+  if ((!preview && m.purpose !== 'e2e') || m.mocked || !validKey)
     throw new Error('Organization setup fixture requires a fresh Docker E2E allocation')
 }
 

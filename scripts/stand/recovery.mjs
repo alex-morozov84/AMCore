@@ -43,6 +43,11 @@ async function inspectAndRecover(id, purge, options, owner) {
   await verifyRunnerRemoval(m)
   await disposeControlSocket(m.controlSocket)
   await preserveRecovery(path, m)
+  if (
+    !isDeepStrictEqual(m, await load(id)) ||
+    !isDeepStrictEqual(recorded, await leaseChildren(id))
+  )
+    throw new Error('Stand or children changed; retry recovery')
   await recoveryOwner(id, owner)
   await rm(path, { recursive: true })
   const held = await lease(id, 'recovery')

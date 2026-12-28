@@ -23,14 +23,7 @@ const worker = process.argv[5] === workerFlag
 export { worker as isMobileOwner }
 
 function verifiedOwner(owner, id) {
-  if (!owner) return
-  if (
-    owner?.operation !== 'mobile-preview' ||
-    owner.worktree !== root ||
-    !owner.birth ||
-    !owner.token
-  )
-    return
+  if (owner?.operation !== 'mobile-preview' || !owner.birth) return
   const row = processTable().find(({ pid }) => pid === owner.pid)
   if (row?.uid !== process.getuid() || row.started !== owner.birth || row.pgid !== row.pid) return
   const invocation = ` ${cli} preview --id ${id} ${workerFlag} `
@@ -42,18 +35,20 @@ async function interrupted(id, owner, child) {
   const sameOwner = (record) => isDeepStrictEqual(owner, record)
   const current = await readOwner(id)
   if (owner?.operation === 'mobile-preview' && owner.birth && sameOwner(current)) {
-    await leaseChildren(id)
     const m = await load(id).catch(missing)
     try {
       assertSupervisorAbsent(owner, processTable())
     } catch {
       throw new Error(`Cannot confirm owner exit. Inspect status. ${log}`)
     }
-    const last = await readOwner(id)
-    if (m?.mobilePreview?.token === owner.token && sameOwner(last))
+    if (m?.mobilePreview?.token === owner.token && sameOwner(await readOwner(id))) {
+      await leaseChildren(id)
+      if (!isDeepStrictEqual(m, await load(id).catch(missing)) || !sameOwner(await readOwner(id)))
+        throw new Error('Stand record changed. Inspect status')
       throw new Error(
         `Stand interrupted. Inspect status and run pnpm stand recover --id ${id}. ${log}`
       )
+    }
   }
   if (!current || !(await readOwner(id)))
     throw new Error(

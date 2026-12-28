@@ -49,19 +49,13 @@ export async function executeSetupCommand(m, input) {
     m.fixtureProfile === 'organization-establishment' &&
     input.command === 'diagnostics' &&
     Object.keys(input).length === 1
-  if (
-    !previewDiagnostics &&
-    !m.productStand &&
-    (m.purpose !== 'e2e' || !isOrganizationMailFixture(m))
-  )
+  if (m.productStand) {
+    if (m.mocked || !input.command || input.command === 'diagnostics' || 'to' in input)
+      throw new Error('Invalid product setup command')
+  } else if (!previewDiagnostics && (m.purpose !== 'e2e' || !isOrganizationMailFixture(m)))
     throw new Error('Wrong setup fixture')
   if (usesResendMailFixture(m) && input.command !== 'prepare-account')
     throw new Error('Provisioning fixture allows only prerequisite account preparation')
-  if (
-    m.productStand &&
-    (m.mocked || !input.command || input.command === 'diagnostics' || 'to' in input)
-  )
-    throw new Error('Invalid product setup command')
   const { execute, args: custom } = await setupAccess(m, input)
   const source = m.purpose === 'preview' ? m.worktree : m.snapshot
   const schemas = () => createRequire(join(source, 'apps/api/package.json'))('@amcore/shared')

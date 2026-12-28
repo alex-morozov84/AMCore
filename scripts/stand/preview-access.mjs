@@ -46,11 +46,8 @@ export function checkStandard(profile, mobile, access, consoleEnabled, https) {
   }
   if (!standardProfiles.includes(profile)) throw new Error('Unknown preview profile')
   if (access.signup.mode === 'closed') fail('public signup')
-  if (
-    (organization.includes(profile) || (mobile && profile === 'passkeys-user')) &&
-    access.organizationCreation.mode === 'closed'
-  )
-    fail('organization creation')
+  const needsOrg = organization.includes(profile) || (mobile && profile === 'passkeys-user')
+  if (needsOrg && access.organizationCreation.mode === 'closed') fail('organization creation')
   if (mobile && !['default', 'user', 'passkeys-user'].includes(profile)) fail('a desktop preview')
   if (panel.includes(profile) && !consoleEnabled) fail('the enabled Console')
   if (profile === 'passkeys-user' && !https) fail('HTTPS')

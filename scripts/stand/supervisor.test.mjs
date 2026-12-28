@@ -16,7 +16,10 @@ test('active controller pins transport, source and resource generation; tamperin
     uuid,
     version: 1,
     worktree: root,
-    snapshot: root,
+    snapshot: directory(id) + '/source-test',
+    topology: 'host',
+    attempt: randomUUID(),
+    productStand: { use: 'e2e' },
     purpose: 'e2e',
     origins: { product: 'http://app-proof.localhost:24444' },
     ports: { web: 24444 },
@@ -42,7 +45,10 @@ test('active controller pins transport, source and resource generation; tamperin
     })
   try {
     assert.equal(JSON.parse(await verify()).uuid, uuid)
+    await held.check(m)
     for (const [field, value] of [
+      ['attempt', randomUUID()],
+      ['state', 'stopped'],
       ['relay', 'http://foreign.invalid:24445'],
       ['ports', { web: 24446 }],
       ['sourceHash', 'other'],
@@ -51,6 +57,7 @@ test('active controller pins transport, source and resource generation; tamperin
     ]) {
       await save({ ...m, [field]: value })
       await assert.rejects(verify, /target mismatch/)
+      await assert.rejects(held.check(m), /allocation changed|target changed/)
       await save(m)
     }
   } finally {

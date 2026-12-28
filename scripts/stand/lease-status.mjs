@@ -33,8 +33,11 @@ export async function readOwner(id, starting = false) {
     throw new Error('Incomplete or unreadable stand lease')
   })
   if (owner === undefined || (starting && owner === null)) return owner
-  if (!Number.isInteger(owner?.pid) || owner.pid <= 1 || !owner.token || owner.worktree !== root)
+  const present = (value) => typeof value === 'string' && value.trim()
+  if (!Number.isInteger(owner?.pid) || owner.pid <= 1 || owner.worktree !== root)
     throw new Error('Incomplete recovery identity')
+  if (!present(owner.token) || (owner.birth !== undefined && !present(owner.birth)))
+    throw new Error('Invalid stand owner identity')
   return owner
 }
 

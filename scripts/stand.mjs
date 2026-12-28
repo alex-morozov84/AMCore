@@ -1,7 +1,7 @@
 import { missing, recoveryOwner } from './stand/lease-status.mjs'
 import { processTable } from './stand/process-groups.mjs'
 import * as access from './stand/preview-access.mjs'
-import { assertLocalDispatch } from './stand/local-dispatch.mjs'
+import { assertLocalDispatch, localDispatchId } from './stand/local-dispatch.mjs'
 import { fullPreview, missingOperatorMfa } from './stand/operator-mfa.mjs'
 import { previewAddresses, previewOrigins } from './stand/preview-addresses.mjs'
 import { registerGroup, releaseStandStartup, withResources } from './resources/scope.mjs'
@@ -12,7 +12,6 @@ import { assertMobileInterface, startMobilePreview } from './stand/mobile-previe
 import { watchStand } from './stand/watch.mjs'
 import { localWatchStatus } from './stand/local-watch-status.mjs'
 import { localSummary } from './stand/local-summary.mjs'
-import { localDispatchId } from './stand/local-dispatch.mjs'
 import { closedSignupOAuthProfile } from './stand/apple-oauth-fixture.mjs'
 import { preservedTopology } from './stand/settings-policy.mjs'
 import { projectChoices } from './stand/project.mjs'
@@ -321,6 +320,7 @@ async function execute() {
   )
   setJournal(`${root}/.amcore/stands/${id}/lease/children.json`)
   let m, mobile
+  let booted = false
   try {
     if (action === 'down') {
       m = await load(id, args.includes('--orphan'))
@@ -370,9 +370,7 @@ async function execute() {
         mocked: action === 'e2e' && lane === 'mocked',
         productStand: selected?.product,
         fixtureProfile:
-          selected?.profile ??
-          fixture ??
-          (lane === 'product-admin-real-stack' ? 'product-admin-three-host' : undefined),
+          selected?.profile ?? fixture ?? (staffLane ? 'product-admin-three-host' : undefined),
         onAllocated(allocated) {
           m = allocated
         },
@@ -391,6 +389,7 @@ async function execute() {
     m.watchExpected = watch
     if (request) await access.confirmSelection(request, selected, m)
     if (lane !== 'mocked') await boot(m, !existing)
+    booted = true
     if (request) await access.confirmSelection(request, selected, m)
     if (interrupted) throw new Error('Interrupted startup')
     if (action === 'e2e') {
@@ -417,7 +416,7 @@ async function execute() {
         await proxySmoke(m)
         handled = true
       }
-      if (!handled) await test(m, lane, held.token, extra, group, auditOnly)
+      if (!handled) await test(m, lane, held, extra, group, auditOnly)
     } else if (action === 'preview' || selected?.product) {
       const { preview } = await import('./stand/preview.mjs')
       if (installPreviewCa && !m.desktopTls && !mobileIp)
@@ -477,16 +476,11 @@ async function execute() {
     if (epoch !== undefined)
       setProcessDeadline(standDeadline(Number(epoch), 'cleanup', Boolean(auditOwner)))
     let cleanupError
-    if (m) {
+    if (m && action !== 'down') {
       try {
-        await held.check()
+        const current = await held.check(m, booted)
         if (action === 'e2e' && lane !== 'mocked') await cleanup(m, !auditOnly)
-        else if (action !== 'down') {
-          const current = await load(id)
-          if (current.uuid === m.uuid && current.attempt === m.attempt)
-            await reconcileBuilds(current)
-          else cleanupError = new Error('Stand allocation changed; retry recovery')
-        }
+        else await reconcileBuilds(current)
       } catch (e) {
         cleanupError = e
       }

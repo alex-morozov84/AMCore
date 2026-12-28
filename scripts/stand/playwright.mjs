@@ -16,10 +16,10 @@ import { relay } from './relay.mjs'
 import { directory, save } from './state.mjs'
 import { supervise } from './supervisor.mjs'
 import { mockEnvironment } from './mock-environment.mjs'
-import { allocateControlSocket } from './control-socket.mjs'
+import { allocateControlSocket, disposeControlSocket } from './control-socket.mjs'
 import { groupArguments, profileInventory, configuredInventory } from './test-inventory.mjs'
 
-export async function test(m, lane, token, extra = [], group, auditOnly = false) {
+export async function test(m, lane, { token, check }, extra = [], group, auditOnly = false) {
   m.auditOnly = auditOnly
   const mocked = lane === 'mocked'
   const cwd = m.snapshot
@@ -33,19 +33,20 @@ export async function test(m, lane, token, extra = [], group, auditOnly = false)
     cwd,
     env: cleanEnvironment(mocked ? mockEnvironment(m) : {}),
   })
+  await check(m)
   const proxy = await relay(Object.values(m.origins))
-  m.controlSocket = await allocateControlSocket()
-  m.relay = proxy.url
-  if (process.env.AMCORE_AUDIT_OWNER) {
-    m.buildSourceHash ??= m.sourceHash
-    m.auditToolsHash = await toolingFingerprint(m.snapshot)
-    m.compiledFingerprint = await compiledFingerprint(m.snapshot)
-  }
-  m.runToken = token
-  m.lane = lane
-  await save(m)
-  let close
+  let close, socket
   try {
+    socket = await allocateControlSocket()
+    const active = { controlSocket: socket, relay: proxy.url, runToken: token, lane }
+    if (process.env.AMCORE_AUDIT_OWNER) {
+      active.buildSourceHash = m.buildSourceHash ?? m.sourceHash
+      active.auditToolsHash = await toolingFingerprint(m.snapshot)
+      active.compiledFingerprint = await compiledFingerprint(m.snapshot)
+    }
+    await check(m)
+    Object.assign(m, active)
+    await save(m)
     if (!mocked) {
       await admitInvocation(m, 'e2e')
       await prepareMfaE2E(m)
@@ -74,7 +75,7 @@ export async function test(m, lane, token, extra = [], group, auditOnly = false)
     const checkAccess = async () => {
       if (m.fixtureProfile !== 'organization-access') return
       await assertCompiledSettings(m, true)
-      await dataAdmission(m)
+      await dataAdmission(m, false, () => check(m))
     }
     await checkAccess()
     const reportFile = join(tmp, 'browser-evidence.json')
@@ -141,13 +142,18 @@ export async function test(m, lane, token, extra = [], group, auditOnly = false)
         standDeadline(Number(epoch), 'terminate', Boolean(process.env.AMCORE_AUDIT_OWNER))
       )
     endInvocation(m)
-    if (close) {
-      await close()
-      delete m.controlSocket
+    try {
+      if (close) await close()
+      else await disposeControlSocket(socket)
+    } finally {
+      await proxy.close()
     }
-    await proxy.close()
-    delete m.runToken
-    delete m.relay
-    await save(m)
+    if (m.runToken === token) {
+      await check(m)
+      delete m.controlSocket
+      delete m.runToken
+      delete m.relay
+      await save(m)
+    }
   }
 }

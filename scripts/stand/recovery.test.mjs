@@ -95,8 +95,8 @@ test('interrupted mobile user without operator preparation stops even after losi
     mobilePreview: { token: owner.token, address: '192.0.2.1' },
     organization: { id: randomUUID() },
   }
-  const restore = () =>
-    run(process.execPath, ['scripts/stand.mjs', 'recover', '--id', id], {
+  const restore = (...extra) =>
+    run(process.execPath, ['scripts/stand.mjs', 'recover', '--id', id, ...extra], {
       cwd: root,
       capture: true,
     })
@@ -105,6 +105,10 @@ test('interrupted mobile user without operator preparation stops even after losi
   await save({ ...m, operatorMfa: false })
   await writeFile(file, JSON.stringify({ ...owner, worktree: root + '/other' }))
   await assert.rejects(restore, /Incomplete recovery identity/)
+  const malformed = JSON.stringify({ ...owner, birth: 123, pid: process.pid })
+  await writeFile(file, malformed)
+  await assert.rejects(restore, /Invalid stand owner identity/)
+  assert.equal(await readFile(file, 'utf8'), malformed)
   assert.equal((await load(id)).state, 'app-ready')
   await writeFile(file, JSON.stringify(owner))
   assert.match(await restore(), /stopped with data retained.*fresh preview ID/)
@@ -114,15 +118,10 @@ test('interrupted mobile user without operator preparation stops even after losi
   assert.equal(retained.operatorMfa, false)
   await assert.rejects(access(dir + '/lease'), { code: 'ENOENT' })
   const before = await readdir(dir)
-  for (const extra of [[], ['--mobile-ip', '192.0.2.1']]) {
-    const command = () =>
-      run(process.execPath, ['scripts/stand.mjs', 'recover', '--id', id, ...extra], {
-        cwd: root,
-        capture: true,
-      })
-    await assert.rejects(command, /No lease.*status.*--diagnostics/)
-  }
-  await assert.rejects(recover(id, false), /No lease.*status.*--diagnostics/)
+  const missing = /No lease.*status.*--diagnostics/
+  await assert.rejects(restore, missing)
+  await assert.rejects(restore('--mobile-ip', '192.0.2.1'), missing)
+  await assert.rejects(recover(id, false), missing)
   assert.deepEqual(await load(id), retained)
   assert.deepEqual(await readdir(dir), before)
   await rm(dir + '/manifest.json')
