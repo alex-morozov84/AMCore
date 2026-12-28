@@ -1,4 +1,4 @@
-import { sessionProbe, boundDocument, probeProof } from './session-probe.mjs'
+import { sessionAudience, sessionProbe, boundDocument, probeProof } from './session-probe.mjs'
 import BFCacheFailures from 'lighthouse/core/gather/gatherers/bf-cache-failures.js'
 import { invariant } from '../lib/lighthouse-plan.mjs'
 
@@ -31,7 +31,7 @@ export async function assertMeasuredPage(
     page.context(),
     url,
     scenario.id === 'login' ? undefined : fixture.subject,
-    fixture.consoleHost ? 'console' : fixture.staffHost ? 'staff' : 'product',
+    sessionAudience(scenario, fixture),
     fixture.accessPath
   )
   check.probeEnd = probeProof(page.context()).length

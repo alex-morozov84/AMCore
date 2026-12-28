@@ -5,7 +5,7 @@ import { managedReadiness } from '../runner-disk/policy.mjs'
 import { readProductAccess } from '../lib/settings-files.mjs'
 import { mfaE2EEnvironment } from './mfa-e2e.mjs'
 import { operatorMfaEnvironment } from './operator-mfa.mjs'
-import { consoleSummaryServices } from './console-summary-fixture.mjs'
+import { assertSummaryPlacement, consoleSummaryServices } from './console-summary-fixture.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -419,8 +419,18 @@ export function validateModel(m) {
           product: `http://${m.hostnames.product}:${m.ports.web}`,
           api: `http://127.0.0.1:${m.ports.api}`,
         }
-  if (m.fixtureProfile === 'console-summary')
-    wantedOrigins.metrics = `http://127.0.0.1:${m.ports.tls}`
+  const summary = m.fixtureProfile === 'console-summary'
+  const metricsPort = m.topology === 'host' ? 'metrics' : 'tls'
+  if (summary) {
+    assertSummaryPlacement(m)
+    wantedOrigins.metrics = `http://127.0.0.1:${m.ports[metricsPort]}`
+    if (
+      m.model.services['summary-source'].ports?.length ||
+      m.model.services.web.environment.ADMIN_CONSOLE_METRICS_GRAFANA_URL !==
+        `${wantedOrigins.metrics}/d/console-summary/fixture`
+    )
+      throw new Error('Invalid Console summary endpoint')
+  }
   if (m.productAdminHost && (!m.consoleEnabled || m.consoleTopology !== 'host'))
     delete wantedOrigins.console
   if (JSON.stringify(m.origins) !== JSON.stringify(wantedOrigins))
@@ -430,6 +440,7 @@ export function validateModel(m) {
     ['api', 'api', 5002],
     ['redis', 'redis', 6379],
     ...(m.topology === 'host' ? [['caddy', 'tls', 443]] : []),
+    ...(summary ? [['summary-grafana', metricsPort, 3000]] : []),
   ]) {
     const published = m.model.services[name].ports
     if (

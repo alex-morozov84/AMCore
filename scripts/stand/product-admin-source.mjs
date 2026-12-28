@@ -16,18 +16,15 @@ export const productAdminProfiles = [
 /** Copy-only topology rehearsal; never modifies the authoring checkout or runtime policy. */
 export async function prepareProductAdminSource(m) {
   const pathOAuth = m.fixtureProfile === 'product-admin-oauth-path'
-  const pathSummary = m.fixtureProfile === 'console-summary'
-  if (!m.productAdminHost && !pathOAuth && !pathSummary) return
+  if (!m.productAdminHost && !pathOAuth) return
   const path = join(m.snapshot, 'packages/shared/src/config/product-admin.json')
   const config = JSON.parse(await readFile(path, 'utf8'))
-  if (pathOAuth || pathSummary) {
+  if (pathOAuth) {
     config.mode = 'path'
     await writeFile(path, JSON.stringify(config, null, 2) + '\n')
     productAdminEdgeFiles(m.snapshot, true)
-    if (pathOAuth) {
-      await prepareAppleOAuthFixture(m)
-      await addPasswordFormFixture(m.snapshot)
-    }
+    await prepareAppleOAuthFixture(m)
+    await addPasswordFormFixture(m.snapshot)
     return
   }
   if (productAdminProfiles.includes(m.fixtureProfile)) {

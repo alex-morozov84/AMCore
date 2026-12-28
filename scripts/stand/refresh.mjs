@@ -10,7 +10,7 @@ import { directory, save } from './state.mjs'
 import { prepareOrganizationSetupSource } from './organization-setup-fixture.mjs'
 import { snapshot } from './snapshot.mjs'
 
-export async function refresh(m) {
+export async function refresh(m, expectedAccess) {
   const choices = await projectChoices(m.worktree)
   if (m.settingsPolicy) {
     assertPreserveRequest(
@@ -34,7 +34,7 @@ export async function refresh(m) {
     branch: choices.branch,
   })
   const destination = join(directory(m.id), `source-${randomUUID()}`)
-  const hash = await snapshot(m.worktree, destination)
+  const hash = await snapshot(m.worktree, destination, expectedAccess)
   m.approvedSnapshots = [...new Set([...(m.approvedSnapshots ?? []), m.snapshot, destination])]
   m.snapshot = destination
   if (hash !== m.sourceHash) delete m.images

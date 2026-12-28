@@ -335,7 +335,7 @@ async function execute() {
       await cleanup(m, args.includes('--purge'), cleanupOptions)
       return
     }
-    const existing = request ? await checkedStand() : await existingStand()
+    const existing = await checkedStand()
     if (existing) {
       if (!request && existing.productStand) throw new Error('Use the original product command')
       if (mobileNames !== Boolean(existing.mobileNames))
@@ -355,13 +355,19 @@ async function execute() {
       if (existing.settingsPolicy && existing.settingsPolicy !== settingsPolicy)
         throw new Error('Cannot switch the settings policy of an existing stand')
       if (action === 'preview') fullPreview(existing)
-      m = existing
-      if (lane !== 'mocked' && !['stopped', 'allocated', 'configured'].includes(m.state))
-        await dataAdmission(m)
+      const expected = existing.mocked
+        ? undefined
+        : (selected?.access ?? (await access.checkedAccess(existing)))
+      if (lane !== 'mocked' && !['stopped', 'allocated', 'configured'].includes(existing.state))
+        await dataAdmission(existing)
       if (reuseAudit) {
         const { refreshAuditTools } = await import('./lighthouse/reuse.mjs')
         m = await refreshAuditTools(id, root)
-      } else await refresh(m)
+      } else {
+        // A refused refresh must not hand the retained stand to E2E cleanup.
+        await refresh(existing, expected)
+        m = existing
+      }
     } else
       m = await create({
         id,
@@ -497,7 +503,7 @@ async function checkedStand() {
   const m = await existingStand()
   if (m?.uuid !== original?.uuid || m?.attempt !== original?.attempt)
     throw new Error('Stand allocation changed while waiting')
-  await access.confirmSelection(request, selected, m)
+  if (request) await access.confirmSelection(request, selected, m)
   return m
 }
 async function phone(address) {
@@ -512,8 +518,8 @@ async function launch() {
   if (!['up', 'preview', 'e2e'].includes(action)) return execute()
   if (!lanes.includes(lane)) throw new Error('Unknown lane')
   if (action !== 'e2e' && lane === 'mocked') throw new Error('Mocked lane is e2e-only')
+  original = await existingStand()
   if (action === 'preview' || productFixture || token) {
-    original = await existingStand()
     if (original && productFixture) throw new Error('Product tests require a fresh stand ID')
     const profile = fixture ?? value('--profile', original?.fixtureProfile ?? 'default')
     const policy = value('--settings-policy', original?.settingsPolicy)
@@ -521,7 +527,7 @@ async function launch() {
     selected = await access.selection(request, original)
     settingsPolicy = selected.policy ?? settingsPolicy
     if (token) await assertLocalDispatch(id, token, selected)
-  }
+  } else if (action === 'up') await access.checkedAccess(original)
   if (settingsPolicy === 'preserve' && !productFixture)
     topology = preservedTopology(lane, await projectChoices(root), fixture)
   if (isMobileOwner) await registerGroup()

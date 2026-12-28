@@ -40,6 +40,8 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- Stand restarts now refuse incompatible saved access settings without deleting data. [Use a new stand](docs/operations/local-stands.md#reuse-data-after-an-update) for snapshots missing these settings.
+- [Console summary tests and Lighthouse](docs/frontend/testing.md#lighthouse-audits) respect separate staff hosts, restricted staff access and Console on the site.
 - Shared API tests now support products that disable public signup or organization creation. [Test guidance](docs/backend/architecture-and-conventions.md#tests) explains how to verify each restriction.
 
 - OpenAI requests now use `max_completion_tokens` for the configured output limit, including reasoning tokens. Other compatible providers keep `max_tokens`.

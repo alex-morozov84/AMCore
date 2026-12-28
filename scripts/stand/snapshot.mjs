@@ -1,6 +1,7 @@
 import { chmod, lstat, mkdir, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { run } from './process.mjs'
 import { readSnapshotSource } from './snapshot-source.mjs'
 
@@ -72,7 +73,24 @@ async function collect(root, destination) {
   return hash.digest('hex')
 }
 
-export async function snapshot(root, destination) {
+// Compare with the validated checkout, including the reasons for closing each action.
+export async function assertSnapshotAccess(
+  dir,
+  expected,
+  advice = 'Use a fresh ID, or a separate checkout for pnpm local'
+) {
+  let saved
+  try {
+    const file = await readSnapshotSource(dir, 'packages/shared/src/config/product-access.json')
+    if (file) saved = JSON.parse(file.content)
+  } catch {
+    // Do not include file contents from a JSON parse error.
+  }
+  if (!isDeepStrictEqual(saved, expected))
+    throw new Error(`Stand access changed or product-access.json is unreadable. ${advice}`)
+}
+
+export async function snapshot(root, destination, expectedAccess) {
   // Resolve external aliases such as macOS /var once, while refusing a symlink as the checkout itself.
   const rootInfo = await lstat(root, { bigint: true })
   if (!rootInfo.isDirectory())
@@ -86,6 +104,7 @@ export async function snapshot(root, destination) {
   const staging = await mkdtemp(join(dirname(destination), '.snapshot-'))
   try {
     const hash = await collect(sourceRoot, staging)
+    if (expectedAccess) await assertSnapshotAccess(staging, expectedAccess)
     await rename(staging, destination)
     return hash
   } finally {

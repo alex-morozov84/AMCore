@@ -5,6 +5,7 @@ import { dirname, sep } from 'node:path'
 import * as config from '../lib/settings-files.mjs'
 import { assertPreserveRequest, assertSharedSettings } from './settings-policy.mjs'
 import { root } from './state.mjs'
+import { assertSnapshotAccess } from './snapshot.mjs'
 import { productAdminProfiles } from './product-admin-source.mjs'
 import { closedSignupOAuthProfile } from './apple-oauth-fixture.mjs'
 
@@ -71,6 +72,12 @@ function checkBuild(settings) {
   }
 }
 
+export async function checkedAccess(recorded, advice) {
+  const access = config.readProductAccess(root)
+  if (recorded) await assertSnapshotAccess(recorded.snapshot, access, advice)
+  return access
+}
+
 export async function selection({ use, profile, lane = 'real-stack', mobile, policy }, recorded) {
   const purpose = use === 'e2e' ? 'e2e' : 'preview'
   const advice = use === 'local' ? 'Use a separate checkout' : 'Use a fresh ID'
@@ -81,9 +88,7 @@ export async function selection({ use, profile, lane = 'real-stack', mobile, pol
     'admin-console': config.readAdminConsoleSettings(root),
     'product-admin': config.readProductAdminPlacement(root),
   }
-  const access = config.readProductAccess(root)
-  if (recorded && !isDeepStrictEqual(access, config.readProductAccess(recorded.snapshot)))
-    throw new Error(`Stand access changed. ${advice}`)
+  const access = await checkedAccess(recorded, advice)
   const consoleEnabled = settings['admin-console'].mode !== 'disabled'
   const staff = settings['product-admin'].mode === 'host'
   const topology = staff || settings['admin-console'].mode === 'host' ? 'host' : 'path'

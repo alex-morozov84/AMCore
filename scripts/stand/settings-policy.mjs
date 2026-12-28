@@ -39,10 +39,7 @@ export async function assertCompiledSettings(m, configured = false, fixture, prB
   const settings = m.exercisedSettings
   const source = await sourceSettings(m.worktree)
   assert.deepEqual(m.sourceSettings, source, 'Source settings changed')
-  if (fixture === 'console-summary') {
-    source['admin-console'].mode = 'path'
-    source['product-admin'].mode = 'path'
-  }
+  if (fixture === 'console-summary') source['admin-console'].mode = 'path'
   assert.deepEqual(settings, source, 'Exercised settings differ from the browser plan')
   const shared = await import(pathToFileURL(join(m.snapshot, 'packages/shared/dist/index.js')).href)
   assertSharedSettings(m.snapshot, shared, settings, prBase)

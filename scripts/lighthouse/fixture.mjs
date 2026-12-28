@@ -3,6 +3,8 @@ import { loginViaUi, TEST_PASSWORD } from '../../apps/web/e2e/real-stack/helpers
 import { browserLocaleOptions } from '../../apps/web/e2e/support/managed-target.mjs'
 import { prepareAdminOrganization } from '../../apps/web/e2e/support/organization-account.ts'
 import { preparePasswordAccount } from '../../apps/web/e2e/support/password-account.ts'
+import { prepareStaffAccess } from '../../apps/web/e2e/support/product-expectations.ts'
+import { sessionAudience } from './session-probe.mjs'
 import { invariant, scenarioUrl } from '../lib/lighthouse-plan.mjs'
 
 /** Credentials stay in this process and never enter its result file or console. */
@@ -40,6 +42,7 @@ export async function prepareFixture(context, m, scenario, alias) {
     fixture.consoleHost = m.consoleTopology === 'host'
     fixture.accessPath = fixture.consoleHost ? '/api/access' : '/api/console/access'
   }
+  if (sessionAudience(scenario, fixture) === 'staff') prepareStaffAccess(email)
   const url = scenarioUrl(scenario, m, { alias, id: organization?.id })
   // Fresh audience context proves actual password/MFA admission, without copying cookies.
   const session = await context.browser().newContext({

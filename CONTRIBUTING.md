@@ -16,6 +16,7 @@ For open signup and invitation-only team access, [check the saved product settin
 
 Use [managed local development](docs/operations/local-stands.md#develop-a-configured-product)
 for day-to-day work. Run `pnpm local` from the project root.
+After an update, [check stand compatibility before reusing data](docs/operations/local-stands.md#reuse-data-after-an-update).
 
 For other tasks:
 

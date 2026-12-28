@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { sourceSettings } from './settings-policy.mjs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { cp, readFile, realpath, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -47,10 +49,10 @@ test('all standard previews respect both product choices including the second pa
     }
 })
 
-test('incompatible profiles fail in both entrypoints before resource or stand acquisition', async (t) => {
+const config = 'packages/shared/src/config'
+async function standCopy(t) {
   const cwd = await mkdtemp(join(tmpdir(), 'stand-choice-'))
   t.after(() => rm(cwd, { recursive: true, force: true }))
-  const config = 'packages/shared/src/config'
   const copy = (path) =>
     cp(join(root, path), join(cwd, path), {
       recursive: true,
@@ -59,6 +61,11 @@ test('incompatible profiles fail in both entrypoints before resource or stand ac
   for (const path of ['scripts', config, 'packages/shared/src/constants/locales.ts'])
     await copy(path)
   await symlink(join(root, 'node_modules'), join(cwd, 'node_modules'), 'dir')
+  return realpath(cwd)
+}
+
+test('incompatible profiles fail in both entrypoints before resource or stand acquisition', async (t) => {
+  const cwd = await standCopy(t)
   const write = (path, data) => writeFile(join(cwd, path), data)
   await write(
     'scripts/resources/scope.mjs',
@@ -99,4 +106,112 @@ test('incompatible profiles fail in both entrypoints before resource or stand ac
   )
   await write(shared + '/index.js', 'export {}')
   reject('stand', ['preview'], /pnpm --filter @amcore\/shared build/)
+})
+
+test('stand reuse checks the retained policy before waiting and the admitted copy before boot', async (t) => {
+  const cwd = await standCopy(t)
+  const dir = join(cwd, '.amcore/stands/kept')
+  const snapshot = join(dir, 'source-first')
+  const policyFile = config + '/product-access.json'
+  const source = join(cwd, policyFile)
+  const saved = join(snapshot, policyFile)
+  const manifest = join(dir, 'manifest.json')
+  const open = { mode: 'configurable' }
+  const closed = { mode: 'closed', reason: 'invitation only' }
+  const policies = (signup = open, organizationCreation = open) =>
+    JSON.stringify({ signup, organizationCreation })
+  const m = {
+    id: 'kept',
+    version: 1,
+    uuid: randomUUID(),
+    attempt: randomUUID(),
+    purpose: 'preview',
+    worktree: cwd,
+    snapshot,
+    topology: 'path',
+    state: 'stopped',
+    settingsPolicy: 'variant',
+  }
+  await mkdir(join(snapshot, config), { recursive: true })
+  await writeFile(source, policies())
+  const pathMode = (file, alias) =>
+    writeFile(join(cwd, config, file), JSON.stringify({ mode: 'path', version: 1, alias }))
+  await pathMode('product-admin.json', 'manage')
+  await pathMode('admin-console.json', 'admin')
+  m.sourceSettings = await sourceSettings(cwd)
+  await writeFile(join(cwd, '.gitignore'), '/scripts/\n/node_modules/\n/.amcore/\n')
+  execFileSync('git', ['init', '-q'], { cwd })
+  await writeFile(
+    join(cwd, 'probe.mjs'),
+    `
+    import {registerHooks} from 'node:module'
+    const effects = {
+      './resources/scope.mjs':"export function registerGroup(){};export const releaseStandStartup=registerGroup; export function withResources(_,run){console.log('queue');globalThis.swap();return run()}",
+      './stand/ownership.mjs':"export function cleanup(_,purge){console.log('cleanup',purge)} export function dataAdmission(){globalThis.change()}",
+      './stand/build-intent.mjs':"export function reconcileBuilds(){console.log('reconcile')}",
+      './stand/boot.mjs':"export function boot(){throw Error('boot reached')}",
+    }
+    import {writeFileSync} from 'node:fs'
+    globalThis.swap=()=>{if(process.env.STAGE==='swap')writeFileSync(${JSON.stringify(manifest)},process.env.REPLACEMENT)}
+    globalThis.change=()=>writeFileSync(${JSON.stringify(source)},${JSON.stringify(policies(closed))})
+    registerHooks({ resolve(name,ctx,next) {
+      if(ctx.parentURL?.endsWith('/scripts/stand.mjs') && Object.hasOwn(effects,name))
+        return {url:'data:text/javascript,'+encodeURIComponent(effects[name]), shortCircuit:true}
+      return next(name,ctx)
+    }})
+  `
+  )
+  async function check(error, trace = '', stage = '') {
+    const next = JSON.stringify({ ...m, attempt: randomUUID() })
+    await writeFile(manifest, JSON.stringify(m))
+    const action = m.purpose === 'preview' ? 'up' : 'e2e'
+    const cli = ['--import', './probe.mjs', 'scripts/stand.mjs']
+    const args = [...cli, action, '--id', m.id, '--settings-policy', m.settingsPolicy]
+    const result = spawnSync(process.execPath, args, {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, STAGE: stage, REPLACEMENT: next },
+    })
+    assert.equal(result.status, 1, result.stderr)
+    assert.match(result.stderr, error)
+    assert.equal(result.stdout.trim(), trace)
+    assert.equal(existsSync(join(dir, 'lease')), false)
+    if (!trace.includes('cleanup') && !trace.includes('reconcile'))
+      assert.equal(await readFile(manifest, 'utf8'), stage === 'swap' ? next : JSON.stringify(m))
+  }
+  for (const mode of ['preserve', 'variant']) {
+    m.settingsPolicy = mode
+    for (const input of [null, '{', '{}', policies(closed), policies(open, closed)]) {
+      if (input) await writeFile(saved, input)
+      else await rm(saved, { force: true })
+      await check(/Stand access changed/)
+    }
+    await writeFile(saved, policies())
+    for (const input of [policies(closed), policies(open, closed)]) {
+      await writeFile(source, input)
+      await check(/Stand access changed/)
+    }
+    await writeFile(saved, policies(open, { ...closed, reason: 'other' }))
+    await check(/Stand access changed/)
+    await writeFile(source, '{')
+    await check(/product-access\.json: not JSON/)
+    await writeFile(source, policies())
+  }
+  await rm(saved)
+  await symlink(source, saved)
+  await check(/access/i)
+  await rm(saved)
+  await writeFile(saved, JSON.stringify({ organizationCreation: open, signup: open }))
+  await check(/allocation changed/, 'queue', 'swap')
+  m.state = 'app-ready'
+  for (const purpose of ['preview', 'e2e']) {
+    m.purpose = purpose
+    await writeFile(source, policies())
+    await check(/access/i, 'queue')
+  }
+  await writeFile(source, policies())
+  m.state = 'stopped'
+  await check(/boot reached/, 'queue\ncleanup true')
+  m.purpose = 'preview'
+  await check(/boot reached/, 'queue\nreconcile')
 })

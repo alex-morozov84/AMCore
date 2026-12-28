@@ -3,6 +3,11 @@ import { digest, invariant } from '../lib/lighthouse-plan.mjs'
 const observations = new WeakMap()
 export const probeProof = (context) => observations.get(context) ?? []
 
+export function sessionAudience(scenario, fixture) {
+  if (scenario.scope === 'console') return fixture.consoleHost ? 'console' : 'product'
+  return scenario.scope === 'product-admin' && fixture.staffHost ? 'staff' : 'product'
+}
+
 export function sessionCookie(cookies, audience) {
   const name = audience === 'product' ? 'amcore_session' : `__Host-amcore_${audience}_session`
   return { audience, cookie: cookies.find((c) => c.name === name) }
