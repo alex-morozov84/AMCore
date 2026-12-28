@@ -95,12 +95,15 @@ test('runtime adoption survives Redis outage, worker restart and real database r
     const path = '/api/console/runtime-settings/storage-probe'
     const initial = await page.request.get(path)
     expect(initial.status()).toBe(200)
-    const revision = (await initial.json()).saved.revision + 1
+    const saved = (await initial.json()).saved
+    const revision = saved.revision + 1
+    const intervalSeconds = saved.intervalSeconds === 90 ? 120 : 90
     const written = await page.request.patch(path, {
       headers: { Origin: new URL(page.url()).origin },
-      data: { intervalSeconds: 90, expectedRevision: revision - 1 },
+      data: { intervalSeconds, expectedRevision: saved.revision },
     })
     expect(written.status()).toBe(200)
+    expect((await written.json()).saved).toMatchObject({ intervalSeconds, revision })
     settingsProof('pause-redis')
     const denied = await page.request
       .get(path, { timeout: 3000 })
@@ -115,7 +118,7 @@ test('runtime adoption survives Redis outage, worker restart and real database r
               (e) =>
                 e.event === 'runtime_setting_applied' &&
                 e.revision === revision &&
-                e.intervalSeconds === 90
+                e.intervalSeconds === intervalSeconds
             )
           ),
         { timeout: 40_000 }
@@ -142,7 +145,7 @@ test('runtime adoption survives Redis outage, worker restart and real database r
             (e) =>
               e.event === 'runtime_setting_applied' &&
               e.revision === revision &&
-              e.intervalSeconds === 90 &&
+              e.intervalSeconds === intervalSeconds &&
               !oldBoots.includes(e.instanceId)
           ),
         { timeout: 40_000 }
@@ -191,7 +194,7 @@ test('runtime adoption survives Redis outage, worker restart and real database r
       .toEqual([true, true, true])
     const recovered = await page.request.get(path)
     expect((await recovered.json()).applied).toMatchObject({
-      intervalSeconds: 90,
+      intervalSeconds,
       revision,
       refreshStatus: 'confirmed',
     })

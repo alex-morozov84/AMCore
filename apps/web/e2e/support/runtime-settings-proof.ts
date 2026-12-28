@@ -1,8 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
-import { activeTarget } from './managed-target.mjs'
-
 interface ProofEvent {
   event: string
   key: string
@@ -17,7 +15,6 @@ export interface ProcessObservation {
 }
 const script = resolve(process.cwd(), '../../scripts/stand/runtime-settings-proof.mjs')
 function options() {
-  activeTarget()
   return {
     encoding: 'utf8' as const,
     env: {
