@@ -19,6 +19,8 @@ versions they name. For current source-update instructions, see
 
 ### Changed
 
+- Managed stands now [check compatibility before startup](docs/operations/local-stands.md#choose-a-profile) and distinguish a failed phone launch from an abandoned lock. Move custom setup to [product profiles](docs/operations/local-stands.md#connect-a-product-profile). Stop existing previews with the old version and retain their data before switching.
+
 - Products can [replace the dashboard header and guard sign-out](docs/product-admin/account-menu-and-profile.md#place-or-replace-the-menu) and [add an organization panel](docs/product-admin/integration.md#add-a-panel-above-the-organization-overview).
   **Custom headers:** remove duplicate session and time providers when upgrading `OrganizationAccessFrame`. Add `account.settings` and `accountMfa.reloadSettings` to extra locales.
   Move custom staff imports of `ProductAdminHeader` and `ProductAdminSiteLink` to `@/_app/product-admin-header` as described in the [fork update guide](docs/operations/updating-a-fork.md#use-or-move-the-password-form-in-a-fork).

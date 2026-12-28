@@ -43,26 +43,28 @@ test('cancelling mobile preview never launches or signals an owner after cancell
         stop()
         return { fd: 37, async close() {} }
       }
-      if (phase === 'log' || phase === 'legacy')
-        throw Object.assign(new Error('missing'), { code: 'ENOENT' })
+      return forbidden()
+    },
+    async readOwner() {
+      if (phase === 'log' || phase === 'legacy') return
       ++opens
       if (opens === 3 && phase === 'address change') stop()
       if (opens === 4 && phase === 'after stop') {
         stop()
-        throw Object.assign(new Error('missing'), { code: 'ENOENT' })
+        return
       }
-      return {
-        async readFile() {
-          return JSON.stringify(owner)
-        },
-        async close() {},
-      }
+      if (opens > 1 && phase === 'replacement') return { ...owner, token: 'different' }
+      return owner
     },
     async load() {
       return stored
     },
     health() {
       health++
+      if (phase === 'health change') {
+        stored = { ...stored, attempt: 'new' }
+        return { https: 200, name: 'ready' }
+      }
       return new Promise(() => {})
     },
     forbidden,
@@ -75,6 +77,9 @@ test('cancelling mobile preview never launches or signals an owner after cancell
       export async function lstat(){return {isDirectory:()=>true,isFile:()=>true}}`,
     './state.mjs': `export const root=${JSON.stringify(root)}, directory=()=>"/tmp";
       export const standDirectory=directory, load=${fixture}.load`,
+    './lease-status.mjs': `
+      export * from "${new URL('./lease-status.mjs', import.meta.url)}"
+      export const readOwner=${fixture}.readOwner, leaseChildren=${fixture}.forbidden`,
     './settings-policy.mjs': `export const sourceSettings=${fixture}.settings`,
     './process-groups.mjs': `export const processTable=()=>[${fixture}.row]`,
     './local-watch-status.mjs': 'export const localWatchStatus=()=>"running"',
@@ -95,22 +100,29 @@ test('cancelling mobile preview never launches or signals an owner after cancell
     delete globalThis.mobileOwnerFixture
   })
   const { managedMobilePreview } = await import('./mobile-owner.mjs')
+  const preview = (signal) =>
+    managedMobilePreview({
+      id: 'phone',
+      profile: 'default',
+      address: 'new',
+      settingsPolicy: 'preserve',
+      lane: 'normal',
+      signal,
+    })
   phase = 'legacy'
   stored = { mobileNames: true, fixtureProfile: 'user', consoleEnabled: true, operatorMfa: false }
-  await assert.rejects(
-    () =>
-      managedMobilePreview(
-        'phone',
-        [],
-        'new',
-        'preserve',
-        'normal',
-        new globalThis.AbortController().signal
-      ),
-    /fresh preview ID/
-  )
+  await assert.rejects(() => preview(new globalThis.AbortController().signal), /fresh preview ID/)
   assert.equal(forbidden.mock.callCount(), 0)
-  for (phase of ['settings', 'log', 'waiting', 'address change', 'after stop', 'health']) {
+  for (phase of [
+    'settings',
+    'log',
+    'waiting',
+    'address change',
+    'after stop',
+    'health',
+    'replacement',
+    'health change',
+  ]) {
     cancellation = new globalThis.AbortController()
     opens = health = signals = 0
     stored = {
@@ -120,7 +132,7 @@ test('cancelling mobile preview never launches or signals an owner after cancell
         allPanels: true,
         token: owner.token,
         lane: 'normal',
-        address: ['address change', 'after stop'].includes(phase) ? 'old' : 'new',
+        address: ['address change', 'after stop', 'replacement'].includes(phase) ? 'old' : 'new',
         ready: phase !== 'waiting',
       },
     }
@@ -131,8 +143,12 @@ test('cancelling mobile preview never launches or signals an owner after cancell
         stop()
       })
     await assert.rejects(
-      () => managedMobilePreview('phone', [], 'new', 'preserve', 'normal', cancellation.signal),
-      /test stopped|operation was aborted/i,
+      () => preview(cancellation.signal),
+      phase === 'replacement'
+        ? /owner changed/
+        : phase === 'health change'
+          ? /changed during readiness/
+          : /test stopped|operation was aborted/i,
       phase
     )
     await timer

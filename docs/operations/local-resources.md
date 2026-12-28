@@ -129,9 +129,12 @@ For a linked managed build, the row shows the stand ID and build attempt.
 If the row shows `Stand checkout`, use that path for all stand checks and commands.
 The other path is where the outer operation started.
 If the row shows a stand ID and only one path, use that path.
-In the stand checkout, confirm the stand with `pnpm stand status --id <stand-id>`.
-If the owner exited and left its lease, use `pnpm stand recover --id <stand-id>`.
-If the lease was released, use `pnpm stand down --id <stand-id>`.
+Match the checkout, stand ID and build attempt before acting.
+With only a log, follow [mobile launch diagnosis](local-stands.md#diagnose-a-mobile-launch-failure)
+and investigate the queue separately. Neither stand command below applies.
+With a record, confirm the same stand with `pnpm stand status --id <stand-id> --diagnostics`.
+If the same owner exited and left its lease, use `pnpm stand recover --id <stand-id>`.
+With the lease released, use `pnpm stand down --id <stand-id>` only to stop the verified stand.
 After a lost terminal, check whether `.amcore/stands/<stand-id>/lease/owner.json`
 remains in that checkout. Its presence alone does not establish that the owner
 has exited. Recovery checks the owner before it proceeds.
@@ -163,7 +166,10 @@ pnpm resources resolve <operation-id> --accept-uncertain-docker "Checked the aff
 This command includes the reason in local history. It checks that the owner
 and registered process groups have exited. The Docker outcome can still be
 uncertain when the command releases the slot. Stand records and Docker
-resources keep their own lifecycles.
+resources keep their own lifecycles. A missing stand lock cannot release this slot.
+Accepting the queue risk does not authorize stand cleanup with an unconfirmed
+build. That [separate decision](local-stands.md#built-images-and-unresolved-builds)
+also requires the owner.
 
 The Redis integration tests in the web package use disposable Testcontainers.
 Their assertion failures exit the queue like other test failures. Testcontainers

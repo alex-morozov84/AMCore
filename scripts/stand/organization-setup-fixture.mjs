@@ -11,14 +11,17 @@ const mailFixtures = new Map([
   ['support-mail-host', 'resend'],
 ])
 
-export const isOrganizationMailFixture = (m) => mailFixtures.has(m.fixtureProfile)
+export const isOrganizationMailFixture = (m) =>
+  mailFixtures.has(m.fixtureProfile) || m.productStand?.capture === true
 export const usesResendMailFixture = (m) => mailFixtures.get(m.fixtureProfile) === 'resend'
 
 export function assertOrganizationSetupFixture(m) {
   if (m.fixtureProfile === 'organization-shop' && (m.purpose !== 'e2e' || m.mocked))
     throw new Error('Organization shop fixture requires a fresh Docker E2E allocation')
   if (!isOrganizationMailFixture(m)) return
-  if (m.purpose !== 'e2e' || m.mocked || !/^[a-f0-9]{64}$/.test(m.mailCaptureKey ?? ''))
+  const preview = m.purpose === 'preview' && ['preview', 'local'].includes(m.productStand?.use)
+  const validKey = /^[a-f0-9]{64}$/.test(m.mailCaptureKey ?? '')
+  if ((!preview && m.purpose !== 'e2e') || m.mocked || !validKey)
     throw new Error('Organization setup fixture requires a fresh Docker E2E allocation')
 }
 

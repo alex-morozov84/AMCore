@@ -10,7 +10,12 @@ import { directory } from './state.mjs'
 test('notification preview provider stays on the owned internal network with persistent fake outcomes', async () => {
   const id = `notification-config-${randomUUID()}`
   try {
-    const m = await create(id, 'preview', 'path', false, 'notification-work')
+    const m = await create({
+      id,
+      purpose: 'preview',
+      topology: 'path',
+      fixtureProfile: 'notification-work',
+    })
     await configuration(m)
     const provider = m.model.services['notification-provider']
     assert.equal(provider.image, `${m.project}-api:latest`)

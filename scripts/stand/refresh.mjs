@@ -15,7 +15,7 @@ export async function refresh(m) {
   if (m.settingsPolicy) {
     assertPreserveRequest(
       m.settingsPolicy,
-      m.fixtureProfile,
+      m.productStand ? undefined : m.fixtureProfile,
       (m.mobileNames || m.desktopTls) && m.settingsPolicy === 'preserve'
         ? choices.topology
         : m.topology,

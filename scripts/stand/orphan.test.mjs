@@ -25,7 +25,7 @@ test('missing-worktree orphan is listed and selected cleanup proves resources wi
     const { lease } = await import('./scripts/stand/state.mjs');
     const held = await lease(${JSON.stringify(id)}, 'orphan-proof');
     try {
-      const m = await create(${JSON.stringify(id)}, 'e2e', 'path');
+      const m = await create({id: ${JSON.stringify(id)}, purpose:'e2e', topology:'path'});
       await configuration(m);
       await compose(m, ['up', '-d', '--wait', '--no-deps', 'postgres', 'redis']);
       await discover(m);

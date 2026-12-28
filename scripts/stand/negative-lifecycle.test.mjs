@@ -15,7 +15,7 @@ test('marker bootstrap failure preserves recovery and permits physical cleanup',
   const held = await lease(id, 'marker-failure-proof')
   let m
   try {
-    m = await create(id, 'e2e', 'path')
+    m = await create({ id, purpose: 'e2e', topology: 'path' })
     await configuration(m)
     await save(m)
     await compose(m, ['up', '-d', '--wait', '--no-deps', 'postgres', 'redis'])
@@ -37,7 +37,7 @@ test('wrong marker denies data; a foreign network attachment blocks closeout bef
   const held = await lease(id, 'negative-lifecycle-proof')
   let m, foreign
   try {
-    m = await create(id, 'e2e', 'path')
+    m = await create({ id, purpose: 'e2e', topology: 'path' })
     await configuration(m)
     await save(m)
     await compose(m, ['up', '-d', '--wait', '--no-deps', 'postgres', 'redis'])
