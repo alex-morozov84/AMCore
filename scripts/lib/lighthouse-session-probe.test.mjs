@@ -1,13 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
+import { createRequire, registerHooks } from 'node:module'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
-import { sessionProbe, boundDocument } from '../lighthouse/session-probe.mjs'
+import { sessionProbe, boundDocument, sessionAudience } from '../lighthouse/session-probe.mjs'
 import { acceptanceTarget, documentRefusal } from '../stand/lighthouse-acceptance.mjs'
 import BFCacheFailures from 'lighthouse/core/gather/gatherers/bf-cache-failures.js'
 import { initializeConfig } from 'lighthouse/core/config/config.js'
-import { measuredErrorKind, watchMeasuredPage, bfCacheConfig } from '../lighthouse/page-state.mjs'
+import {
+  assertMeasuredPage,
+  measuredErrorKind,
+  watchMeasuredPage,
+  bfCacheConfig,
+} from '../lighthouse/page-state.mjs'
 import { digest } from './lighthouse-plan.mjs'
 
 const url = 'https://owned.localhost/en/organizations/example/members'
@@ -336,3 +344,120 @@ test('document acceptance requires an attributable early or later refusal', () =
   assert.equal(documentRefusal(early, 'members', false, false), false)
   assert.equal(documentRefusal(early, 'members', true, true), false)
 })
+
+test('audit preparation and browser checks honor each page across panel placements', async (t) => {
+  const mock =
+    'data:text/javascript,' +
+    encodeURIComponent(`
+    export function assertMeasuredPage() {}
+    export function watchMeasuredPage() {}
+    export const calls=[], TEST_PASSWORD='fixture'
+    export const preparePasswordAccount = email => email.startsWith('audit-other-') ? 'other-subject' : 'fixture-subject'
+    export function prepareAdminOrganization(id) {calls.push(['member',id]);return {id:'org'}}
+    export const prepareStaffAccess = email => { if(calls[0]==='deny')throw Error('denied');calls.push(['grant',email]) }
+    export const setSystemRole = (email,role) => calls.push([role,email])
+    export const loginViaUi = (_,email,options) => calls.push(['login',email,options])
+  `)
+  const hooks = registerHooks({
+    resolve(name, ctx, next) {
+      const controls = ctx.parentURL?.endsWith('/lighthouse/acceptance-controls.mjs')
+      if (controls && name === './page-state.mjs') return { url: mock, shortCircuit: true }
+      if (ctx.parentURL?.endsWith('/lighthouse/fixture.mjs') && name.endsWith('.ts'))
+        return { url: mock, shortCircuit: true }
+      return next(name, ctx)
+    },
+  })
+  t.after(() => hooks.deregister())
+  const { calls } = await import(mock)
+  const { prepareFixture } = await import('../lighthouse/fixture.mjs')
+  const { restoreAcceptance } = await import('../lighthouse/acceptance-controls.mjs')
+  const dir = await mkdtemp(join(tmpdir(), 'audit-sessions-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  t.mock.property(process, 'env', { ...process.env, AMCORE_AUDIT_ACCEPTANCE: 'true' })
+  const origins = {
+    product: 'https://site.test',
+    staff: 'https://staff.test',
+    console: 'https://console.test',
+  }
+  const members = { id: 'members', scope: 'product-admin', path: '/members' }
+  const overview = { id: 'console-overview', scope: 'console', path: '/' }
+  const login = { id: 'login', scope: 'product', path: '/login' }
+  const page = { setDefaultTimeout() {} }
+  const context = {
+    newPage: () => page,
+    browser: () => context,
+    newContext: ({ baseURL }) => {
+      calls.push(baseURL)
+      return context
+    },
+    close() {},
+  }
+  for (const productAdminHost of [true, false])
+    for (const consoleTopology of ['path', 'host', 'disabled']) {
+      const m = { origins, productAdminHost, consoleTopology, localePrefix: '', consoleSlug: 'ops' }
+      const prepare = (scenario) => prepareFixture(context, m, scenario, 'manage')
+      await prepare(login)
+      assert.deepEqual(calls, [])
+      const staff = productAdminHost ? 'staff' : 'product'
+      const result = await prepare(members)
+      const { email, otherSubject } = result.fixture
+      assert.equal(otherSubject, 'other-subject')
+      assert.deepEqual(calls.splice(0), [
+        ['member', subject],
+        ...(productAdminHost ? [['grant', email]] : []),
+        origins[staff],
+        ['login', email, undefined],
+      ])
+      await checkLogout(restoreAcceptance, dir, members, result, staff)
+      if (consoleTopology === 'disabled') continue
+      const { fixture: operator, url } = await prepare(overview)
+      const host = consoleTopology === 'host'
+      const audience = host ? 'console' : 'product'
+      assert.deepEqual(calls.splice(0), [
+        ['SUPER_ADMIN', operator.email],
+        origins[audience],
+        ['login', operator.email, host ? { mfa: 'required', surface: 'console' } : undefined],
+      ])
+      assert.equal(sessionAudience(overview, operator), audience)
+      assert.equal(operator.accessPath, host ? '/api/access' : '/api/console/access')
+      if (!host) {
+        const probe = fixture()
+        const wrong = await fixture('staff').context.cookies()
+        const both = wrong.concat(await probe.context.cookies())
+        const page = { context: () => probe.context, url: () => url, waitForLoadState() {} }
+        const document = { evaluate: () => assert.fail('binding reached') }
+        const check = () => assertMeasuredPage(page, overview, operator, url, document)
+        probe.context.cookies = () => wrong
+        await assert.rejects(check(), /measured-subject-refused/)
+        probe.context.cookies = () => both
+        await assert.rejects(check(), /binding reached/)
+        assert.deepEqual(
+          probe.calls.map((c) => new URL(c.target).pathname),
+          ['/api/auth/me', '/api/console/access']
+        )
+      }
+    }
+  calls.push('deny')
+  await assert.rejects(
+    prepareFixture(context, { origins, productAdminHost: true }, members),
+    /denied/
+  )
+  assert.deepEqual(calls, ['deny', ['member', subject]])
+})
+
+async function checkLogout(restore, dir, scenario, { fixture: state, url }, audience) {
+  await writeFile(join(dir, 'fixture.json'), JSON.stringify({ ...state, url }))
+  const { context, binding } = fixture(audience)
+  context.setDefaultTimeout = () => {}
+  context.newPage = () => ({ goto() {}, content: () => binding })
+  const path = audience === 'staff' ? '/api/product-admin/auth/logout' : '/api/auth/logout'
+  const logoutViaApi = (_, origin, endpoint) => {
+    assert.equal(origin, new URL(url).origin)
+    assert.equal(endpoint, path)
+    throw Error('correct logout')
+  }
+  await assert.rejects(
+    restore(context, 'retired-session', dir, scenario, { logoutViaApi }),
+    /correct logout/
+  )
+}

@@ -59,6 +59,9 @@ function assertRenderedPlacement(m, services, settings, placement, extraServices
     api: ['api', 5002],
     redis: ['redis', 6379],
     ...(https && { caddy: ['tls', 443] }),
+    ...(extraServices.includes('summary-grafana') && {
+      'summary-grafana': [https ? 'metrics' : 'tls', 3000],
+    }),
   }
   for (const [name, service] of Object.entries(services)) {
     const expected = ports[name]
@@ -271,23 +274,42 @@ for (const mode of ['path', 'host']) {
   })
 }
 
-test('console summary E2E owns its internal fault source and loopback offline Grafana', async () => {
-  const { create, configuration, directory } = await placementFixture('path', 'path')
+for (const staff of ['path', 'host'])
+  test(`console summary E2E owns its internal fault source and loopback Grafana with staff ${staff}`, () =>
+    checkSummary(staff))
+
+async function checkSummary(staff) {
+  const https = staff === 'host'
+  const { create, configuration, directory } = await placementFixture(staff, 'path')
   const id = `summary-config-${randomUUID()}`
   try {
     const m = await create({ id, purpose: 'e2e', fixtureProfile: 'console-summary' })
-    assert.equal(m.topology, 'path')
-    assert.equal(m.productAdminHost, false)
-    assert.equal(m.exercisedSettings['product-admin'].mode, 'path')
+    assert.equal(m.exercisedSettings['product-admin'].mode, staff)
     assert.equal(m.exercisedSettings['admin-console'].mode, 'path')
     assert.deepEqual(m.exercisedSettings.locales, m.sourceSettings.locales)
+    if (https) {
+      const closed = { mode: 'closed', reason: 'invitation only' }
+      await writeFile(
+        join(m.snapshot, 'packages/shared/src/config/product-access.json'),
+        JSON.stringify({ signup: closed, organizationCreation: closed })
+      )
+    }
     await configuration(m)
+    const placement = { staff, console: 'path', https }
+    const extra = ['summary-source', 'summary-grafana']
+    assertRenderedPlacement(m, m.model.services, m.sourceSettings, placement, extra)
+    if (https)
+      for (const service of ['api', 'worker']) {
+        const env = m.model.services[service].environment
+        assert.equal(env.AUTH_PUBLIC_SIGNUP_ENABLED, 'false')
+        assert.equal(env.ORG_SELF_SERVICE_CREATION_ENABLED, 'false')
+      }
     assert.equal(m.model.services.web.environment.API_URL, 'http://summary-source:8098')
     assert.equal(
       m.model.services.web.environment.ADMIN_CONSOLE_METRICS_GRAFANA_URL,
       `${m.origins.metrics}/d/console-summary/fixture`
     )
-    assert.equal(m.origins.metrics, `http://127.0.0.1:${m.ports.tls}`)
+    assert.equal(m.origins.metrics, `http://127.0.0.1:${https ? m.ports.metrics : m.ports.tls}`)
     assert.equal(m.model.services['summary-source'].ports, undefined)
     const grafana = m.model.services['summary-grafana']
     assert.match(grafana.image, /grafana:13\.2\.1@sha256:/)
@@ -296,6 +318,19 @@ test('console summary E2E owns its internal fault source and loopback offline Gr
     const wrong = globalThis.structuredClone(m)
     wrong.origins.metrics = 'https://foreign.invalid'
     assert.throws(() => validateModel(wrong))
+    for (const port of [{ published: m.ports.web }, { host_ip: '0.0.0.0' }]) {
+      const changed = globalThis.structuredClone(m)
+      Object.assign(changed.model.services['summary-grafana'].ports[0], port)
+      assert.throws(() => validateModel(changed), /port mismatch|Non-loopback/)
+    }
+    if (https) {
+      const changed = globalThis.structuredClone(m)
+      changed.ports.metrics = m.ports.tls
+      assert.throws(() => validateModel(changed), /Invalid managed ports/)
+    }
+    const exposed = globalThis.structuredClone(m)
+    exposed.model.services['summary-source'].ports = grafana.ports
+    assert.throws(() => validateModel(exposed), /summary endpoint/)
     const wrongApi = globalThis.structuredClone(m)
     wrongApi.model.services.web.environment.API_URL = 'http://foreign.invalid'
     assert.throws(() => validateModel(wrongApi))
@@ -303,12 +338,22 @@ test('console summary E2E owns its internal fault source and loopback offline Gr
       create({
         id: `summary-preview-${randomUUID()}`,
         purpose: 'preview',
-        topology: 'path',
         fixtureProfile: 'console-summary',
       })
     )
   } finally {
     await rm(directory(id), { recursive: true, force: true })
+  }
+}
+
+test('console summary rejects disabled Console and mocked runs', async () => {
+  for (const mode of ['disabled', 'path']) {
+    const { create } = await placementFixture('path', mode)
+    const request = { id: 'invalid-summary', purpose: 'e2e', fixtureProfile: 'console-summary' }
+    await assert.rejects(
+      () => create({ ...request, mocked: mode === 'path' }),
+      /Console summary fixture/
+    )
   }
 })
 

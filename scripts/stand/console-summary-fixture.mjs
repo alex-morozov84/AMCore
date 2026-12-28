@@ -1,8 +1,18 @@
+export function assertSummaryPlacement(m) {
+  if (
+    m.purpose !== 'e2e' ||
+    m.mocked ||
+    m.consoleTopology !== 'path' ||
+    !m.consoleEnabled ||
+    m.topology !== (m.productAdminHost ? 'host' : 'path')
+  )
+    throw new Error('Console summary fixture requires isolated Docker E2E with Console on the site')
+}
+
 /** Internal fault source and offline Grafana, only in a fresh isolated E2E stand. */
 export function consoleSummaryServices(m) {
   if (m.fixtureProfile !== 'console-summary') return null
-  if (m.purpose !== 'e2e' || m.mocked || m.topology !== 'path' || !m.consoleEnabled)
-    throw new Error('Console summary requires a fresh path-mode E2E stand')
+  assertSummaryPlacement(m)
   const mount = `${m.snapshot}/docker/testing/console-summary`
   return {
     'summary-source': {
@@ -25,7 +35,7 @@ export function consoleSummaryServices(m) {
     'summary-grafana': {
       image:
         'grafana/grafana:13.2.1@sha256:f772d434e8fab0049deb2b1b30abd43342bcfca1537614aa8d36080232cf4283',
-      ports: [`127.0.0.1:${m.ports.tls}:3000`],
+      ports: [`127.0.0.1:${m.ports.metrics ?? m.ports.tls}:3000`],
       environment: {
         GF_AUTH_ANONYMOUS_ENABLED: 'true',
         GF_AUTH_ANONYMOUS_ORG_ROLE: 'Viewer',
