@@ -35,6 +35,9 @@ export function watchDefinition(stand, service) {
           '**/*.test.*',
           '**/*.spec.*',
           '**/*-spec.*',
+          ...(path === api[0][0] && stand.productStand?.capture
+            ? ['infrastructure/email/providers/mock.provider.ts']
+            : []),
           ...(path === shared[0] ? settings.map((name) => `config/${name}.json`) : []),
           ...(path === web[0][0] && stand.fixtureProfile === 'account-mfa-ui'
             ? ['_app/account-security/ui/client.tsx', '_app/account-security/ui/preview-adapter.ts']

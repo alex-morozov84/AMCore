@@ -2,6 +2,8 @@
 
 [Managed local stands and browser tests](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews. For reviewer access, see [HTTPS and phone previews](docs/operations/local-stands.md#open-an-https-preview-on-the-mac). For panel links from `pnpm local`, see [local panel hostnames](docs/operations/local-stands.md#local-panel-hostnames).
 
+For a closed product, [choose or connect a stand profile](docs/operations/local-stands.md#choose-a-profile) before preparing a review.
+
 Thanks for your interest in contributing. This document explains how to set up the project and submit changes.
 
 ## Getting Started

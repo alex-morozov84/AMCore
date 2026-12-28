@@ -57,7 +57,7 @@ async function withStand(name, body) {
   const extra = []
   let m
   try {
-    m = await create(id, 'e2e', 'path')
+    m = await create({ id, purpose: 'e2e', topology: 'path' })
     await configuration(m)
     await save(m)
     await body(m, context, extra)
