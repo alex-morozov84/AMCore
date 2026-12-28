@@ -1,10 +1,16 @@
 import { run, cleanEnvironment } from './process.mjs'
 import { docker, inspect } from './docker.mjs'
 import { fixtureSql } from './local-sql.mjs'
+import {
+  launchApi2,
+  readSettingsProofTarget,
+  readyApi2,
+  stopApi2,
+} from './runtime-settings-api2.mjs'
 
 // Test-only extension: authenticated e2e lease, exact owned containers, no arbitrary target/command.
-const m = JSON.parse(
-  await run(process.execPath, [`${import.meta.dirname}/active.mjs`], {
+const m = await readSettingsProofTarget(() =>
+  run(process.execPath, [`${import.meta.dirname}/active.mjs`], {
     capture: true,
     env: cleanEnvironment({
       AMCORE_STAND_MANIFEST: process.env.AMCORE_STAND_MANIFEST,
@@ -12,8 +18,6 @@ const m = JSON.parse(
     }),
   })
 )
-if (m.purpose !== 'e2e' || !/^[a-f0-9-]{36}$/.test(m.attempt))
-  throw new Error('Invalid proof stand')
 const prefix = `/tmp/amcore-settings-proof-${m.attempt}`
 const containers = {}
 for (const id of m.resources.container) {
@@ -32,9 +36,7 @@ const execNode = (script) =>
   docker(m, ['exec', containers.api, 'node', '-e', script], { capture: true })
 const action = process.argv[2]
 if (action === 'start') {
-  const script = `const fs=require('fs'); const p=${JSON.stringify(prefix)};
-    fs.writeFileSync(p+'.pid',String(process.pid),{flag:'wx'});
-    setTimeout(()=>process.kill(process.pid,'SIGTERM'),300000).unref();require('./dist/main.js');`
+  await execNode(stopApi2(prefix))
   await docker(m, [
     'exec',
     '-d',
@@ -45,17 +47,22 @@ if (action === 'start') {
     '-c',
     'exec node -e "$1" > "$2" 2>&1',
     'amcore-settings-proof',
-    script,
+    launchApi2(prefix),
     prefix + '.log',
   ])
-  console.log('Owned API2 process started; fixed internal port 5003, five-minute deadline')
+  try {
+    await execNode(readyApi2(prefix))
+  } catch (error) {
+    try {
+      await execNode(stopApi2(prefix))
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Proof API2 startup and cleanup failed')
+    }
+    throw error
+  }
+  console.log('Owned API2 process ready; fixed internal port 5003, five-minute deadline')
 } else if (action === 'stop') {
-  await execNode(`const fs=require('fs');const p=${JSON.stringify(prefix)};
-    if(fs.existsSync(p+'.pid')){const pid=Number(fs.readFileSync(p+'.pid','utf8'));
-      if(!Number.isInteger(pid)||pid<2)throw Error('Invalid proof pid');
-      if(fs.existsSync('/proc/'+pid+'/cmdline')){
-        if(!fs.readFileSync('/proc/'+pid+'/cmdline','utf8').includes(p))throw Error('Foreign proof pid');
-        process.kill(pid,'SIGTERM');}fs.unlinkSync(p+'.pid');}`)
+  await execNode(stopApi2(prefix))
 } else if (action === 'observations') {
   const logs = await Promise.all([
     docker(m, ['logs', containers.api], { capture: true }),
