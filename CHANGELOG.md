@@ -14,6 +14,8 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- Deployment owners can [assign the first platform administrator](docs/auth/rbac.md#assign-the-first-platform-administrator) locally or in Docker with one audited command.
+
 - Forks can [attach a video or record a short clip](docs/frontend/video-attachments.md) with replaceable camera controls. Recording needs a dedicated HTTPS page. The starter still blocks camera and microphone access.
 - Forks can [extract fields from private photos without a chat](docs/ai/photo-analysis.md) using an executable example and record usage in their own transaction with `AiUsageLedgerService.recordTx`. The example is opt-in.
 

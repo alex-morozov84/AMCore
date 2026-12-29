@@ -963,8 +963,8 @@ before creating an account or requesting recovery. Prepare an ordinary account,
 complete normal mailbox proof, then assign
 its verified ID as organization `ADMIN`. Run `organization-setup.js` from the runner;
 migrations use the migrator. The explicit seed runs from the API image, as described
-under [Seeding](#seeding). First platform `SUPER_ADMIN` trust
-is separate. The [establishment runbook](../product-admin/organization-establishment.md)
+under [Seeding](#seeding). To assign the first platform
+`SUPER_ADMIN`, follow the separate [offline command](../auth/rbac.md#assign-the-first-platform-administrator). The [establishment runbook](../product-admin/organization-establishment.md)
 gives exact image commands, prerequisites, status/exit codes and failure recovery.
 
 Setup serializes its initial checks with ordinary organization writers. A Console

@@ -32,8 +32,8 @@ runtime recovery and extension contract independently of the optional Console.
 
 Your account must already have the platform `SUPER_ADMIN` system role. There is
 no first-admin or self-promotion screen. A current `SUPER_ADMIN` can change a
-user's role in [Users](users.md#change-a-users-system-role); the first admin is
-created through the [bootstrap procedure](../auth/rbac.md#administering-super_admin).
+user's role in [Users](users.md#change-a-users-system-role); a deployment owner grants the first role to an existing account
+with the [offline command](../auth/rbac.md#assign-the-first-platform-administrator).
 Organization roles alone do not grant access. Complete required
 [MFA setup and proofs](../auth/mfa-browser.md); a password or role alone does
 not complete protected admission.

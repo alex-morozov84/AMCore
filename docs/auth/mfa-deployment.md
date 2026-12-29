@@ -119,9 +119,13 @@ prove an image digest or close ingress. The operator verifies those facts.
 
 5. Restart API/workers and verify readiness with the configured current key.
    Keep all retained keys needed by existing encrypted records.
-6. Through controlled ingress, verify one operator's password, app setup and
+6. If this new installation has no operator, [assign the first administrator](rbac.md#assign-the-first-platform-administrator)
+   now. Prepare the verified password account through controlled access before
+   draining ingress in step 1. Resume services privately after the grant.
+   Through controlled ingress, verify one operator's password, app setup and
    code-saving journey. Verify an ordinary account and a protected backup-code
-   login. Open public ingress only after these checks pass.
+   login. The first operator can sign out and use one saved backup code for
+   this check. Mark that code consumed. Open public ingress only after these checks pass.
 
 ```text
 Close and drain ingress -> upgrade every instance -> check artifacts and keys

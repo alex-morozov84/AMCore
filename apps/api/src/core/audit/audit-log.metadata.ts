@@ -254,7 +254,11 @@ const specs: Record<AuditAction, MetadataSpec> = {
   'admin.user.session_revoked': { sessionId: true, count: true },
   'admin.user.sessions_revoked': { count: true, reason: true },
   'admin.user.sessions_viewed': { page: true, limit: true, resultCount: boundedResultCount },
-  'admin.user.system_role_changed': { afterSystemRole: true, beforeSystemRole: true },
+  'admin.user.system_role_changed': {
+    afterSystemRole: true,
+    beforeSystemRole: true,
+    actorDatabaseRole: boundedString(63, /^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u),
+  },
   'ai.approval.approved': { ...aiApprovalContext, decision: aiCode },
   'ai.approval.expired': { ...aiApprovalContext, reasonCode: aiCode },
   'ai.approval.rejected': { ...aiApprovalContext, decision: aiCode, reasonCode: aiCode },
