@@ -26,21 +26,28 @@ function assertionFailure(attempt, suite, tests) {
 // Select labels from observed facts. Neither reporter text nor thrown messages are safe for CI.
 export function describeAttempt(attempt) {
   const rows = Array.isArray(attempt.rows) ? attempt.rows : []
-  const suites = rows.filter(
-    (row) =>
-      row?.event === 'suite-end' &&
-      row.attempt === attempt.id &&
-      row.pid === attempt.pid &&
-      row.path === attempt.absolutePath
-  )
-  const suite = suites.length === 1 ? suites[0] : undefined
+  function event(name) {
+    const matches = rows.filter((row) => row?.event === name)
+    const row = matches[0]
+    if (matches.length === 1 && row.attempt === attempt.id && row.pid === attempt.pid) return row
+  }
+  const end = event('suite-end')
+  const suite = end?.path === attempt.absolutePath ? end : undefined
+  const terminal = event('terminal')
   const tests = Array.isArray(suite?.assertions) ? suite.assertions : []
   const phases = new Set(attempt.diagnostics?.map((item) => item.phase))
   const causes = []
 
   if (suite?.runtimeError) causes.push('suite runtime error')
   if (attempt.spawns > 1) causes.push('replayed process')
-  if (tests.some((t) => t?.invocations > 1 || t?.retryReasons?.length)) causes.push('retried test')
+  if (
+    tests.some(
+      (t) =>
+        (Number.isInteger(t?.invocations) && t.invocations > 1) ||
+        (Array.isArray(t?.retryReasons) && t.retryReasons.length)
+    )
+  )
+    causes.push('retried test')
   if (tests.some((t) => ['pending', 'todo', 'disabled'].includes(t?.status)))
     causes.push('skipped test')
   if (attempt.closed && !attempt.signal && ![0, 1].includes(attempt.exit))
@@ -51,7 +58,12 @@ export function describeAttempt(attempt) {
   if (
     phases.has('report') ||
     (attempt.closed &&
-      (!suite || !attempt.final || rows.filter((row) => row?.event === 'terminal').length !== 1))
+      (!event('run-start') ||
+        event('suite-start')?.path !== attempt.absolutePath ||
+        !suite ||
+        typeof terminal?.success !== 'boolean' ||
+        terminal.success !== attempt.final?.success ||
+        tests.some((t) => !Number.isInteger(t?.invocations) || !Array.isArray(t?.retryReasons))))
   )
     causes.push('incomplete or invalid report')
   if (

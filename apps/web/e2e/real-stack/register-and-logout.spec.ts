@@ -29,7 +29,8 @@ const details = publicSignup
   : { annotation: { type: 'case-id', description: 'existing-account-logout' } }
 for (const locale of publicSignup ? SERVED_LOCALES : [DEFAULT_LOCALE]) {
   const other = SERVED_LOCALES.find((value) => value !== locale)
-  test.describe(locale, () => {
+  // Keep the original Playwright case ID for the default language.
+  test.describe(locale === DEFAULT_LOCALE ? '' : locale, () => {
     const browserLocale = publicSignup ? (other ?? 'de-DE') : DEFAULT_LOCALE
     test.use({ locale: browserLocale })
     test(title, details, async ({ page }) => {

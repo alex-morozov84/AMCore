@@ -173,3 +173,42 @@ test('both ordinary failures survive final validation', async () => {
   assert.equal(report.success, false)
   assert.ok(report.attempts.every((item) => item.lifecycleFailure === false))
 })
+
+test('bad evidence in the next suite retains both causes and the report', async () => {
+  for (const invalid of [
+    { invocations: { toString: 'invalid' } },
+    { invocations: '2' },
+    { retryReasons: 'private' },
+  ]) {
+    const { error, report, spawned } = await exerciseRun(undefined, {
+      count: 3,
+      next({ rows }) {
+        Object.assign(rows[2].assertions[0], invalid)
+      },
+    })
+    assert.equal(spawned.length, 2)
+    assert.equal(report.success, false)
+    assert.equal(report.attempts[1].rows.length, 4)
+    assert.match(
+      error.message,
+      /first.*test #1 failed.*second.*incomplete or invalid report.*Report: .*report.json/s
+    )
+    assert.doesNotMatch(error.message, /retried test|private/)
+  }
+})
+
+test('missing or contradictory evidence remains visible alongside other failures', async () => {
+  const signal = await exerciseRun(({ result, rows }) => {
+    result.signal = 'SIGKILL'
+    rows.shift()
+  })
+  assert.match(signal.error.message, /signal, incomplete or invalid report/)
+  const cleanup = await exerciseRun(({ rows, final }) => {
+    final.success = true
+    rows.push({ event: 'cleanup-failure', attempt: rows[0].attempt })
+  })
+  assert.match(
+    cleanup.error.message,
+    /test #1 failed.*incomplete or invalid report, cleanup failed/
+  )
+})
