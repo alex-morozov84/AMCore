@@ -40,7 +40,9 @@ function ensure(ok: unknown): asserts ok {
   if (!ok) throw new Error()
 }
 async function request<T>(token: string, signal: AbortSignal): Promise<T> {
-  const origin = (connections as Record<string, string>)[location.href] ?? location.origin
+  const map: Record<string, string> = connections
+  const page = Object.keys(map).find((url) => new URL(url).origin === location.origin)
+  const origin = page ? map[page] : location.origin
   const response = await fetch(origin + '/stand-grant', {
     method: 'POST',
     body: token,

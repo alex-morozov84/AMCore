@@ -1,4 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
+import { issuer, prepareLogin } from './login-source.mjs'
+import { cpSync, readFileSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after } from 'node:test'
@@ -115,3 +118,104 @@ test('new protected pages and their own query parameters need no link registrati
   for (const route of ['/login', '/mutate', '/revenue/%2e%2e', '/users?%74oken=private'])
     assert.throws(() => destination(m, 'console', route, 'ru'))
 })
+
+// Exercise the browser's first request without a network or a running Next server.
+function firstRequest(code, entry, connections) {
+  const exports = {}
+  const window = { addEventListener() {} }
+  window.top = window
+  const location = new URL(entry + '#' + 'x'.repeat(43))
+  let address
+  const mocks = {
+    react: { useEffect: (run) => run(), useState: () => [0] },
+    'react/jsx-runtime': { jsx() {}, jsxs() {} },
+    'next-intl': { useLocale: () => 'ru' },
+    '@tanstack/react-query': { useQueryClient() {} },
+    '@/shared/lib/csp/development-connections.json': { default: connections },
+  }
+  runInNewContext(code, {
+    exports,
+    require: (name) => mocks[name] ?? {},
+    window,
+    document: { addEventListener() {}, removeEventListener() {} },
+    location,
+    history: {
+      replaceState() {
+        location.hash = ''
+      },
+    },
+    URL,
+    AbortController: globalThis.AbortController,
+    queueMicrotask: (run) => run(),
+    fetch(url) {
+      address = url
+      return new Promise(() => {})
+    },
+  })
+  exports.default()
+  return address
+}
+
+test('public entry selects the right issuer even when Caddy adds a panel alias', async (t) => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+  t.after(() => Object.defineProperty(process, 'platform', platform))
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
+  for (const mobileNames of [false, true])
+    for (const productAdminHost of [false, true])
+      for (const consoleTopology of ['host', 'path'])
+        for (const localePrefix of ['', '/ru'])
+          await checkSites({ mobileNames, productAdminHost, consoleTopology, localePrefix })
+})
+
+async function checkSites(settings) {
+  const { mobileNames, localePrefix } = settings
+  const m = stand()
+  const snapshot = mkdtempSync(join(worktree, 'snapshot-'))
+  Object.assign(m, {
+    snapshot,
+    ...settings,
+    sourceSettings: m.exercisedSettings,
+    purpose: 'preview',
+    topology: 'host',
+    consoleSlug: 'operations',
+    ports: { login: 31236 },
+  })
+  if (!localePrefix) m.sourceSettings.locales.enabled = ['ru']
+  m.origins.staff = 'https://staff-test.localhost:31234'
+  m.origins.console = 'https://console-test.localhost:31234'
+  const src = join(snapshot, 'apps/web/src')
+  for (const folder of [
+    'app/[locale]/operations',
+    'app/[locale]/(product-admin)/staff-panel',
+    '_app',
+    'shared/lib/csp',
+  ])
+    mkdirSync(join(src, folder), { recursive: true })
+  const template = 'docker/testing/stand-login'
+  cpSync(join(import.meta.dirname, '../..', template), join(snapshot, template), {
+    recursive: true,
+  })
+  await prepareLogin(m, true)
+  const read = (path) => readFileSync(join(src, path), 'utf8')
+  const connections = JSON.parse(read('shared/lib/csp/development-connections.json'))
+  const { outputText } = ts.transpileModule(read('_app/stand-login/index.tsx'), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022,
+    },
+  })
+  for (const [area, path] of [
+    ['product', '/'],
+    ['console', '/users'],
+    ['staff', '/organizations'],
+  ]) {
+    const { entry, origin } = destination(m, area, path, 'ru')
+    const expected = issuer(m, origin)
+    const alias = area === 'console' ? '/operations' : '/staff-panel'
+    const physical = origin === product ? entry : origin + localePrefix + alias + '/stand-login'
+    if (!mobileNames) assert.equal(connections[physical], expected)
+    if (mobileNames || physical !== entry) assert.equal(connections[entry], undefined)
+    assert.equal(firstRequest(outputText, entry, connections), expected + '/stand-grant')
+  }
+}

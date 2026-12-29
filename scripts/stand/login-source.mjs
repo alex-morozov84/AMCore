@@ -39,10 +39,8 @@ export async function prepareLogin(m, requested) {
       'stand-login'
     )
     await mkdir(page)
-    await copyFile(
-      join(template, site === 'console' ? 'console.tsx' : 'page.tsx'),
-      join(page, 'page.tsx')
-    )
+    const entry = site === 'console' ? 'console.tsx' : 'page.tsx'
+    await copyFile(join(template, entry), join(page, 'page.tsx'))
     if (!m.mobileNames)
       for (const locale of m.sourceSettings.locales.enabled) {
         const base = origin + (m.localePrefix ? '/' + locale : '')
