@@ -1,6 +1,19 @@
 const process = require('node:process')
-const { appendFileSync, writeFileSync } = require('node:fs')
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs')
 class Reporter {
+  // Parameterized names can contain actual inputs. Refer only to simple source literals.
+  static titles(path) {
+    try {
+      const source = readFileSync(path, 'utf8')
+      const literal = /^\s*(?:it|test)\(\s*(['"])([\p{L}\d ,().?!_-]{1,120})\1\s*,/gmu
+      return Array.from(source.matchAll(literal), ([, , title]) => title).filter(
+        (title) => !/[\p{L}\d_-]{24}|\d{6}/u.test(title)
+      )
+    } catch {
+      return []
+    }
+  }
+
   record(row) {
     appendFileSync(
       process.env.AMCORE_E2E_PROGRESS,
@@ -20,8 +33,12 @@ class Reporter {
       invocations,
       retryReasons,
     }))
+    const failed = result.testResults.find((item) => item.status === 'failed')
+    const matcher = failed?.failureDetails?.[0]?.matcherResult?.name
     this.record({
       event: 'suite-end',
+      ...(failed && { titleIndex: Reporter.titles(test.path).indexOf(failed.title) }),
+      ...(matcher === 'toBe' && { matcher }),
       path: test.path,
       assertions,
       runtimeError: Boolean(result.testExecError),

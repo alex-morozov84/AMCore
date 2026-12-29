@@ -1,11 +1,11 @@
 import { withDockerAttempt } from '../resources/scope.mjs'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import { api, root, jest } from './paths.mjs'
 import { supervise, readRows } from './process.mjs'
 import { cleanOwned } from './resources.mjs'
-import { recordDiagnostic } from './diagnostic.mjs'
+import { describeAttempt, displayPath, recordDiagnostic } from './diagnostic.mjs'
 import { validateAttempt, isOrdinaryFailure, actualSuitePath } from './validate.mjs'
 
 function trackDocker(execute) {
@@ -35,6 +35,17 @@ export async function runShard(
     success: false,
   }
   const reportPath = resolve(output, 'report.json')
+  const failures = []
+  let writeFailed = false
+  // onState also runs from child event callbacks. Never interrupt supervision or cleanup.
+  const persist = () => {
+    try {
+      writeFileSync(reportPath, JSON.stringify(report))
+    } catch {
+      writeFailed = true
+      report.success = false
+    }
+  }
   const run = randomUUID()
   for (const path of shard.paths) {
     const began = performance.now()
@@ -64,12 +75,13 @@ export async function runShard(
       '--runTestsByPath',
       absolutePath,
     ]
-    console.log(`API E2E ${shard.id}: ${path}`)
+    console.log(`API E2E ${shard.id}: ${displayPath(path)}`)
     const attempt = { id, path, absolutePath, run, rows: [], clean: false, spawns: 0 }
     report.attempts.push(attempt)
-    const persist = () => writeFileSync(reportPath, JSON.stringify(report))
     persist()
+    if (writeFailed) break
     await track(async () => {
+      let phase = 'execution'
       try {
         Object.assign(
           attempt,
@@ -83,10 +95,11 @@ export async function runShard(
             },
           })
         )
+        phase = 'report'
         attempt.rows = services.readRows(progress)
         attempt.final = JSON.parse(readFileSync(final, 'utf8'))
       } catch (error) {
-        recordDiagnostic(attempt, error, 'execution')
+        recordDiagnostic(attempt, error, phase)
       }
       try {
         attempt.clean = await services.cleanOwned(run, id)
@@ -99,23 +112,39 @@ export async function runShard(
         return false
       }
     }).catch((error) => recordDiagnostic(attempt, error, 'cleanup'))
+    let ordinary = false
     try {
       actualSuitePath(attempt)
-      if (!isOrdinaryFailure(attempt)) validateAttempt(attempt)
+      ordinary = isOrdinaryFailure(attempt)
+      if (!ordinary) validateAttempt(attempt)
     } catch (error) {
       recordDiagnostic(attempt, error, 'admission')
     }
+    if (ordinary || attempt.lifecycleFailure) failures.push(describeAttempt(attempt))
     attempt.milliseconds = performance.now() - began
     attempt.parentRss = process.memoryUsage().rss
     persist()
-    if (attempt.forced || attempt.lifecycleFailure || !attempt.closed || attempt.signal) break
+    if (
+      writeFailed ||
+      attempt.forced ||
+      attempt.lifecycleFailure ||
+      !attempt.closed ||
+      attempt.signal
+    )
+      break
   }
-  try {
-    if (report.attempts.length !== shard.paths.length) throw new Error('Incomplete shard')
+  if (report.attempts.length !== shard.paths.length) failures.push('Incomplete shard')
+  if (!failures.length && !writeFailed) {
     for (const attempt of report.attempts) validateAttempt(attempt)
     report.success = true
-  } finally {
-    writeFileSync(reportPath, JSON.stringify(report))
+  }
+  persist()
+  if (!report.success) {
+    if (writeFailed) failures.push('report write failed (file may be stale or missing)')
+    const path = process.env.API_E2E_OUTPUT
+      ? '$API_E2E_OUTPUT/' + displayPath(relative(resolve(process.env.API_E2E_OUTPUT), reportPath))
+      : displayPath(relative(root, reportPath))
+    throw new Error(`API E2E failed: ${failures.join('\n')}\nReport: ${path}`)
   }
   return report
 }
