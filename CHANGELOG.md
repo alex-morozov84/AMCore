@@ -12,6 +12,10 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+### Added
+
+- Deployment owners can [assign the first platform administrator](docs/auth/rbac.md#assign-the-first-platform-administrator) locally or in Docker with one audited command.
+
 ## [0.16.0] - 2026-12-29
 
 ### Added

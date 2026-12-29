@@ -32,6 +32,7 @@
     "db:seed": "prisma db seed",
     "organization:setup": "tsx src/cli/organization-setup.ts",
     "auth:mfa": "tsx src/cli/mfa-maintenance.ts",
+    "auth:bootstrap-admin": "tsx src/cli/bootstrap-admin.ts",
     "telegram:setup": "tsx src/cli/telegram-setup.ts",
     "storage:check": "tsx src/cli/storage-check.ts",
     "lint:fix": "node ../../scripts/resources.mjs nested api-lint-fix -- pnpm run lint:fix:body",

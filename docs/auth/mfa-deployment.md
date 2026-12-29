@@ -92,6 +92,10 @@ prove an image digest or close ingress. The operator verifies those facts.
 
 ## Activate during closed ingress
 
+For a new installation without an operator, complete steps 1–3 of
+[Assign the first platform administrator](rbac.md#assign-the-first-platform-administrator)
+under controlled access before closing ingress. Wait until step 6 below to grant the role.
+
 1. Close authentication and privileged ingress. Drain in-flight authentication
    and privileged mutations. Keep ingress closed if any replica or outcome is unknown.
 2. Upgrade the whole API/worker/web fleet to the checked images. Do not reopen
@@ -119,9 +123,13 @@ prove an image digest or close ingress. The operator verifies those facts.
 
 5. Restart API/workers and verify readiness with the configured current key.
    Keep all retained keys needed by existing encrypted records.
-6. Through controlled ingress, verify one operator's password, app setup and
+6. If this new installation has no operator, resume
+   [the first administrator procedure](rbac.md#assign-the-first-platform-administrator)
+   at step 4, after activation. Pause writers for the grant and resume services privately.
+   Through controlled ingress, verify one operator's password, app setup and
    code-saving journey. Verify an ordinary account and a protected backup-code
-   login. Open public ingress only after these checks pass.
+   login. The first operator can sign out and use one saved backup code for
+   this check. Mark that code consumed. Open public ingress only after these checks pass.
 
 ```text
 Close and drain ingress -> upgrade every instance -> check artifacts and keys

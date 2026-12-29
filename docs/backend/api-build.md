@@ -119,6 +119,7 @@ node dist/cli/geoip-update.js
 node dist/cli/telegram-setup.js
 node dist/cli/storage-check.js
 node dist/cli/organization-setup.js status
+node dist/cli/bootstrap-admin.js --user-id '<verified-user-id>'
 ```
 
 The application entrypoint is `node dist/main.js`. Before running an operator
@@ -128,8 +129,9 @@ command, follow its setup and permission guide:
 - [Telegram webhook deployment](../operations/deployment.md#telegram-webhook-registration-one-shot-optional).
 - [Storage checks](../storage/README.md).
 - [First organization setup](../product-admin/organization-establishment.md).
+- [First platform administrator](../auth/rbac.md#assign-the-first-platform-administrator).
 
-Telegram, storage and organization-setup commands compare canonical file URLs
+Telegram, storage, bootstrap-admin and organization-setup commands compare canonical file URLs
 before execution. Importing these modules does not run their commands.
 Invocation through a symlink remains supported. GeoIP always runs as an executable command.
 Organization setup requires trusted deployment access.

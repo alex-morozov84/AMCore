@@ -96,6 +96,12 @@ AMCore writes audit rows one of three ways:
   where a failed write propagates so the caller aborts rather than serving the
   resource un-audited.
 
+The [first administrator command](../auth/rbac.md#assign-the-first-platform-administrator)
+writes `admin.user.system_role_changed` in the grant transaction. Look for actor
+`SYSTEM`, target `USER` and the approved user ID. The stored metadata identifies
+the database role. Console shows the role transition only. A shared database
+role cannot identify the human operator.
+
 Current examples:
 
 - In-transaction: admin system-role change and session revocation, invite create/accept/revoke, API key

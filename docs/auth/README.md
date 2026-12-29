@@ -1,6 +1,7 @@
 # Authentication & Authorization
 
 Use this index to choose a sign-in, session or authorization guide.
+For a new installation, [assign the first platform administrator](rbac.md#assign-the-first-platform-administrator).
 Authentication identifies the caller. Authorization decides which actions that caller may perform.
 
 ---
