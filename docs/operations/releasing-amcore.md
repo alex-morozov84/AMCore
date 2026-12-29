@@ -13,8 +13,7 @@ and remote state and runs each external write separately. Stop on any error or u
 
 1. Agree on a later stable version (stay on 0.x while the contract evolves) and date with the owner.
    Replace the example values. Keep a private, persistent directory outside Git for this release.
-   Record owner approvals there with their scope and revision. Reuse this directory on recovery.
-   Never overwrite approved files. Run one step at a time and inspect the result.
+   Save approvals with scope and revision there. Reuse the directory on recovery. Never overwrite approved files.
 
    ```bash
    R=alex-morozov84/AMCore
@@ -36,8 +35,7 @@ and remote state and runs each external write separately. Stop on any error or u
    and `git ls-remote origin "refs/tags/$T" "refs/tags/$T^{}"`. Expect the previous release as latest,
    no newer release and no target until created. Stop for unexpected state. A 404 alone proves nothing.
 3. Run `node scripts/release.mjs prepare "$V" "$DATE" --write`. Review `git diff`.
-   Only the root version and dated CHANGELOG section with fresh empty Unreleased and comparison links change.
-   Commit those files together as `chore: release vX.Y.Z` using the selected version and normal hooks.
+   Commit only the root version and dated CHANGELOG with fresh Unreleased and comparison links as `chore: release vX.Y.Z`. Use normal hooks.
 
 ## Write for a developer
 
@@ -96,17 +94,20 @@ and headings locally. The first screen should explain value, affected users and 
    node scripts/release.mjs tag "$D/approved.md" "$SHA" "$ID" &&
      node scripts/release.mjs render "$D/approved.md" "$SHA" | cmp - "$F" &&
      tail -n +3 "$F" > "$D/body" &&
+     git fetch origin main && test "$(git rev-parse origin/main)" = "$SHA" &&
      gh release create "$T" -R "$R" --verify-tag --title "$(head -n 1 "$F")" --notes-file "$D/body"
-   gh api "repos/$R/releases/tags/$T" | node scripts/release.mjs verify "$D/approved.md" "$SHA" "$ID"
    ```
 
-4. Expect the canonical URL. Open it, check links and confirm `releases/latest` points to this release.
+4. Run `gh api "repos/$R/releases/tags/$T" | node scripts/release.mjs verify "$D/approved.md" "$SHA" "$ID"`.
+   Open the canonical URL, check links and confirm `releases/latest` points to this release.
 
 ## Resume safely
 
 1. Read local and remote state first. Preserve edits. Repeat preparation before committing only with identical
    inputs and unchanged or already generated files. For changed inputs, text, missing evidence, moved main,
-   another release, a draft or any mismatch, stop for an owner decision. Never switch to a newer SHA automatically.
+   another release, a draft or any mismatch, stop for an owner decision. After squash, always repeat
+   `git fetch origin main` and compare `git rev-parse origin/main` with the saved SHA before resuming.
+   If different, report `git merge-base --is-ancestor "$SHA" origin/main` (0 means reachable). Keep the original SHA.
 2. After an interrupted push compare the saved ID with the local and remote tag IDs. Check the peeled
    `^{}` commit too. A different object on the same commit is a conflict. Never replace, move or delete a tag.
    If absent remotely, push only the verified original object. If present and correct, skip the push.
@@ -115,5 +116,4 @@ and headings locally. The first screen should explain value, affected users and 
    If a file is incomplete, render into a fresh path and compare again. Never edit or duplicate a Release.
 4. If the helper is unavailable, perform the same edits and checks manually. Use `git cat-file -p "$ID"`
    to inspect the annotated tag name and target. Compare the API title, body, tag, URL and public stable
-   status against the approved text including CHANGELOG, comparison link, tag and full linked SHA.
-   Keep every approval and CI check.
+   status with the approved notes, CHANGELOG and comparison links, tag and linked full SHA. Keep all gates.
