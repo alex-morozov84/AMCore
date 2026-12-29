@@ -12,6 +12,8 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-29
+
 ### Added
 
 - Forks can [attach a video or record a short clip](docs/frontend/video-attachments.md) with replaceable camera controls. Recording needs a dedicated HTTPS page. The starter still blocks camera and microphone access.
@@ -3231,7 +3233,8 @@ production-readiness work and the platform foundation built so far.
 
 ---
 
-[Unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/alex-morozov84/AMCore/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/alex-morozov84/AMCore/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/alex-morozov84/AMCore/compare/v0.13.4...v0.14.0
 [0.13.4]: https://github.com/alex-morozov84/AMCore/compare/v0.13.3...v0.13.4
