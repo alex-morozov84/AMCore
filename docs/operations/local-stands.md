@@ -810,6 +810,15 @@ Keep Watch running. Wait for verification, including all enabled panels on
 Wi-Fi. Use the ordinary URL to test sign-in itself, for a public page, or
 for product profiles, mocks and the account MFA simulation.
 
+On desktop, automatic sign-in requires a dedicated local port. An older
+stand created without it keeps its data and manual sign-in across restarts.
+To use the link on a supported setup, create a **new ID** with independent
+demo data. Keep the old ID for reviews that need its existing data.
+Desktop HTTPS supports automatic sign-in only on macOS. On other systems
+keep HTTPS and sign in manually. A new ID cannot change that restriction.
+Desktop HTTP can use a local link. A managed Wi-Fi preview uses its existing
+HTTPS address and only accepts automatic sign-in from the stand computer.
+
 1. Check the target in a clean browser context with the intended demo role.
    Close that context. In another terminal in the same checkout, issue **one**
    link for the requested screen. IDs belong to their checkout.

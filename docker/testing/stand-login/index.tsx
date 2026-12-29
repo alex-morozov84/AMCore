@@ -16,6 +16,7 @@ import {
   PendingBrowserFlowError,
 } from '@/shared/api/auth-api'
 import { establishmentConsoleClient } from '@/shared/api/console/establishment-client'
+import { ApiRequestError } from '@/shared/api/http-client'
 import { markPortalSessionChanged } from '@/shared/api/portal-session-marker'
 import { publishCurrentUser } from '@/shared/api/query-session'
 import { markProductAdminSessionChanged } from '@/shared/api/session-change'
@@ -39,10 +40,7 @@ function ensure(ok: unknown): asserts ok {
   if (!ok) throw new Error()
 }
 async function request<T>(token: string, signal: AbortSignal): Promise<T> {
-  const origin =
-    Object.entries(connections as Record<string, string>).find(
-      ([url]) => new URL(url).origin === location.origin
-    )?.[1] ?? location.origin
+  const origin = (connections as Record<string, string>)[location.href] ?? location.origin
   const response = await fetch(origin + '/stand-grant', {
     method: 'POST',
     body: token,
@@ -85,7 +83,7 @@ async function login(token: string, client: QueryClient, signal: AbortSignal, wa
   ensure(g.entry === location.href && new URL(g.target).origin === location.origin)
   const staff = g.area === 'staff',
     operator = g.area === 'console'
-  let expected
+  let expected: string | undefined
   try {
     signal.throwIfAborted()
     const api = staff ? authActions('/product-admin/auth') : authApi
@@ -108,7 +106,11 @@ async function login(token: string, client: QueryClient, signal: AbortSignal, wa
     expected = error.contextSession
   }
   const { actor, binding } = await (operator
-    ? establishmentConsoleClient.session(signal)
+    ? establishmentConsoleClient.session(signal).catch((error) => {
+        if (expected && error instanceof ApiRequestError && error.status === 403)
+          throw new Error('conflict')
+        throw error
+      })
     : context.bootstrap(signal))
   if (actor.id !== g.id || actor.email !== g.email || (expected && expected !== binding))
     throw new Error('conflict')

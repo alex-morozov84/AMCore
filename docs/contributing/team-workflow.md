@@ -175,7 +175,7 @@ Add a check before showing only when a concrete risk prevents safe inspection.
    If you cannot use the phone, ask the owner to confirm that the exact
    phone URL opens without a certificate warning and that the required role
    can sign in and reach the agreed screen.
-4. For a protected demo screen, [issue a fresh computer link](../operations/local-stands.md#open-a-signed-in-preview-on-this-computer) after checking the role. Never encode it in the phone QR.
+4. For an eligible protected demo screen, [issue a fresh computer link](../operations/local-stands.md#open-a-signed-in-preview-on-this-computer) after checking the role. Never encode it in the phone QR. Use the ordinary URL and manual login for product profiles, MFA simulations and unsupported stands.
    Send the computer link and any phone link together. Include the role,
    test credentials, source hash and steps. State which device and role
    you checked. If an address changed, identify the previous link as stale.

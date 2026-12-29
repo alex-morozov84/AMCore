@@ -93,7 +93,20 @@ test('only actual desktop sites acquire a CSP entry, with a matching physical ro
     join(snapshot, 'docker/testing/stand-login'),
     { recursive: true }
   )
-  const m = { ...stand, snapshot }
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+  t.after(() => Object.defineProperty(process, 'platform', platform))
+  Object.defineProperty(process, 'platform', { value: 'linux' })
+  const m = { ...stand, snapshot, topology: 'host' }
+  for (const changes of [{}, { ports: {}, topology: 'path' }]) {
+    const saved = { ...m, ...changes, images: ['retained'] }
+    for (let run = 0; run < 2; run++) {
+      await prepareLogin(saved, true)
+      assert.equal(saved.login, false)
+      assert.deepEqual(saved.images, ['retained'])
+    }
+  }
+  assert.equal(issuer(m, 'http://app.localhost:3000'), 'http://app.localhost:3002')
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
   assert.deepEqual(previewSites(m), ['product'])
   assert.deepEqual(previewSites({ ...m, consoleEnabled: false, consoleTopology: 'host' }), [
     'product',

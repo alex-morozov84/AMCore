@@ -9,12 +9,13 @@ export function issuer(m, origin) {
 }
 
 export async function prepareLogin(m, requested) {
+  const desktop = m.topology !== 'host' || process.platform === 'darwin'
   const enabled =
     requested &&
     !m.productStand &&
     !m.mocked &&
     m.purpose === 'preview' &&
-    (m.mobileNames || m.ports.login) &&
+    Boolean(m.mobileNames || (m.ports.login && desktop)) &&
     m.fixtureProfile !== 'account-mfa-ui'
   if (Boolean(m.login) !== enabled) delete m.images
   m.login = enabled
@@ -24,15 +25,12 @@ export async function prepareLogin(m, requested) {
   const client = join(src, '_app/stand-login')
   await mkdir(client)
   await copyFile(join(template, 'index.tsx'), join(client, 'index.tsx'))
+  const staff = m.sourceSettings['product-admin']?.alias
+  const aliases = { product: '', staff, console: m.consoleSlug }
   const map = {}
   for (const site of previewSites(m)) {
     const origin = m.origins[site]
-    const alias =
-      site === 'staff'
-        ? m.sourceSettings['product-admin'].alias
-        : site === 'console'
-          ? m.consoleSlug
-          : ''
+    const alias = aliases[site]
     const page = join(
       src,
       'app/[locale]',
