@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect } from 'react'
-import { useTranslations } from 'next-intl'
+import { useEffect, useSyncExternalStore } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
 import { type RegisterInput, registerSchema } from '@amcore/shared'
 
 import { useLocalizedForm } from '@/shared/hooks'
@@ -27,6 +27,10 @@ import { useRegister } from '../model/use-register'
 
 import { RegistrationCreatedNotice } from './RegistrationCreatedNotice'
 
+const subscribeToHydration = () => () => {}
+const clientIsReady = () => true
+const serverIsReady = () => false
+
 export type RegisterFormProps = (
   | {
       adapter: CredentialFormAdapter<RegisterInput>
@@ -36,6 +40,7 @@ export type RegisterFormProps = (
 ) & { disabled?: boolean }
 
 export function RegisterForm({ adapter, fixedEmail, disabled = false }: RegisterFormProps = {}) {
+  const locale = useLocale()
   const passwordT = useTranslations('common')
   const t = useTranslations('auth')
 
@@ -53,19 +58,21 @@ export function RegisterForm({ adapter, fixedEmail, disabled = false }: Register
   // With an adapter the composition owns recovery and the notice; this form is about to unmount.
   const created = outcome === 'created' && !adapter
   // A second submit would only answer 409, so a created account locks the form.
-  const locked = disabled || created
+  // Wait for the submit handler before accepting credentials, including on invitation pages.
+  const ready = useSyncExternalStore(subscribeToHydration, clientIsReady, serverIsReady)
+  const locked = !ready || disabled || created
   const { setValue } = form
   useEffect(() => {
     if (created) setValue('password', '')
   }, [created, setValue])
 
   const onSubmit = (data: RegisterInput) => {
-    if (!locked && !isPending) mutate(data)
+    if (!locked && !isPending) mutate(adapter ? data : { ...data, locale })
   }
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
+      <form method="post" onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
         {outcome === 'created' ? (
           created && <RegistrationCreatedNotice />
         ) : (
@@ -134,7 +141,7 @@ export function RegisterForm({ adapter, fixedEmail, disabled = false }: Register
             {t('registrationCreatedLink')}
           </RouteProgressLink>
         ) : (
-          <Button type="submit" className="w-full" disabled={isPending || disabled}>
+          <Button type="submit" className="w-full" disabled={isPending || locked}>
             {isPending ? t('registering') : t('register')}
           </Button>
         )}

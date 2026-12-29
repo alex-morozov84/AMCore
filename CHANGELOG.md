@@ -15,6 +15,20 @@ versions they name. For current source-update instructions, see
 ### Added
 
 - Agents can send a [one-time sign-in link](docs/operations/local-stands.md#open-a-signed-in-preview-on-this-computer) for a protected demo screen on the preview computer. Phone sign-in stays manual.
+
+- AMCore maintainers can [prepare and verify source releases](docs/operations/releasing-amcore.md) with a local helper.
+
+- Deployment owners can [assign the first platform administrator](docs/auth/rbac.md#assign-the-first-platform-administrator) locally or in Docker with one audited command.
+
+### Fixed
+
+- [Web registration](docs/auth/email-auth.md#registration) keeps the form language for the account and both emails when the browser uses another language. The form also prevents early submissions from putting credentials in the URL.
+- [API E2E](docs/operations/local-stands.md#api-testcontainers) reports failed assertions separately from process and cleanup failures and points to the report.
+
+## [0.16.0] - 2026-12-29
+
+### Added
+
 - Forks can [attach a video or record a short clip](docs/frontend/video-attachments.md) with replaceable camera controls. Recording needs a dedicated HTTPS page. The starter still blocks camera and microphone access.
 - Forks can [extract fields from private photos without a chat](docs/ai/photo-analysis.md) using an executable example and record usage in their own transaction with `AiUsageLedgerService.recordTx`. The example is opt-in.
 
@@ -42,6 +56,8 @@ versions they name. For current source-update instructions, see
 - The included team process explains how to [transfer the next action](docs/contributing/team-workflow.md#transfer-the-next-action), including a review refusal when the reviewer cannot write to the task register.
 
 ### Fixed
+
+- The first pull request of a GitHub fork accepts the Russian product description written by the initializer.
 
 - [Browser tests with Lighthouse](docs/frontend/testing.md#ci-evidence-and-admission) can use up to five minutes of audit time on slower runners. Job limits and cleanup reserves stay the same.
 - Stand restarts now refuse incompatible saved access settings without deleting data. [Use a new stand](docs/operations/local-stands.md#reuse-data-after-an-update) for snapshots missing these settings.
@@ -3230,7 +3246,8 @@ production-readiness work and the platform foundation built so far.
 
 ---
 
-[Unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/alex-morozov84/AMCore/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/alex-morozov84/AMCore/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/alex-morozov84/AMCore/compare/v0.13.4...v0.14.0
 [0.13.4]: https://github.com/alex-morozov84/AMCore/compare/v0.13.3...v0.13.4

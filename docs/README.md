@@ -12,6 +12,8 @@ here — the Swagger/OpenAPI document at `/docs` in development is their source 
 truth. These guides cover the model, extension points, and invariants OpenAPI
 does not express.
 
+[Release AMCore source](operations/releasing-amcore.md) (upstream maintainers).
+
 For a first production deployment, start with the
 [operations index](operations/README.md) and its single-host or platform path.
 
@@ -75,6 +77,7 @@ The product's [context](../PROJECT_CONTEXT.md#team-process) points to its chosen
 | Configure auth, OAuth, sessions                                                          | [`auth/`](auth/README.md)                                                                                                               |
 | Configure browser and PWA session lifetimes or recover access                            | [Session profiles and recovery](auth/sessions.md#browser-session-lifetimes)                                                             |
 | Deploy, recover and maintain operator MFA                                                | [`auth/mfa-deployment.md`](auth/mfa-deployment.md)                                                                                      |
+| Assign the first platform administrator                                                  | [Offline command](auth/rbac.md#assign-the-first-platform-administrator)                                                                 |
 | Set up RBAC / authorization                                                              | [`auth/rbac.md`](auth/rbac.md)                                                                                                          |
 | Understand authentication when Redis is slow or down (`503`, deadlines, recovery)        | [`auth/redis-outage.md`](auth/redis-outage.md)                                                                                          |
 | Discover implemented actions, author permission presets, or add a resource               | [`auth/capability-catalogue.md`](auth/capability-catalogue.md)                                                                          |

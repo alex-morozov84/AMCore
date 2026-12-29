@@ -108,6 +108,9 @@ The wizard saves identity, brand assets and theme. [Set up and check team access
 For a new product, follow the [fork update guide](docs/operations/updating-a-fork.md) to select and verify the latest supported release before running the command.
 See [`docs/frontend/brand-theme-and-tokens.md` → Configure a new product](docs/frontend/brand-theme-and-tokens.md#configure-a-new-product).
 
+For the [first platform administrator](docs/auth/rbac.md#assign-the-first-platform-administrator),
+use the offline command with an approved database. Test the grant in isolated API Testcontainers.
+
 ### API-specific test commands
 
 | Command                                                              | Description                                                       |
@@ -149,6 +152,9 @@ Prepare each fresh checkout with `pnpm install --frozen-lockfile`, then
 It runs each suite in a fresh observed Node process, with ESM support and a 1 GiB
 V8 heap limit. It rejects retries, skipped assertions, forced exits and incomplete
 cleanup. Use the managed command for focused checks as well as the full inventory.
+
+For a failed suite, [read the summary and locate the report](docs/operations/local-stands.md#api-testcontainers)
+before rerunning the test. Keep raw test data out of public issues.
 
 Follow the [API E2E budget policy](docs/operations/ci-security.md#api-e2e-budget-policy)
 for layout measurements. Ordinary PRs use the
@@ -391,22 +397,10 @@ Ordinary PRs do not bump the version or create tags. Maintainers release the
 repository as one product; only the root `package.json` version is the release
 version. Private workspace package versions stay unchanged.
 
-Manual release procedure (until release automation is adopted):
-
-1. Create a short-lived release-preparation branch from current `main`.
-2. Choose the next SemVer version. Stay on `0.x` while the public starter
-   contract is still evolving.
-3. Set the root `package.json` version and move `[Unreleased]` entries in
-   `CHANGELOG.md` into `[X.Y.Z] - YYYY-MM-DD`. Restore an empty `[Unreleased]`
-   section and update the comparison links at the bottom.
-4. Open a `chore: release vX.Y.Z` PR into `main`; merge it with Squash after CI.
-5. Tag that exact `main` commit with annotated tag `vX.Y.Z`, push it, then create
-   the matching GitHub Release. Include the tag and full commit SHA in the release notes so products can verify their starting point.
-
-Release tags are immutable: never move, overwrite, or delete an existing `v*`
-tag. If you are working as an AMCore maintainer in a confirmed maintainer
-checkout, follow the internal release checklist in `ai/PROCESS.md` when
-available.
+Maintainers [prepare and verify an AMCore release](docs/operations/releasing-amcore.md).
+Use a release PR, squash after CI and create an annotated tag on that exact
+main commit after its checks. Include the tag and full SHA in the GitHub Release.
+Never move, overwrite or delete a release tag. Products choose their own release process.
 
 ## Troubleshooting
 

@@ -250,8 +250,7 @@ Standalone checks retain their own triggers. Workflow Lint independently
 checks the workflows on main. Gitleaks scans the delivered commit
 range. CodeQL can publish findings for main even when its PR workflow skipped a
 fork. Scorecard reports repository posture. There is no scheduled full test
-run by default. A release still verifies the chosen commit and the images
-produced from it. See [the fork update guide](updating-a-fork.md).
+run by default. Verify the chosen release commit and any images produced from it. See [the fork update guide](updating-a-fork.md).
 
 Private repositories consume the owner's included or paid Actions minutes.
 Check the live plan and rules before choosing strict. With no supported branch
@@ -279,7 +278,8 @@ workflow changes together with their plan and result checker on rollback.
 The PR tests its merge checkout. After a squash, the commit ID changes.
 See [CI after delivery](#ci-after-delivery) for the conditions under which
 main credits the PR and for the independent security checks.
-A release needs the published API, migrator and web image digests, their
+[Source publication](releasing-amcore.md) verifies the exact main commit.
+Before a release promotes images, require the published API, migrator and web image digests, their
 build provenance and staging evidence for those exact digests.
 
 To roll back exclusions, switch the saved mode to `full` in a reviewed

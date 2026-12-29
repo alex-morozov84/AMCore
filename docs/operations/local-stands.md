@@ -597,6 +597,14 @@ Each suite gets one fresh in-band Node process and a 1 GiB V8 heap limit.
 No pool replays or automatic suite retries are allowed. Missing assertion metadata,
 skipping, signals, forced exits and incomplete reports fail the run.
 
+When a suite fails, read the first cause in the final summary. A later
+process or cleanup error can appear alongside it. The summary identifies
+the first failed test by a simple static title or its position in the suite.
+Open the indicated `report.json` locally for details. Default paths start
+at the repository root. With `API_E2E_OUTPUT`, look under that directory.
+Keep raw errors private because they can contain input values. If the
+report write failed, the file may be stale or missing.
+
 The parent saves partial evidence under `.amcore/api-e2e-results`.
 Natural process exit and absence of attempt-labelled containers are required.
 Shared teardown attempts workers, app and containers even after a close rejection.

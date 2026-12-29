@@ -2,7 +2,7 @@ import { type CatalogueLocale, DEFAULT_LOCALE, PRODUCT_ADMIN_CONFIG } from '@amc
 import { type APIRequestContext, type BrowserContext, expect, type Page } from '@playwright/test'
 
 import { completeMfaSignIn } from '../shared/mfa-login'
-import { isProductHome, messages, messagesForLocale, productPath } from '../shared/product-settings'
+import { isProductHome, messagesForLocale, productPath } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
 import {
   resetBrowserProbeDomainBudget,
@@ -139,7 +139,11 @@ export async function ensureAdministrationSession(context: BrowserContext, email
 }
 
 /** Sign out through the product shell's account menu (header), the only logout control there. */
-export async function signOutViaUi(page: Page): Promise<void> {
+export async function signOutViaUi(
+  page: Page,
+  locale: CatalogueLocale = DEFAULT_LOCALE
+): Promise<void> {
+  const messages = messagesForLocale(locale)
   await page.getByRole('button', { name: new RegExp(messages.account.menuLabel) }).click()
   await page.getByRole('menuitem', { name: messages.auth.logout, exact: true }).click()
 }
