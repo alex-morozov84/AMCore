@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import type { MfaBrowserResult, MfaBrowserView } from '@amcore/shared'
 import { useQueryClient } from '@tanstack/react-query'
 
-import { AccountMfaController, AccountMfaJourney } from '@/features/account-mfa'
+import { AccountMfaController, AccountMfaJourney, browserMfaAdapter } from '@/features/account-mfa'
 import { apiClient } from '@/shared/api/http-client'
 import { ADMIN_CONSOLE_CONFIG } from '@/shared/lib/admin-console-topology'
 import { getConsolePublicApiPath } from '@/shared/lib/console-public-api-path'
@@ -25,16 +24,7 @@ function ConsoleAccountSecurityInstance({ requestedFlow }: { requestedFlow: stri
     () =>
       new AccountMfaController({
         recoveryScope: `console:flow:${requestedFlow}`,
-        inspect: (operationId, flowBinding) =>
-          apiClient.get<MfaBrowserView>(
-            `${apiBase}${operationId ? `?operationId=${encodeURIComponent(operationId)}` : ''}`,
-            {
-              headers: {
-                'x-amcore-mfa-flow': flowBinding ?? requestedFlow,
-              },
-            }
-          ),
-        command: (command) => apiClient.post<MfaBrowserResult>(apiBase, command),
+        ...browserMfaAdapter(apiBase, requestedFlow),
       })
   )
   useEffect(

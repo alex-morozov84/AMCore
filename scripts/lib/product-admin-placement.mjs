@@ -24,7 +24,7 @@ function assets(directory, prefix = '') {
 export { readProductAdminPlacement } from './settings-files.mjs'
 
 /** Inspect actual endpoints; routing groups do not occupy public segments. */
-function inventory(directory, segments = [], result = []) {
+export function inventory(directory, segments = [], result = []) {
   if (!existsSync(directory)) return result
   for (const item of readdirSync(directory, { withFileTypes: true })) {
     if (item.name.startsWith('_') || item.name.startsWith('.')) continue

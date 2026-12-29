@@ -12,6 +12,7 @@ import {
   NONCE_REQUEST_HEADER,
 } from '@/shared/lib/csp/constants'
 import { getCspMode } from '@/shared/lib/csp/csp-mode'
+import developmentConnections from '@/shared/lib/csp/development-connections.json'
 import { generateNonce } from '@/shared/lib/csp/generate-nonce'
 import { getPublicFilesOrigin } from '@/shared/lib/csp/public-files-origin'
 import { applyIndexingPolicy } from '@/shared/lib/seo/indexing'
@@ -116,7 +117,24 @@ export default function proxy(request: NextRequest) {
   const isDev = process.env.NODE_ENV === 'development'
   const mode = getCspMode()
   const cspHeaderName = mode === 'enforce' ? CSP_ENFORCE_HEADER : CSP_REPORT_ONLY_HEADER
-  const cspHeaderValue = buildCspDirectives({ nonce, isDev, imageOrigin: getPublicFilesOrigin() })
+  const connections: Record<string, string> = developmentConnections
+  const headers = request.headers
+  const protocol = headers.get('x-forwarded-proto') ?? request.nextUrl.protocol.slice(0, -1)
+  const documentUrl = `${protocol}://${headers.get('host')}${request.nextUrl.pathname}`
+  const connection =
+    isDev &&
+    request.method === 'GET' &&
+    headers.get('sec-fetch-mode') === 'navigate' &&
+    headers.get('accept')?.includes('text/html') &&
+    headers.get('sec-fetch-dest') === 'document'
+      ? connections[documentUrl]
+      : undefined
+  const cspHeaderValue = buildCspDirectives({
+    nonce,
+    isDev,
+    connection,
+    imageOrigin: getPublicFilesOrigin(),
+  })
 
   request.headers.delete(CSP_ENFORCE_HEADER)
   request.headers.delete(CSP_REPORT_ONLY_HEADER)

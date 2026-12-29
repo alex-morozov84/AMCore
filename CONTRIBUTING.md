@@ -79,6 +79,8 @@ For portal and administration reviews on Mac and phone, follow the
 [owner preview procedure](docs/contributing/team-workflow.md#prepare-the-owner-preview)
 and use the same compatible HTTPS stand on both devices.
 
+For a signed-in demo, [issue a private computer link](docs/operations/local-stands.md#open-a-signed-in-preview-on-this-computer) after verification.
+
 ### Size review advisory
 
 The local pre-commit hook prints file and function sizes for staged new or

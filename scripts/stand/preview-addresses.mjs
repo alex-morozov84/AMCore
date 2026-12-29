@@ -15,12 +15,16 @@ export function previewAddresses(m) {
   }
 }
 
-export function previewOrigins(m) {
-  const names = standHostnames(m)
+export function previewSites(m) {
   const keys = ['product']
   if (m.productAdminHost) keys.push('staff')
   if (m.consoleEnabled && m.consoleTopology === 'host') keys.push('console')
-  const origins = keys.map((key) => {
+  return keys
+}
+
+export function previewOrigins(m) {
+  const names = standHostnames(m)
+  const origins = previewSites(m).map((key) => {
     const url = new URL(m.origins[key])
     if (url.href !== `https://${names[key]}:${m.ports.tls}/`)
       throw new Error('Invalid preview origin')

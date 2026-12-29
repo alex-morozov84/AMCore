@@ -54,6 +54,7 @@ if (
 const switches =
   '--diagnostics --orphan --purge --proxy-smoke --audit-only --reuse-audit --install-preview-ca --stand-mobile-owner'
 const fields =
+  (action === 'link' ? '--area --locale --path ' : '') +
   '--id --profile --lane --fixture --mobile-ip --settings-policy --ci-group --local-dispatch-token --accept-unresolved-build --edge --email'
 for (let i = 0; i < args.length; i++) {
   const name = args[i]
@@ -185,7 +186,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
 async function execute() {
   if (action === 'help') {
     console.log(
-      `pnpm stand up|preview|e2e|status|list|down|recover|closeout [--id ID] [--purge] [--accept-unresolved-build "<reason>"]\nstatus --id ID --diagnostics\npreview --mobile-ip <Mac Wi-Fi IPv4>\ne2e --lane ${lanes.join('|')}\nManaged local stands; never owner .env. Manual host package commands are outside these guards.`
+      `pnpm stand up|preview|link|e2e|status|list|down|recover|closeout [--id ID] [--purge] [--accept-unresolved-build "<reason>"]\nlink --id ID [--area product|staff|console] [--path /page] [--locale LOCALE]\nstatus --id ID --diagnostics\npreview --mobile-ip <Mac Wi-Fi IPv4>\ne2e --lane ${lanes.join('|')}\nManaged local stands; never owner .env. Manual host package commands are outside these guards.`
     )
     return
   }
@@ -226,6 +227,10 @@ async function execute() {
       )
     )
     return
+  }
+  if (action === 'link') {
+    const { issueLink } = await import('./stand/login-link.mjs')
+    return issueLink(id, value)
   }
   if (action === 'code') {
     const { printOperatorCode } = await import('./stand/operator-code.mjs')
@@ -319,7 +324,7 @@ async function execute() {
     }
   )
   setJournal(`${root}/.amcore/stands/${id}/lease/children.json`)
-  let m, mobile
+  let m, mobile, closeLogin
   let booted = false
   try {
     if (action === 'down') {
@@ -365,7 +370,7 @@ async function execute() {
         m = await refreshAuditTools(id, root)
       } else {
         // A refused refresh must not hand the retained stand to E2E cleanup.
-        await refresh(existing, expected)
+        await refresh(existing, expected, action === 'preview')
         m = existing
       }
     } else
@@ -374,6 +379,7 @@ async function execute() {
         purpose: action === 'e2e' ? 'e2e' : 'preview',
         topology,
         mocked: action === 'e2e' && lane === 'mocked',
+        login: action === 'preview',
         productStand: selected?.product,
         fixtureProfile:
           selected?.profile ?? fixture ?? (staffLane ? 'product-admin-three-host' : undefined),
@@ -472,10 +478,13 @@ async function execute() {
           m.mobilePreview.ready = true
           await save(m)
         }
+        if (m.login && !mobileIp)
+          closeLogin = await (await import('./stand/login-server.mjs')).desktopLogin(m)
         await releaseStandStartup()
         return mobile
       })
   } finally {
+    closeLogin?.()
     await mobile?.close()
     await stopChildren()
     allowCleanup()

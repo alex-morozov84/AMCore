@@ -1,4 +1,5 @@
 import { assertPreserveRequest, recordSettings, sourceSettings } from './settings-policy.mjs'
+import { prepareLogin } from './login-source.mjs'
 import { prepareProductAdminSource } from './product-admin-source.mjs'
 import { setConsoleMode } from './console-mode.mjs'
 import { prepareAccountMfaPreview } from './account-mfa-source.mjs'
@@ -10,7 +11,7 @@ import { directory, save } from './state.mjs'
 import { prepareOrganizationSetupSource } from './organization-setup-fixture.mjs'
 import { snapshot } from './snapshot.mjs'
 
-export async function refresh(m, expectedAccess) {
+export async function refresh(m, expectedAccess, login = false) {
   const choices = await projectChoices(m.worktree)
   if (m.settingsPolicy) {
     assertPreserveRequest(
@@ -47,6 +48,7 @@ export async function refresh(m, expectedAccess) {
   ) {
     await setConsoleMode(destination, 'host', 'Console host unavailable')
   }
+  await prepareLogin(m, login)
   await prepareProductAdminSource(m)
   await prepareAccountMfaPreview(m)
   if (m.settingsPolicy) await recordSettings(m)

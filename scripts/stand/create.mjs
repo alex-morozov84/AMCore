@@ -1,6 +1,7 @@
 import { closedSignupOAuthProfile, prepareAppleOAuthFixture } from './apple-oauth-fixture.mjs'
 import { readMockTls } from './mock-tls.mjs'
 import { assertPreserveRequest, recordSettings, sourceSettings } from './settings-policy.mjs'
+import { prepareLogin } from './login-source.mjs'
 import { prepareProductAdminSource, productAdminProfiles } from './product-admin-source.mjs'
 import { assertSummaryPlacement } from './console-summary-fixture.mjs'
 import { setConsoleMode } from './console-mode.mjs'
@@ -30,6 +31,7 @@ export async function create({
   onAllocated,
   settingsPolicy = 'variant',
   mobileNames = false,
+  login = false,
 }) {
   const choices = await projectChoices(root)
   if (fixtureProfile === 'organization-access' && choices.productAdminHost)
@@ -107,7 +109,7 @@ export async function create({
     consoleEnabled: choices.consoleEnabled,
     consoleTopology,
   })
-  const ports = await allocate(uuid, consoleSummary && productAdminHost)
+  const ports = await allocate(uuid, consoleSummary && productAdminHost, login && !mobileNames)
   const origins =
     topology === 'host'
       ? Object.fromEntries(
@@ -189,6 +191,7 @@ export async function create({
   }
   if (forceConsoleHost)
     await setConsoleMode(m.snapshot, consoleTopology, 'Console host lane unavailable in this fork')
+  await prepareLogin(m, login)
   await prepareProductAdminSource(m)
   if (fixtureProfile === closedSignupOAuthProfile && !productAdminHost)
     await prepareAppleOAuthFixture(m)
