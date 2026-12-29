@@ -12,6 +12,8 @@ here — the Swagger/OpenAPI document at `/docs` in development is their source 
 truth. These guides cover the model, extension points, and invariants OpenAPI
 does not express.
 
+[Release AMCore source](operations/releasing-amcore.md) (upstream maintainers).
+
 For a first production deployment, start with the
 [operations index](operations/README.md) and its single-host or platform path.
 
