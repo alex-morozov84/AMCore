@@ -54,5 +54,8 @@ test('actual Jest+SWC ordinary assertion failure remains a safe non-success', as
   const attempt = await exercise('assertion-failure', "test('failure',()=>expect(1).toBe(2))")
   assert.equal(attempt.exit, 1)
   assert.equal(isOrdinaryFailure(attempt), true)
+  const suite = attempt.rows.find((row) => row.event === 'suite-end')
+  assert.equal(suite.titleIndex, 0)
+  assert.equal(suite.matcher, 'toBe')
   assert.throws(() => validateAttempt(attempt))
 })

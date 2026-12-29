@@ -42,6 +42,8 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- [Web registration](docs/auth/email-auth.md#registration) keeps the form language for the account and both emails when the browser uses another language. The form also prevents early submissions from putting credentials in the URL.
+- [API E2E](docs/operations/local-stands.md#api-testcontainers) reports failed assertions separately from process and cleanup failures and points to the report.
 - [Browser tests with Lighthouse](docs/frontend/testing.md#ci-evidence-and-admission) can use up to five minutes of audit time on slower runners. Job limits and cleanup reserves stay the same.
 - Stand restarts now refuse incompatible saved access settings without deleting data. [Use a new stand](docs/operations/local-stands.md#reuse-data-after-an-update) for snapshots missing these settings.
 - [Console summary tests and Lighthouse](docs/frontend/testing.md#lighthouse-audits) respect separate staff hosts, restricted staff access and Console on the site.

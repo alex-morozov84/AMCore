@@ -1,7 +1,7 @@
 import { DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 import { expect, test } from '@playwright/test'
 
-import { isProductHome, messages, productPath } from '../shared/product-settings'
+import { isProductHome, messagesForLocale, productPath } from '../shared/product-settings'
 import { expectProtectedRedirect } from '../shared/protected-navigation'
 import { publicSignup } from '../support/product-expectations'
 
@@ -27,38 +27,52 @@ const title = publicSignup
 const details = publicSignup
   ? {}
   : { annotation: { type: 'case-id', description: 'existing-account-logout' } }
-test(title, details, async ({ page }) => {
-  const email = uniqueEmail('register-logout')
-  if (publicSignup) {
-    const second = SERVED_LOCALES.find((locale) => locale !== DEFAULT_LOCALE)
-    const registration = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/auth/register') &&
-        response.request().method() === 'POST' &&
-        response.status() === 201
-    )
-    await registerViaUi(page, email, { pageLocale: second })
-    expect((await (await registration).json()).user.locale).toBe(DEFAULT_LOCALE)
-  } else await signInPreparedAccount(page, email, { emailVerified: true })
+for (const locale of publicSignup ? SERVED_LOCALES : [DEFAULT_LOCALE]) {
+  const other = SERVED_LOCALES.find((value) => value !== locale)
+  test.describe(locale, () => {
+    const browserLocale = publicSignup ? (other ?? 'de-DE') : DEFAULT_LOCALE
+    test.use({ locale: browserLocale })
+    test(title, details, async ({ page }) => {
+      const messages = messagesForLocale(locale)
+      const email = uniqueEmail('register-logout')
+      if (publicSignup) {
+        const registration = page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/api/auth/register') &&
+            response.request().method() === 'POST' &&
+            response.status() === 201
+        )
+        await registerViaUi(page, email, { pageLocale: locale })
+        const response = await registration
+        const language = await response.request().headerValue('accept-language')
+        expect(language?.split(',')[0]).toBe(browserLocale)
+        expect(response.request().postDataJSON().locale).toBe(locale)
+        expect((await response.json()).user.locale).toBe(locale)
+        const profile = await page.request.get('/api/auth/me')
+        expect(profile.status()).toBe(200)
+        expect((await profile.json()).user.locale).toBe(locale)
+      } else await signInPreparedAccount(page, email, { emailVerified: true })
 
-  await expect(page).toHaveURL(isProductHome)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(messages.dashboard.welcome)
+      await expect(page).toHaveURL((url) => isProductHome(url, locale))
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(messages.dashboard.welcome)
 
-  const protectedUrl = new URL(page.url())
-  const loginUrl = new URL(productPath('/login'), protectedUrl.origin)
-  await signOutViaUi(page)
-  await expect(page).toHaveURL(
-    (url) => url.origin === loginUrl.origin && url.pathname === loginUrl.pathname
-  )
+      const protectedUrl = new URL(page.url())
+      const loginUrl = new URL(productPath('/login', locale), protectedUrl.origin)
+      await signOutViaUi(page, locale)
+      await expect(page).toHaveURL(
+        (url) => url.origin === loginUrl.origin && url.pathname === loginUrl.pathname
+      )
 
-  await expectProtectedRedirect(
-    page,
-    protectedUrl,
-    loginUrl,
-    page.getByRole('button', { name: messages.auth.login, exact: true }),
-    page.getByRole('heading', { name: messages.dashboard.welcome, exact: true })
-  )
-  await loginViaUi(page, email)
-  await expect(page).toHaveURL(isProductHome)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(messages.dashboard.welcome)
-})
+      await expectProtectedRedirect(
+        page,
+        protectedUrl,
+        loginUrl,
+        page.getByRole('button', { name: messages.auth.login, exact: true }),
+        page.getByRole('heading', { name: messages.dashboard.welcome, exact: true })
+      )
+      await loginViaUi(page, email, { pageLocale: publicSignup ? other : DEFAULT_LOCALE })
+      await expect(page).toHaveURL((url) => isProductHome(url, locale))
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(messages.dashboard.welcome)
+    })
+  })
+}
