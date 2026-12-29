@@ -1,5 +1,6 @@
+import { renderToStaticMarkup } from 'react-dom/server'
 import { NextIntlClientProvider } from 'next-intl'
-import { AuthErrorCode, DEFAULT_LOCALE } from '@amcore/shared'
+import { AuthErrorCode, DEFAULT_LOCALE, SERVED_LOCALES } from '@amcore/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -46,16 +47,34 @@ const failure = (status: number, errorCode?: string) =>
     method: 'POST',
   } as never)
 
-function renderForm() {
+function registration(locale: (typeof SERVED_LOCALES)[number] = DEFAULT_LOCALE) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
-  return render(
-    <NextIntlClientProvider locale={DEFAULT_LOCALE} messages={enMessages}>
+  return (
+    <NextIntlClientProvider locale={locale} messages={enMessages}>
       <QueryClientProvider client={client}>
         <RegisterForm />
       </QueryClientProvider>
     </NextIntlClientProvider>
   )
 }
+
+function renderForm(locale?: (typeof SERVED_LOCALES)[number]) {
+  return render(registration(locale))
+}
+
+it('keeps credentials out of native submissions before JavaScript is ready', () => {
+  const html = renderToStaticMarkup(registration())
+  const form = new DOMParser().parseFromString(html, 'text/html').querySelector('form')!
+  expect(form.method).toBe('post')
+  for (const selector of [
+    'input[name=name]',
+    'input[name=email]',
+    'input[name=password]',
+    'button[type=submit]',
+  ]) {
+    expect(form.querySelector(selector)?.hasAttribute('disabled')).toBe(true)
+  }
+})
 
 async function submitValidForm() {
   const t = enMessages.auth
@@ -77,6 +96,15 @@ beforeEach(() => {
   vi.mocked(authApi.register).mockReset()
 })
 afterEach(cleanup)
+
+it('submits the displayed locale with an ordinary registration', async () => {
+  const locale = SERVED_LOCALES.find((value) => value !== DEFAULT_LOCALE) ?? DEFAULT_LOCALE
+  rejectRegister(failure(503, AuthErrorCode.REGISTRATION_SIGN_IN_REQUIRED))
+  renderForm(locale)
+  await submitValidForm()
+  await screen.findByRole('status')
+  expect(vi.mocked(authApi.register).mock.calls[0]?.[0].locale).toBe(locale)
+})
 
 describe('RegisterForm after a failed registration', () => {
   it('shows one created-account notice, locks the form and offers sign-in', async () => {

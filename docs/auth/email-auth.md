@@ -61,6 +61,11 @@ Registration passwords need at least 8 characters, one uppercase Latin letter
 requirements below the password field before submission. The same rule and
 hint apply when setting a new password through the reset flow below.
 
+The registration fields and submit button stay disabled until JavaScript is ready.
+The web form sends the language of the open registration page as `locale`.
+The new profile, welcome message and verification email use that language.
+After sign-in the portal uses the stored preference, even in a browser set to another language.
+
 `locale` is optional and must be in `locales.json`'s enabled list (`en` and `ru` in the shipped build). It sets the new user's interface/email
 language with this precedence:
 

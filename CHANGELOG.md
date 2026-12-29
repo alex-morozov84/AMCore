@@ -16,6 +16,11 @@ versions they name. For current source-update instructions, see
 
 - Deployment owners can [assign the first platform administrator](docs/auth/rbac.md#assign-the-first-platform-administrator) locally or in Docker with one audited command.
 
+### Fixed
+
+- [Web registration](docs/auth/email-auth.md#registration) keeps the form language for the account and both emails when the browser uses another language. The form also prevents early submissions from putting credentials in the URL.
+- [API E2E](docs/operations/local-stands.md#api-testcontainers) reports failed assertions separately from process and cleanup failures and points to the report.
+
 ## [0.16.0] - 2026-12-29
 
 ### Added

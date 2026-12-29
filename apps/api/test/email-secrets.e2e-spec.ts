@@ -1,10 +1,18 @@
+import { jest } from '@jest/globals'
 import type { INestApplication } from '@nestjs/common'
 import type { Job, Queue } from 'bullmq'
 import request from 'supertest'
 
-import { createInvitationOperationId } from '@amcore/shared'
+import {
+  type CatalogueLocale,
+  createInvitationOperationId,
+  localePathPrefix,
+  SERVED_LOCALES,
+} from '@amcore/shared'
 
 import { EmailService } from '../src/infrastructure/email/email.service'
+import { EmailTemplate, type WelcomeEmailData } from '../src/infrastructure/email/email.types'
+import { emailMessages } from '../src/infrastructure/email/messages'
 import { QueueName } from '../src/infrastructure/queue/constants/queues.constant'
 import { QueueService } from '../src/infrastructure/queue/queue.service'
 import type { PrismaService } from '../src/prisma'
@@ -74,14 +82,22 @@ describe('Email secret payloads (e2e — EQS-02)', () => {
     })
   }
 
-  async function registerUser(email: string): Promise<{ accessToken: string }> {
+  async function registerUser(
+    email: string,
+    locale?: CatalogueLocale
+  ): Promise<{ accessToken: string }> {
     const res = (await direct.operation(
       'email-verification',
       email,
       async () =>
         await request(app.getHttpServer())
           .post('/auth/register')
-          .send({ email, password: 'StrongP@ss123' })
+          .set(
+            locale
+              ? { 'Accept-Language': SERVED_LOCALES.find((value) => value !== locale) ?? 'de-DE' }
+              : {}
+          )
+          .send({ email, locale, password: 'StrongP@ss123' })
           .expect(201)
     )) as request.Response
     await waitForEmailCondition(
@@ -103,6 +119,35 @@ describe('Email secret payloads (e2e — EQS-02)', () => {
     // Verification went out via direct sendNow, not the queue.
     expect(await tokenBearingJobs()).toHaveLength(0)
     expect(jobs.some((j) => queuedTemplate(j.data) === 'email-verification')).toBe(false)
+  })
+
+  it.each(SERVED_LOCALES)('uses the registration language %s for both emails', async (locale) => {
+    const email = 'language@example.com'
+    const service = app.get(EmailService)
+    const verification = jest.spyOn(service, 'sendEmailVerificationEmail')
+    try {
+      await registerUser(email, locale)
+      const data = verification.mock.calls.find(([to]) => to === email)?.[1]
+      const jobs = await allEmailJobs()
+      const welcome = jobs.find(
+        (job) => queuedTemplate(job.data) === 'welcome' && job.data.payload.to === email
+      )?.data.payload.data as WelcomeEmailData | undefined
+      if (!data || !welcome) throw new Error('Missing registration email')
+      expect(data.locale).toBe(locale)
+      expect(welcome.locale).toBe(locale)
+      // Only compare the path and booleans. A rendered body contains the verification secret.
+      expect(URL.parse(data.verificationUrl)?.pathname).toBe(
+        localePathPrefix(locale) + '/verify-email'
+      )
+      const greeting = await service.renderTemplate(EmailTemplate.WELCOME, welcome, 'worker')
+      const confirmation = await service.renderTemplate(EmailTemplate.EMAIL_VERIFICATION, data)
+      expect(greeting.html.includes(emailMessages[locale]['welcome.intro'])).toBe(true)
+      expect(confirmation.html.includes(emailMessages[locale]['emailVerification.title'])).toBe(
+        true
+      )
+    } finally {
+      verification.mockRestore()
+    }
   })
 
   it('forgot-password: enqueues no reset-token job', async () => {

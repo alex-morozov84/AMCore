@@ -151,6 +151,9 @@ It runs each suite in a fresh observed Node process, with ESM support and a 1 Gi
 V8 heap limit. It rejects retries, skipped assertions, forced exits and incomplete
 cleanup. Use the managed command for focused checks as well as the full inventory.
 
+For a failed suite, [read the summary and locate the report](docs/operations/local-stands.md#api-testcontainers)
+before rerunning the test. Keep raw test data out of public issues.
+
 Follow the [API E2E budget policy](docs/operations/ci-security.md#api-e2e-budget-policy)
 for layout measurements. Ordinary PRs use the
 [selection modes](docs/operations/ci-security.md#selection-modes)
