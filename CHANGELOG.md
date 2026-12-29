@@ -14,6 +14,8 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- AMCore maintainers can [prepare and verify source releases](docs/operations/releasing-amcore.md) with a local helper.
+
 - Deployment owners can [assign the first platform administrator](docs/auth/rbac.md#assign-the-first-platform-administrator) locally or in Docker with one audited command.
 
 ## [0.16.0] - 2026-12-29

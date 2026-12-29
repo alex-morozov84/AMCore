@@ -392,22 +392,10 @@ Ordinary PRs do not bump the version or create tags. Maintainers release the
 repository as one product; only the root `package.json` version is the release
 version. Private workspace package versions stay unchanged.
 
-Manual release procedure (until release automation is adopted):
-
-1. Create a short-lived release-preparation branch from current `main`.
-2. Choose the next SemVer version. Stay on `0.x` while the public starter
-   contract is still evolving.
-3. Set the root `package.json` version and move `[Unreleased]` entries in
-   `CHANGELOG.md` into `[X.Y.Z] - YYYY-MM-DD`. Restore an empty `[Unreleased]`
-   section and update the comparison links at the bottom.
-4. Open a `chore: release vX.Y.Z` PR into `main`; merge it with Squash after CI.
-5. Tag that exact `main` commit with annotated tag `vX.Y.Z`, push it, then create
-   the matching GitHub Release. Include the tag and full commit SHA in the release notes so products can verify their starting point.
-
-Release tags are immutable: never move, overwrite, or delete an existing `v*`
-tag. If you are working as an AMCore maintainer in a confirmed maintainer
-checkout, follow the internal release checklist in `ai/PROCESS.md` when
-available.
+Maintainers [prepare and verify an AMCore release](docs/operations/releasing-amcore.md).
+Use a release PR, squash after CI and create an annotated tag on that exact
+main commit after its checks. Include the tag and full SHA in the GitHub Release.
+Never move, overwrite or delete a release tag. Products choose their own release process.
 
 ## Troubleshooting
 
