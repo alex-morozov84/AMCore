@@ -21,7 +21,7 @@ function withoutFields(text, paths) {
 const dataPaths = new Map([
   [BRAND_PATHS.package, ['name', 'description']],
   [BRAND_PATHS.enMessages, ['meta.title', 'meta.description']],
-  [BRAND_PATHS.ruMessages, ['meta.title']],
+  [BRAND_PATHS.ruMessages, ['meta.title', 'meta.description']],
 ])
 
 function permittedContent(path, before, after) {

@@ -19,6 +19,9 @@ test('first fork PR requires the published source and permits only initializatio
   execFileSync('mkdir', [join(root, 'scripts'), join(root, 'ci')])
   put('ci/product.json', '{"version":1,"mode":"normal"}')
   put('package.json', '{"name":"amcore","description":"starter","scripts":{"test":"node --test"}}')
+  mkdirSync(join(root, 'apps/web/messages'), { recursive: true })
+  const ruMessages = 'apps/web/messages/ru.json'
+  put(ruMessages, JSON.stringify({ meta: { title: 'AMCore', description: 'Стартовый шаблон' } }))
   git('add', '.')
   git('commit', '-qm', 'starter')
   const oldBase = git('rev-parse', 'HEAD')
@@ -39,7 +42,7 @@ test('first fork PR requires the published source and permits only initializatio
     const result = responses[new URL(url).pathname.slice('/repos/'.length)]
     return { ok: Boolean(result), json: async () => result }
   })
-  const commitPr = (script) => {
+  const commitPr = (script, meta = { title: 'Продукт', description: 'Описание продукта' }) => {
     put(
       'PROJECT_CONTEXT.md',
       '- **Mode:** `downstream-product`\n- **initialized_from_amcore_version:** v1.0.0\n'
@@ -48,6 +51,7 @@ test('first fork PR requires the published source and permits only initializatio
       'package.json',
       JSON.stringify({ name: 'product', description: 'fixture', scripts: { test: script } })
     )
+    put(ruMessages, JSON.stringify({ meta }))
     git('add', '.')
     const tree = git('write-tree')
     const head = git('commit-tree', tree, '-p', base, '-m', 'init product')
@@ -129,6 +133,14 @@ console.log(JSON.stringify(reply));
   await assert.rejects(check(clean), /published AMCore release/)
   responses[`${canonical}/commits/v1.0.0`].sha = base
   await assert.rejects(check(commitPr('echo bypass')), /Outside supported product initialization/)
+  await assert.rejects(
+    check(commitPr('node --test', { title: 'Продукт', description: 'Описание', extra: 'Правка' })),
+    /Outside supported product initialization: apps\/web\/messages\/ru\.json/
+  )
+  await assert.rejects(
+    check(commitPr('node --test', { title: 'Продукт', description: 1 })),
+    /Invalid initialization field/
+  )
   rmSync(join(root, 'scripts/verify-first-product-pr.mjs'))
   base = oldBase
   responses[`${canonical}/commits/v1.0.0`].sha = base
