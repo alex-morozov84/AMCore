@@ -106,6 +106,9 @@ The wizard saves identity, brand assets and theme. [Set up and check team access
 For a new product, follow the [fork update guide](docs/operations/updating-a-fork.md) to select and verify the latest supported release before running the command.
 See [`docs/frontend/brand-theme-and-tokens.md` → Configure a new product](docs/frontend/brand-theme-and-tokens.md#configure-a-new-product).
 
+For the [first platform administrator](docs/auth/rbac.md#assign-the-first-platform-administrator),
+use the offline command with an approved database. Test the grant in isolated API Testcontainers.
+
 ### API-specific test commands
 
 | Command                                                              | Description                                                       |

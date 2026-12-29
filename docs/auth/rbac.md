@@ -118,57 +118,100 @@ sees. Both the API and the Console enforce the same self-change and
 last-`SUPER_ADMIN` guards: an administrator cannot demote themselves or the last
 remaining platform administrator.
 
-**Bootstrapping the first platform administrator** is a trusted offline operation.
-There is no unauthenticated promotion API. Use it only when no platform
-administrator exists; organization `ADMIN` is a different role.
+#### Assign the first platform administrator
 
-1. Obtain the database owner's approval and identify the intended verified account
-   by its immutable user ID. Verify the person's identity outside this procedure.
-   Prepare the supported [MFA deployment](./mfa-deployment.md) and the account's
-   local-password access. Never-protected ordinary users cannot enroll a factor
-   before promotion; initial enrollment follows the new operator sign-in.
-2. Select the database explicitly, take a restorable backup, and pause application
-   processes and all other user/role writers. Verify the database and account:
+Use this offline command once on a new installation. Organization `ADMIN` grants
+no platform rights. The command works with any Console setting. It creates no
+account or password and exposes no web endpoint.
 
-   ```sql
-   SELECT current_database(), current_user;
-   SELECT id, "emailVerified", "systemRole"
-   FROM core.users WHERE id = '<verified-user-id>';
-   SELECT count(*) FROM core.users WHERE "systemRole" = 'SUPER_ADMIN';
-   ```
+1. Get deployment and database owner approval. Verify the intended person independently.
+   Take a restorable backup including the matching MFA keys kept separately.
+   Confirm the installation, host, Compose project and database against your deployment record.
+   Two installations can have the same database name.
+2. With only controlled access open, have the person register, verify their mailbox
+   and test a local password. With [closed signup](../product-admin/organization-establishment.md#closed-signup-and-the-first-organization-admin),
+   use only the account preparation and password reset steps. Keep the returned
+   `userId`. Preparation requires eligible initial organization setup. If setup is
+   closed, use an existing verified account or stop and request an approved
+   account provisioning path. Never clear a completion record.
+3. For an existing account, open `/api/auth/me` in the same signed-in product browser.
+   Confirm the email and `emailVerified: true`. Copy only `user.id`.
+   Stop on a missing user or mismatch. Never copy session cookies or tokens.
+4. Follow [operator MFA deployment](mfa-deployment.md). Activation requires separate
+   approval. After restart, check the serving keys and readiness. Keep public traffic
+   closed. Pause the API, workers and other account/role writers, leaving PostgreSQL up.
+   Include scheduled jobs and external provisioning tools in the pause. The command
+   cannot verify fleet readiness or close ingress. Keep other writers paused until
+   the command exits.
+5. Run **one** command below in a private interactive terminal. Replace
+   `<verified-user-id>` with the exact ID. Enter the independently confirmed email,
+   then type the intended database name to authorize the grant and session revocation.
+   Both inputs are hidden. Cancel with Ctrl+C before confirming if unsure.
 
-   Stop unless the target is the approved verified `USER` and the count is zero.
-   Replace `<verified-user-id>` with that account's exact ID in both examples.
+Use the direct `MIGRATION_DATABASE_URL` for the database owner. The command checks
+the connected PostgreSQL role before and after the write. It accepts a superuser,
+the owner of schema `core` or a direct or indirect member of that role.
+Ordinary table permissions alone are insufficient. Keep the URL out of command
+arguments, logs and Git. Set `NODE_ENV` explicitly. Production requires
+`NODE_ENV=production` and `sslmode=verify-full`. Use the same
+[CA setup as the seed](../operations/deployment.md#seeding). Supported URL options
+are `sslmode`, `sslrootcert`, `sslcert`, `sslkey` and `schema`, once each.
 
-3. While writers remain paused, grant the initial role:
+**Local checkout.** Use an initialized checkout with dependencies, generated
+Prisma client and built shared package. Supply both variables through the private
+process environment. The command does not load a root `.env` or connect to a
+private `pnpm local` database automatically. Local execution still requires
+an active deployment. A source checkout cannot replace compiled MFA preflight.
 
-   ```sql
-   UPDATE core.users
-   SET "systemRole" = 'SUPER_ADMIN'
-   WHERE id = '<verified-user-id>'
-     AND "emailVerified" = true
-     AND "systemRole" = 'USER'
-     AND NOT EXISTS (
-       SELECT 1 FROM core.users WHERE "systemRole" = 'SUPER_ADMIN'
-     )
-   RETURNING id, "systemRole";
-   ```
+```sh
+pnpm --filter api auth:bootstrap-admin -- --user-id '<verified-user-id>'
+```
 
-   Require exactly one returned row for the approved ID. Zero rows or an error
-   means stop and investigate; do not remove predicates or promote another account.
+**Docker Compose.** Use the saved project and complete deployment overlays with
+the matching API image. Check the effective environment privately, especially
+`NODE_ENV` which defaults to development. The command replaces the seed service's
+normal command for one run. It does not seed data. Keep the terminal attached.
 
-4. Record the operator, target and result privately. Resume the supported deployment,
-   sign in again and complete [factor setup](./mfa-browser.md) when requested.
-   Verify the access probe above
-   returns `204`. An old `USER` token cannot gain platform authority. If admission
-   fails, keep administrative access closed and use the documented MFA recovery
-   path or obtain a separately reviewed database recovery plan; do not disable guards.
+```sh
+docker compose --profile seed run --rm --no-deps system-seed node dist/cli/bootstrap-admin.js --user-id '<verified-user-id>'
+```
 
-This initial SQL does not perform the admin API's security-version increment,
-session revocation or application audit. Once an administrator exists, use the
-admin API for role changes. Do not reuse this bootstrap for normal promotion,
-demotion or emergency recovery. Restoring the backup requires the database
-owner's recovery decision; it can lose later writes.
+#### Verify the grant or recover
+
+Read the JSON `status`. The numbers below are command exit codes.
+The pnpm wrapper can return 1 for any nonzero code.
+
+- `granted` (0) means one transaction granted the role, revoked existing sessions,
+  retired open MFA flows and recorded [the audit event](../operations/audit-log.md#write-modes).
+  Existing factors and backup codes remain in place. Record the responsible person,
+  installation, ID and result privately.
+- `unchanged` (0) means the matching account already holds the role. No new audit
+  event or revocation occurs. This does not prove which command assigned it.
+- `invalid_input_or_cancelled` (2) means check the terminal, ID, input and environment.
+  `database_mismatch`, `account_mismatch`, `account_ineligible` or `mfa_unavailable` (3)
+  leave the database unchanged. Check identity, mailbox verification, local password,
+  pending emergency recovery and activation before retrying.
+- `admin_exists` (3) means another administrator exists. Concurrent grants serialize.
+  Use an existing administrator for further changes.
+- `unconfirmed` (4), a timeout or missing output leaves the outcome unknown.
+  Ask the deployment owner to check the [audit log](../operations/audit-log.md#write-modes)
+  for `admin.user.system_role_changed`, actor `SYSTEM` and the target ID during
+  this attempt. Verify current access. Check owner rights, connectivity and locks.
+  Only repeat the same ID and email against the same unchanged installation.
+  Never try a different account to resolve uncertainty.
+
+Resume services under controlled access. Sign in again and complete
+[initial MFA setup](mfa-browser.md#initial-setup-and-lost-responses) if prompted.
+Verify [Console access](../operations-console/README.md#get-access) if enabled. In either mode, open browser developer
+tools on the product site, select Network, then open `/api/admin/access` in the
+signed-in product tab. Expect 204 with no body from the
+[access probe](#operations-console-access-probe). The profile alone does not prove access. Finish the MFA deployment checks before admitting public traffic.
+
+On upgrades keep existing administrators. Never use this command for recovery.
+It checks the current administrator count. A restore or manual database change
+that removes all administrators can reopen eligibility. Keep access closed and
+use [MFA recovery](mfa-deployment.md) or a separately approved database recovery plan.
+Restoring a backup can lose later writes.
 
 `SUPER_ADMIN` also unlocks the view-only Bull Board queue dashboard at `/admin/queues`.
 **Bull Board is disabled in production unless `ENABLE_BULL_BOARD=true` is set in the API

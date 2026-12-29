@@ -376,6 +376,10 @@ verify HTTPS in step 8. Web health proves local Next HTTP only; see
    `docker compose exec postgres psql "host=postgres user=amcore_runtime dbname=amcore sslmode=disable"`
    ends with `pg_hba.conf rejects connection`.
 
+If you need platform administration, follow [operator MFA deployment](../auth/mfa-deployment.md)
+and [assign the first operator](../auth/rbac.md#assign-the-first-platform-administrator)
+under controlled access before opening public traffic.
+
 Then create the first organization: [Initial organization and administrator](deployment.md#initial-organization-and-administrator),
 and choose a [backup strategy](backup-restore.md) before enabling scheduled dumps. The runtime role cannot
 read Prisma's history table, so backups use the read-only `amcore_backup` role:

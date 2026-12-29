@@ -6,6 +6,7 @@ import request from 'supertest'
 
 import { BROWSER_AUTH_HEADERS } from '@amcore/shared'
 
+import { bootstrapAdmin } from '../src/core/admin/bootstrap-admin.js'
 import { MfaOfflineRecovery } from '../src/core/auth/mfa/mfa-offline-recovery.js'
 import { mfaCredential } from '../src/core/auth/mfa/mfa-secrets.js'
 import { MfaSecurityEvents } from '../src/core/auth/mfa/mfa-security-events.service.js'
@@ -52,11 +53,15 @@ describe('Actual restricted enrollment HTTP and one-time setup transfer', () => 
       .set(headers)
       .set('x-mfa-continuation', continuation)
 
-  async function initial(audience: 'product' | 'console' = 'product') {
-    const { user: registered } = await prepareLegacySession(context.app, { email, password })
+  async function initial(audience: 'product' | 'console' = 'product', firstOperator = false) {
+    const {
+      user: registered,
+      accessToken,
+      refreshToken,
+    } = await prepareLegacySession(context.app, { email, password })
     await context.prisma.user.update({
       where: { id: registered.id },
-      data: { systemRole: 'SUPER_ADMIN' },
+      data: firstOperator ? { emailVerified: true } : { systemRole: 'SUPER_ADMIN' },
     })
     // Isolated post-start active data proves transport, not deployment startup/activation.
     await context.prisma.mfaProtocol.upsert({
@@ -64,6 +69,21 @@ describe('Actual restricted enrollment HTTP and one-time setup transfer', () => 
       create: { id: 'platform', state: 'active' },
       update: { state: 'active', version: 1 },
     })
+    if (firstOperator) {
+      const database = new URL(context.postgresContainer.getConnectionUri()).pathname.slice(1)
+      expect(await bootstrapAdmin(context.prisma, { userId: registered.id, email, database })).toBe(
+        'granted'
+      )
+      const server = request(context.app.getHttpServer())
+      await server
+        .get('/admin/access')
+        .set('Authorization', 'Bearer ' + accessToken)
+        .expect(409)
+      await server
+        .post('/auth/refresh')
+        .set('Cookie', 'refresh_token=' + refreshToken)
+        .expect(401)
+    }
     const bootstrap = await request(context.app.getHttpServer())
       .post('/auth/browser-publications/bootstrap')
       .set(BROWSER_AUTH_HEADERS.key, key)
@@ -152,7 +172,7 @@ describe('Actual restricted enrollment HTTP and one-time setup transfer', () => 
   })
 
   it('binds a new app, acknowledges saved codes, and grants access only after exact publication', async () => {
-    const f = await initial()
+    const f = await initial('product', true)
     await command('status', f.continuation, f.headers)
       .send({ purpose: 'initial_setup' })
       .expect(200)
@@ -235,9 +255,14 @@ describe('Actual restricted enrollment HTTP and one-time setup transfer', () => 
       })
       .expect(200)
     await me().expect(200)
+    await request(context.app.getHttpServer())
+      .get('/admin/access')
+      .set(f.headers)
+      .set('Authorization', `Bearer ${issued.body.accessToken}`)
+      .expect(204)
     expect(
       await context.prisma.mfaAccount.findUnique({ where: { userId: f.userId } })
-    ).toMatchObject({ setupComplete: true, securityVersion: 1 })
+    ).toMatchObject({ setupComplete: true, securityVersion: 2 })
     // A source-session continuation retains this F and browser generation; it cannot issue another F.
     const familyId = issued.body.publication.familyId as string
     const stale = new Date((await mfaDatabaseClock(context.prisma)).getTime() - 601_000)
