@@ -8,6 +8,7 @@ import { generate } from 'otplib'
 
 import { expectNoAxeViolations } from '../shared/axe'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
+import { ordinaryAccount } from '../support/product-expectations'
 
 import { loginViaUi, signInPreparedAccount, TEST_PASSWORD, uniqueEmail } from './helpers'
 
@@ -88,7 +89,7 @@ test('real operator enrollment, backup sign-in and code rotation retain browser 
   page,
 }) => {
   const email = uniqueEmail('mfa-browser')
-  await signInPreparedAccount(page, email)
+  await signInPreparedAccount(page, email, ordinaryAccount)
   const ordinarySession = (await page.context().cookies()).find(
     ({ name }) => name === 'amcore_session'
   )

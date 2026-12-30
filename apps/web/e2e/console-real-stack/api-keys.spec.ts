@@ -6,6 +6,7 @@ import { getUserId, setSystemRole } from '../real-stack/admin-helpers'
 import { loginViaUi, signInPreparedAccount, uniqueEmail } from '../real-stack/helpers'
 import { isProductHome, productPath } from '../shared/product-settings'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
+import { ordinaryAccount } from '../support/product-expectations'
 
 test('key controls use the isolated Console host and exact origin with live admission', async ({
   browser,
@@ -22,11 +23,12 @@ test('key controls use the isolated Console host and exact origin with live admi
   try {
     const email = uniqueEmail('host-keys'),
       productPage = await product.newPage()
-    await signInPreparedAccount(productPage, email)
+    const preparedId = await signInPreparedAccount(productPage, email, ordinaryAccount)
     setSystemRole(email, 'SUPER_ADMIN')
     const userId = getUserId(email),
       organizationId = randomUUID(),
       id = `c${randomUUID().replaceAll('-', '').slice(0, 24)}`
+    expect(preparedId).toBe(userId)
     guardedSql(
       `INSERT INTO core.organizations (id,name,slug,"updatedAt") VALUES (:'org','Host key fixture',:'org',now());
       INSERT INTO core.api_keys (id,name,"shortToken","keyHash",salt,scopes,"userId","organizationId") VALUES (:'id','Host integration',:'id','fake-verifier','fake-salt',ARRAY['read:User'],:'user',:'org');`,

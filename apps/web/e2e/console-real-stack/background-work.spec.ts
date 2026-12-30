@@ -5,6 +5,7 @@ import { backgroundWorkBoardStatesJourney } from '../shared/background-work-inte
 import { backgroundWorkJourney, queueBoardJourney } from '../shared/background-work-journey'
 import { isProductHome, messages, productPath } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
+import { ordinaryAccount } from '../support/product-expectations'
 
 import { setSystemRole } from './helpers'
 
@@ -24,7 +25,7 @@ async function operator(
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   await expect(productPage).toHaveURL(isProductHome)
   setSystemRole(email, 'SUPER_ADMIN')
   const page = await consoleContext.newPage()

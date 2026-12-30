@@ -2,26 +2,30 @@ import { PRODUCT_ADMIN_CONFIG } from '@amcore/shared'
 import { expect, type Page, test } from '@playwright/test'
 
 import { setSystemRole } from '../real-stack/admin-helpers'
-import {
-  loginViaUi,
-  logoutViaApi,
-  registerViaUi,
-  TEST_PASSWORD,
-  uniqueEmail,
-} from '../real-stack/helpers'
+import { loginViaUi, logoutViaApi, TEST_PASSWORD, uniqueEmail } from '../real-stack/helpers'
 import { expectNoAxeViolations } from '../shared/axe'
-import { messages, productPath } from '../shared/product-settings'
+import { isProductHome, messages, productPath } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
 import { resetBrowserProbeDomainBudget } from '../support/mfa-domain-fixture.mjs'
 import { preparePasswordAccount } from '../support/password-account'
+import { prepareStaffAccess, threeHostAccount } from '../support/product-expectations'
 import { settingsProof } from '../support/runtime-settings-proof'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
 async function login(page: Page, origin: string, email: string) {
-  const console = activeTarget().origins.console === origin
-  await loginViaUi(page, email, console ? { origin, surface: 'console' } : { origin })
-  await page.waitForURL((url) => url.origin === origin && !url.pathname.endsWith('/login'))
+  const { origins } = activeTarget()
+  const console = origins.console === origin
+  const status = await loginViaUi(
+    page,
+    email,
+    console ? { origin, surface: 'console' } : { origin }
+  )
+  if (!console) expect(status).toBe(200)
+  const site = origin === origins.product
+  await page.waitForURL(
+    (url) => url.origin === origin && (site ? isProductHome(url) : !url.pathname.endsWith('/login'))
+  )
 }
 
 async function recoverStaffMenu(page: Page, staff: string) {
@@ -54,9 +58,12 @@ test('the same account shares its time mode across hosts on return, another acco
     const page = await context.newPage()
     const member = uniqueEmail('time-member')
     const buyer = uniqueEmail('time-buyer')
-    await registerViaUi(page, member)
+    await preparePasswordAccount(member, TEST_PASSWORD, threeHostAccount)
+    prepareStaffAccess(member)
+    await login(page, product, member)
     expect((await logoutViaApi(context.request, product)).status()).toBe(200)
-    await registerViaUi(page, buyer)
+    await preparePasswordAccount(buyer, TEST_PASSWORD, threeHostAccount)
+    await login(page, product, buyer)
     const staffPage = await context.newPage()
     await login(staffPage, staff, member)
     const openTime = async (target: Page, index: number) => {
@@ -99,7 +106,8 @@ test('staff navigation keeps the server-selected link through hydration and back
   const { staff } = activeTarget().origins
   if (!staff) throw new Error('Staff host required')
   const member = uniqueEmail('navigation-member')
-  await preparePasswordAccount(member, TEST_PASSWORD, { emailVerified: false })
+  await preparePasswordAccount(member, TEST_PASSWORD, threeHostAccount)
+  prepareStaffAccess(member)
   await login(page, staff, member)
   const hydration: string[] = []
   page.on('console', (message) => {
@@ -145,7 +153,9 @@ test('one browser preserves product, staff and Console identities and contains c
     const member = uniqueEmail('placement-member')
     const operator = uniqueEmail('placement-operator')
     for (const email of [buyer, member, operator]) {
-      await registerViaUi(page, email)
+      await preparePasswordAccount(email, TEST_PASSWORD, threeHostAccount)
+      if (email === member) prepareStaffAccess(member)
+      await login(page, product, email)
       expect((await logoutViaApi(context.request, product)).status()).toBe(200)
     }
     setSystemRole(operator, 'SUPER_ADMIN')
@@ -254,7 +264,6 @@ test('Console host during a vault stall: copied cookies, invented cookie and ope
   const target = activeTarget()
   const { product, staff, console: consoleOrigin } = target.origins
   if (!staff || !consoleOrigin) throw new Error('Three-host staff fixture required')
-  const TEMPORARY = /usually temporary|temporarily unavailable/i
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
   const context = await browser.newContext({ baseURL: product, ignoreHTTPSErrors: true })
   const outsider = await browser.newContext({ ignoreHTTPSErrors: true })
@@ -264,7 +273,9 @@ test('Console host during a vault stall: copied cookies, invented cookie and ope
     const member = uniqueEmail('stall-member')
     const operator = uniqueEmail('stall-operator')
     for (const email of [buyer, member, operator]) {
-      await registerViaUi(page, email)
+      await preparePasswordAccount(email, TEST_PASSWORD, threeHostAccount)
+      if (email === member) prepareStaffAccess(member)
+      await login(page, product, email)
       expect((await logoutViaApi(context.request, product)).status()).toBe(200)
     }
     setSystemRole(operator, 'SUPER_ADMIN')
@@ -328,7 +339,11 @@ test('Console host during a vault stall: copied cookies, invented cookie and ope
       await copyPage.close()
     }
     await page.goto(`${consoleOrigin}${productPath()}`, { timeout: 15_000 })
-    await expect(page.getByText(TEMPORARY).first()).toBeVisible()
+    const notice = page
+      .getByText(messages.dashboard.unavailable, { exact: true })
+      .or(page.getByText(messages.common.temporarilyUnavailable, { exact: true }))
+    await expect(notice.first()).toBeVisible()
+    expect(new URL(page.url()).origin).toBe(consoleOrigin)
     forbiddenConsoleMarkup(await page.content())
     expect(await page.content()).not.toContain(operator)
     console.log('host console during stall', JSON.stringify({ healthy, during }))

@@ -6,6 +6,7 @@ const standTarget = activeTarget()
 import { expect, test } from '@playwright/test'
 
 import { signInPreparedAccount, uniqueEmail } from '../real-stack/helpers'
+import { ordinaryAccount } from '../support/product-expectations'
 
 import { redisEntry, redisKeys, setSystemRole } from './helpers'
 
@@ -18,7 +19,7 @@ test('host session is isolated, origin-guarded, and loses admission after demoti
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )
@@ -114,7 +115,7 @@ test('host MFA reentry retires target reads across browser history and a confirm
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   setSystemRole(email, 'SUPER_ADMIN')
   const targetId = guardedSql(`SELECT id FROM core.users WHERE "emailCanonical" = :'email';`, {
     email,
