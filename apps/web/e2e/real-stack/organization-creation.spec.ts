@@ -7,7 +7,8 @@ import { expect, test } from '@playwright/test'
 import { expectNoAxeViolations } from '../shared/axe'
 import { messages } from '../shared/product-settings'
 import { activeTarget, guardedSql } from '../support/managed-target.mjs'
-import { selfServiceCreation } from '../support/product-expectations'
+import { prepareAdminOrganization } from '../support/organization-account'
+import { closedCreationHasMembership, selfServiceCreation } from '../support/product-expectations'
 
 import {
   ensureAdministrationSession,
@@ -23,23 +24,45 @@ if (!selfServiceCreation) {
     { annotation: { type: 'case-id', description: 'closed-organization-creation' } },
     async ({ page, context }) => {
       const email = uniqueEmail('denied-creation')
-      expect((await signInPreparedBrowserAccount(context.request, email)).status()).toBe(200)
-      await ensureAdministrationSession(context, email)
+      const signedIn = await signInPreparedBrowserAccount(context.request, email)
+      expect(signedIn.status()).toBe(200)
+      const { user } = await signedIn.json()
+      expect(user.email === email).toBe(true)
+      const userId: string = user.id
+      expect(userId).toBeTruthy()
+      const org = closedCreationHasMembership
+        ? prepareAdminOrganization(userId, 'Existing organization')
+        : undefined
+      await ensureAdministrationSession(context, email, org && { userId, organizationId: org.id })
       const origin = productAdministrationOrigin()
       const ui = organizationUi(DEFAULT_LOCALE)
       await page.goto(ui.url())
-      await expect(page.getByRole('heading', { name: ui.text('emptyTitle') })).toBeVisible()
+      const create = page.getByRole('button', {
+        name: messages.organizationCreation.create,
+        exact: true,
+      })
+      if (org) {
+        await expect(page).toHaveURL(ui.url('/' + org.id))
+        await expect(page.getByRole('status').filter({ hasText: ui.text('loaded') })).toBeAttached()
+        await expect(page.getByRole('heading', { name: org.name, exact: true })).toBeVisible()
+        await expect(create).toHaveCount(0)
+        await page.goto(ui.url() + '?view=list')
+        const link = page.getByRole('link', { name: ui.open(org.name), exact: true })
+        await expect(link).toBeVisible()
+        await expect(link).toHaveAttribute('href', ui.path('/' + org.id))
+      } else {
+        await expect(page.getByRole('heading', { name: ui.text('emptyTitle') })).toBeVisible()
+      }
       await expect(
         page.getByText(messages.organizationCreation.disabled, { exact: true })
       ).toBeVisible()
-      await expect(
-        page.getByRole('button', { name: messages.organizationCreation.create, exact: true })
-      ).toHaveCount(0)
+      await expect(create).toHaveCount(0)
       const bootstrap = await context.request.get(
         new URL('/api/product-access/bootstrap', origin).href
       )
       expect(bootstrap.status()).toBe(200)
-      const { binding } = await bootstrap.json()
+      const { binding, actor } = await bootstrap.json()
+      expect(actor.id === userId && actor.email === email).toBe(true)
       expect(binding).toBeTruthy()
       const operationId = crypto.randomUUID()
       const slug = 'closed-' + operationId
@@ -47,10 +70,16 @@ if (!selfServiceCreation) {
         guardedSql(
           `SELECT (SELECT count(*) FROM core.organizations WHERE slug=:'slug'),
        (SELECT count(*) FROM core.organization_creation_results WHERE "operationId"=:'id'),
-       (SELECT count(*) FROM core.org_members m JOIN core.users u ON m."userId"=u.id WHERE u."emailCanonical"=:'email');`,
-          { slug, id: operationId, email }
+       count(*), min("organizationId"), min(id) FROM core.org_members WHERE "userId"=:'user';`,
+          { slug, id: operationId, user: userId }
         ).trim()
-      expect(state()).toBe('0|0|0')
+      const before = state()
+      if (org) {
+        const [organizations, results, memberships, organizationId, memberId] = before.split('|')
+        expect([organizations, results, memberships]).toEqual(['0', '0', '1'])
+        expect(organizationId).toBe(org.id)
+        expect(memberId).toBeTruthy()
+      } else expect(before).toBe('0|0|0||')
       const result = await context.request.post(
         new URL('/api/product-access/organizations', origin).href,
         {
@@ -60,7 +89,7 @@ if (!selfServiceCreation) {
       )
       expect(result.status()).toBe(403)
       expect((await result.json()).errorCode).toBe('ORGANIZATION_CREATION_DISABLED')
-      expect(state()).toBe('0|0|0')
+      expect(state()).toBe(before)
     }
   )
 }
