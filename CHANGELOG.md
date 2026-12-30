@@ -14,6 +14,12 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- [Check installed dependencies](docs/operations/fork-update-checks.md) before preparing API tests during a fork update. The guide includes examples for focused results and database upgrades.
+
+- **Before merging**, [follow the target release guide](docs/operations/updating-a-fork.md#update-to-a-selected-release) and save your product’s access rules and browser list. The local comparison now flags the first transfer of access rules for review.
+
+- Agents can send a [one-time sign-in link](docs/operations/local-stands.md#open-a-signed-in-preview-on-this-computer) for a protected demo screen on the preview computer. Phone sign-in stays manual.
+
 - AMCore maintainers can [prepare and verify source releases](docs/operations/releasing-amcore.md) with a local helper.
 
 - Deployment owners can [assign the first platform administrator](docs/auth/rbac.md#assign-the-first-platform-administrator) locally or in Docker with one audited command.

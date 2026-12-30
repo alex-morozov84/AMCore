@@ -44,16 +44,23 @@ test('fresh-job receipt refuses missing, stale and changed generated outputs bef
       cpSync(join(root, name), join(directory, name))
     const cli = 'scripts/api-e2e-ci.mjs'
     cpSync(join(root, cli), join(directory, cli))
-    const checkMissing = (reason) => {
-      const missing = spawnSync(process.execPath, [cli, '--plan=1'], {
+    // No resources, planner or runner in this copy. Neither success nor failure may load them.
+    const checkCli = (reason, args = ['--check-install']) => {
+      const result = spawnSync(process.execPath, [cli, ...args], {
         cwd: directory,
         encoding: 'utf8',
         env: { ...process.env, API_E2E_OUTPUT: join(directory, 'reports') },
       })
-      assert.equal(missing.status, 1)
-      assert.match(missing.stderr, reason)
-      assert.doesNotMatch(missing.stderr, /--prepare/)
+      assert.equal(result.status, reason ? 1 : 0, result.stderr)
+      if (reason) assert.match(result.stderr, reason)
+      assert.doesNotMatch(result.stderr, /--prepare/)
       assert.throws(() => readFileSync(join(directory, 'reports/plan.json')), { code: 'ENOENT' })
+    }
+    for (const other of ['--prepare', '--plan=1', '--runTestsByPath', '--check-install'])
+      checkCli(/Use --check-install alone/, [other, '--check-install'])
+    const checkMissing = (reason) => {
+      checkCli(reason)
+      checkCli(reason, ['--plan=1'])
     }
     checkMissing(/jest.*pnpm install/)
     const modules = join(directory, 'apps/api/node_modules')
@@ -65,6 +72,25 @@ test('fresh-job receipt refuses missing, stale and changed generated outputs bef
     cpSync(join(root, installed), join(directory, installed))
     checkMissing(/express.*pnpm install/)
     symlinkSync(join(root, 'apps/api/node_modules/express'), join(modules, 'express'))
+    const wanted = join(directory, 'pnpm-lock.yaml')
+    const original = readFileSync(wanted)
+    const application = readFileSync(join(directory, installed), 'utf8')
+    writeFileSync(wanted, application)
+    checkCli()
+    writeFileSync(wanted, 'manager: fixture\n---\n' + application)
+    checkCli(null, ['--', '--check-install'])
+    for (const section of ['packages', 'snapshots']) {
+      const extra = application.replace(section + ':\n', section + ':\n  extra@1.0.0: {}\n')
+      assert.notEqual(extra, application)
+      writeFileSync(wanted, extra)
+      checkMissing(/Installed dependencies do not match/)
+    }
+    writeFileSync(wanted, original)
+    const manager = join(directory, 'package.json')
+    const manifest = readFileSync(manager)
+    writeFileSync(manager, '{}')
+    checkCli(/Expected undefined, found pnpm@/)
+    writeFileSync(manager, manifest)
     writeFileSync(join(directory, 'apps/api/src/generated/prisma/client.ts'), 'fixture')
     writeFileSync(join(directory, 'packages/shared/dist/index.js'), 'fixture')
     const { preflight } = await import(

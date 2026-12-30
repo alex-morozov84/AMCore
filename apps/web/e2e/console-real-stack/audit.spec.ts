@@ -6,6 +6,7 @@ const standTarget = activeTarget()
 import { expect, test } from '@playwright/test'
 
 import { signInPreparedAccount, uniqueEmail } from '../real-stack/helpers'
+import { ordinaryAccount } from '../support/product-expectations'
 
 import { setSystemRole } from './helpers'
 
@@ -18,7 +19,7 @@ test('host Audit uses the isolated console session and closes after demotion', a
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )

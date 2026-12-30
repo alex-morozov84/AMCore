@@ -11,6 +11,7 @@ import {
   TEST_PASSWORD,
   uniqueEmail,
 } from '../real-stack/helpers'
+import { ordinaryAccount } from '../support/product-expectations'
 
 import { ageSessionLastAuthAt, countLiveSessions, setSystemRole } from './helpers'
 
@@ -20,7 +21,7 @@ async function registerOnProduct(browser: Browser, email: string): Promise<void>
     ignoreHTTPSErrors: true,
   })
   const page = await product.newPage()
-  await signInPreparedAccount(page, email)
+  await signInPreparedAccount(page, email, ordinaryAccount)
   await expect(page).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )

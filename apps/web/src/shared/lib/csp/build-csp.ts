@@ -3,6 +3,7 @@ import { CSP_REPORT_ENDPOINT_PATH, CSP_REPORTING_GROUP_NAME } from './constants'
 export interface BuildCspDirectivesOptions {
   /** Per-request nonce from {@link import('./generate-nonce').generateNonce}. */
   nonce: string
+  connection?: string
   /** `process.env.NODE_ENV === 'development'` at the call site. */
   isDev: boolean
   /** Exact origin of the public files (avatars), from `WEB_PUBLIC_FILES_ORIGIN`; `null` for web-origin only. */
@@ -40,6 +41,7 @@ export interface BuildCspDirectivesOptions {
  * promised.
  */
 export function buildCspDirectives({
+  connection,
   nonce,
   isDev,
   imageOrigin = null,
@@ -51,7 +53,7 @@ export function buildCspDirectives({
     `style-src-attr 'unsafe-inline'`,
     `img-src 'self' data: blob:${imageOrigin ? ` ${imageOrigin}` : ''}`,
     `font-src 'self'`,
-    `connect-src 'self'`,
+    `connect-src 'self'${isDev && connection ? ' ' + connection : ''}`,
     // Covers both public/sw.js (2.11) and any future Web Worker.
     `worker-src 'self'`,
     `manifest-src 'self'`,

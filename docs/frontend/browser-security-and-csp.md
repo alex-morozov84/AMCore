@@ -51,6 +51,12 @@ Under `next dev` only, AMCore appends `'unsafe-eval'` to `script-src`
 because React uses it for development diagnostics; production never gets
 that allowance.
 
+A managed desktop [preview sign-in](../operations/local-stands.md#open-a-signed-in-preview-on-this-computer)
+adds one exact issuer origin to `connect-src` for the temporary document
+navigation only. The development snapshot supplies the host, scheme and path.
+A full navigation restores the target page's policy. Wi-Fi uses the same origin.
+The checked-in map is empty and production ignores it.
+
 `script-src` has no `'unsafe-inline'` — App Router's RSC Flight payload is
 always an inline `<script>`, and Next's own `experimental.sri` cannot cover
 it (only external bootstrap/preinit files get `integrity`, per the

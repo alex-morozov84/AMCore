@@ -1,6 +1,8 @@
 export type { OrganizationContextData } from './api/context-client'
+export { organizationContextClient } from './api/context-client'
 export { organizationCreationClient } from './api/creation-client'
 export { invitationsClient } from './api/invitations-client'
+export { membersClient } from './api/members-client'
 export {
   type Capability,
   areaViews as capabilityAreaViews,

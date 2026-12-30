@@ -80,6 +80,8 @@ For portal and administration reviews on Mac and phone, follow the
 [owner preview procedure](docs/contributing/team-workflow.md#prepare-the-owner-preview)
 and use the same compatible HTTPS stand on both devices.
 
+For a signed-in demo, [issue a private computer link](docs/operations/local-stands.md#open-a-signed-in-preview-on-this-computer) after verification.
+
 ### Size review advisory
 
 The local pre-commit hook prints file and function sizes for staged new or
@@ -104,6 +106,7 @@ in that case. The reporter can also be rerun with
 Before the first `pnpm init:product`, [choose who can sign up, create organizations and invite staff](docs/product-admin/adoption.md#choose-a-recipe).
 The wizard saves identity, brand assets and theme. [Set up and check team access](docs/product-admin/adoption.md#set-up-and-verify-team-access) separately.
 [Add a site language](docs/frontend/i18n-and-errors.md#recipe-add-a-third-locale) before selecting it in the wizard.
+When updating a product, [verify the installation, API evidence and migration histories](docs/operations/fork-update-checks.md).
 For a new product, follow the [fork update guide](docs/operations/updating-a-fork.md) to select and verify the latest supported release before running the command.
 See [`docs/frontend/brand-theme-and-tokens.md` → Configure a new product](docs/frontend/brand-theme-and-tokens.md#configure-a-new-product).
 

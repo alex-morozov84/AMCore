@@ -5,6 +5,7 @@ const standTarget = activeTarget()
 import { expect, test } from '@playwright/test'
 
 import { loginViaUi, signInPreparedAccount, uniqueEmail } from '../real-stack/helpers'
+import { ordinaryAccount } from '../support/product-expectations'
 
 import { createOrganization, setSystemRole } from './helpers'
 
@@ -17,7 +18,7 @@ test('host-mode Organizations panel renders real data via the console session, w
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )
@@ -64,7 +65,7 @@ test('host-mode Organizations panel denies a demoted session with a live re-chec
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )
@@ -97,7 +98,7 @@ test('the admin route is denied on the product host even for a real SUPER_ADMIN 
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )

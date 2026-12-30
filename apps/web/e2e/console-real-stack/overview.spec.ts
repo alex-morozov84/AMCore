@@ -8,6 +8,7 @@ import { loginViaUi, signInPreparedAccount, uniqueEmail } from '../real-stack/he
 import { expectNoAxeViolations } from '../shared/axe'
 import { isProductHome, messages, messagesForLocale, productPath } from '../shared/product-settings'
 import { activeTarget } from '../support/managed-target.mjs'
+import { ordinaryAccount } from '../support/product-expectations'
 
 import { setSystemRole } from './helpers'
 
@@ -32,7 +33,7 @@ test('host-mode Overview panel renders real readiness, version and process role,
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )
@@ -105,7 +106,7 @@ test('host-mode Overview panel denies a demoted session with a live re-check, no
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )
@@ -138,7 +139,7 @@ test('host-mode Overview locale switcher stays on the console host and switches 
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   await expect(productPage).toHaveURL(
     (url) => url.origin === standTarget.origins.product && isProductHome(url)
   )

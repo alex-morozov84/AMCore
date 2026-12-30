@@ -116,6 +116,18 @@ To require a staff session too, check `principalBrowserBinding(principal)?.audie
 from `apps/api/src/core/auth/mfa/mfa-principal-binding.ts` on the original admitted JWT principal.
 A copy loses the binding. Never trust a header or an added property.
 
+When updating, trace every writer and reader of `staffSession` through guards, controllers and services.
+Keep the original principal for the access check. Verify the actor still matches the operation.
+
+- **Staff action on a separate host.** Require the original staff binding, current admission,
+  permission for the operation and the correct organization. Test success, then denial with a copy,
+  a site session, another organization and a revoked grant. Path placement shares the product session.
+  Check permissions and organization there without requiring a staff session.
+- **Personal browser-only action.** Require `principalBrowserBinding(principal)?.audience === 'product'`
+  and ownership. Test the owner, a different user, staff, Console and a copy without evidence.
+  Reject missing evidence on a browser-bound JWT. Its absence cannot identify a direct client.
+  Allow direct JWTs or API keys only on operations whose own rules explicitly admit them.
+
 ### Limit signup and organization creation
 
 In `packages/shared/src/config/product-access.json` set `signup` and `organizationCreation` independently.

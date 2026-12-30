@@ -18,6 +18,7 @@ Read the current selected owner:
   and [product integration](../../../docs/product-admin/integration.md).
 - [Passkey domains](../../../docs/auth/passkeys.md#turn-on-passkeys) when a host change affects passkey sign-in.
 
+Keep the [one-time demo link](../../../docs/operations/local-stands.md#open-a-signed-in-preview-on-this-computer) private and separate from the phone QR.
 For [owner previews](../../../docs/operations/local-stands.md#handoff-a-preview-with-a-phone-qr),
 check all enabled panels on the same stand. Open the requested screen's QR.
 Use the printed host or path and the correct browser session.

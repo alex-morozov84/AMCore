@@ -3,6 +3,10 @@ export const publicSignup = true
 export const selfServiceCreation = true
 export const colleagueCanUseAdmin = true
 
+// Fixture inputs are independent of each other and of the access policies above.
+export const ordinaryAccount = { emailVerified: true }
+export const threeHostAccount = { emailVerified: false }
+
 // A restricted host can provision a current grant here for this test account only.
 // This is separate from the user's roles in the organization under test.
 export function prepareStaffAccess(_email: string): void {

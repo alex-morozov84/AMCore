@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { isProductHome, messages, productPath } from '../shared/product-settings'
+import { ordinaryAccount } from '../support/product-expectations'
 
 import { loginViaUi, signInPreparedAccount, uniqueEmail } from './helpers'
 
@@ -10,7 +11,7 @@ test('active sessions: no revoke control on the current session, can revoke anot
 }) => {
   const email = uniqueEmail('sessions')
 
-  await signInPreparedAccount(page, email, { name: 'E2E Test' })
+  await signInPreparedAccount(page, email, { ...ordinaryAccount, name: 'E2E Test' })
   await expect(page).toHaveURL(isProductHome)
 
   await page.goto(productPath('/settings/sessions'))

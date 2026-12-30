@@ -9,7 +9,7 @@ const outputs = {
   nginxSite: 'docker/nginx/product-admin-site.generated.conf',
 }
 
-function publicRoutePattern(routes) {
+export function publicRoutePattern(routes) {
   const paths = routes.map((segments) =>
     segments
       .map((segment) => {
