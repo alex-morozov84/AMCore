@@ -11,32 +11,7 @@ import {
 import { bypass, withDockerAttempt, withResources } from './resources/scope.mjs'
 import { runCommand } from './resources/command.mjs'
 import { recoverOperation } from './resources/recovery.mjs'
-
-function parseDecision(value) {
-  try {
-    return JSON.parse(value)
-  } catch {
-    return null
-  }
-}
-
-function describeStandBuild(decision, cwd) {
-  const identity = typeof decision?.standBuild === 'string' && parseDecision(decision.standBuild)
-  if (!Array.isArray(identity) || identity.length !== 5) return ''
-  const [worktree, stand, allocation, generation, invocation] = identity
-  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
-  if (
-    typeof worktree !== 'string' ||
-    !worktree.startsWith('/') ||
-    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(worktree) ||
-    typeof stand !== 'string' ||
-    !/^[a-z0-9-]{1,80}$/.test(stand) ||
-    ![allocation, generation, invocation].every((id) => typeof id === 'string' && uuid.test(id))
-  )
-    return ''
-  const location = worktree === cwd ? '' : ` | Stand checkout: ${JSON.stringify(worktree)}`
-  return ` | Stand: ${stand}${location} | Build attempt: ${invocation}`
-}
+import { describe } from './resources/description.mjs'
 
 function checkExit(code) {
   if (code !== 0) throw Object.assign(new Error('Resource command failed'), { exitCode: code })
@@ -51,6 +26,8 @@ async function main() {
     const label = action === 'run' ? (docker ? 'Docker' : 'custom') : args.shift()
     if (args.shift() !== '--' || !args.length || !/^[\w-]{1,60}$/.test(label))
       throw new Error('Use pnpm resources run [--docker] -- COMMAND [ARG...]')
+    if (action === 'run' && docker)
+      console.error('--docker tracks builder work. Omit it for commands using ready images only.')
     const [command, ...argv] = args
     const run = () => runCommand(command, argv)
     if (action === 'nested') return run()
@@ -66,12 +43,15 @@ async function main() {
   const db = await connect()
   try {
     if (action === 'inspect' || action === 'recover') {
-      recoverOperation(db, action, args)
+      await recoverOperation(db, action, args)
       return 0
     }
-    transaction(db, () => prune(db))
+    const current = await transaction(db, () => {
+      prune(db)
+      return rows(db)
+    })
     if (action === 'resolve' && args.length === 3 && args[1] === '--accept-uncertain-docker') {
-      resolveDocker(db, args[0], args[2])
+      await resolveDocker(db, args[0], args[2])
       console.log(
         `Released resource operation ${args[0]} after accepting its uncertain Docker outcome`
       )
@@ -84,21 +64,11 @@ async function main() {
       )
       console.log(`Settings: ${directory}/config.json`)
       let position = 0
-      for (const row of rows(db)) {
+      for (const row of current) {
         const state = row.state === 'waiting' ? `waiting #${++position}` : row.state
         const elapsed = Math.floor((Date.now() - row.time) / 1000)
-        const docker = row.docker ? ' | Docker outcome unconfirmed' : ''
-        const details = parseDecision(row.decision)
-        const decision = row.state === 'recovering' ? null : details
-        const standBuild = row.docker ? describeStandBuild(details, row.cwd) : ''
-        const phase = decision?.phase ? `waiting before ${decision.phase}: ` : ''
-        const lastCheck = decision?.reason
-          ? ` | ${phase}${decision.reason} (last check ${decision.time})`
-          : ''
         const groups = JSON.parse(row.groups).filter((pid) => exists(-pid)).length
-        console.log(
-          `${state} | ${row.id} | ${row.project} | ${row.cwd} | ${row.label} | ${elapsed}s | ${groups} group numbers present${docker}${standBuild}${lastCheck}`
-        )
+        console.log(describe(row, state, ` | ${elapsed}s | ${groups} group numbers present`))
       }
     } else
       throw new Error(

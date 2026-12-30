@@ -25,7 +25,7 @@ for a local stand. For a managed preview, use the
 The first waiting row shows its last check after the first sample. A running
 stand can show that it is waiting before an upcoming phase. Leave its terminal
 open while load settles. Otherwise, check the command's own diagnostics.
-A recovering Docker request needs the recovery steps below. If there is no row,
+A recovering Docker request needs [immediate attention](#recover-after-an-interruption). If there is no row,
 check that you used a connected command and that the queue is enabled.
 
 A stand waiting for admission may have no stand record yet. The queue checks
@@ -37,6 +37,9 @@ changing the shared configuration.
 
 ### Report prolonged waits
 
+- If a command reports `recovering`, identify the operation and notify the
+  responsible operator immediately. For your own failed build, check
+  [standing approval](#use-standing-approval-for-your-own-build) first.
 - After two minutes of waiting, check `pnpm resources`. Tell the owner what
   is holding the slot or what the last load check reported.
 - If the request still waits after five minutes, check the available CPU and
@@ -75,7 +78,9 @@ docker compose up -d --no-build
 ```
 
 Use `pnpm resources run -- <command>` for another finite foreground command.
-Use `--docker` when the command delegates work to a Docker builder. Interactive
+Use `--docker` when the command delegates work to a Docker builder. Omit
+it for checks that only use ready images. A failed check inside that wrapper
+would otherwise leave an unconfirmed Docker operation. Interactive
 programs and commands that detach their own background processes fall outside
 this wrapper's contract.
 
@@ -110,13 +115,19 @@ denied.
 
 ## Recover after an interruption
 
+If SQLite reports a busy database, leave the original command running. The
+queue retries the blocked database step. It can wait up to eight seconds to
+commit a change. It never reruns the payload. If saving the result fails,
+check the operation before doing more work. Never remove the queue database
+to clear a wait. A missing file can look like a first run to other checkouts.
+
 Run `pnpm resources` again. The queue checks the owner and registered process
 groups before it releases the slot.
 
-If you stop a managed local stand or preview during its explicit Docker build,
+If you stop a local managed stand, preview or E2E run during its explicit build,
 the first stop request cancels application startup and waits for that build.
 The slot stays occupied while the build runs. A second signal can force an
-interruption. A deadline still applies where configured.
+interruption. CI and configured deadlines can interrupt the build immediately.
 
 A managed stand records a successful build before it releases the Docker portion
 of its slot. If the process exits between these two steps, use the stand's
@@ -133,6 +144,8 @@ Match the checkout, stand ID and build attempt before acting.
 With only a log, follow [mobile launch diagnosis](local-stands.md#diagnose-a-mobile-launch-failure)
 and investigate the queue separately. Neither stand command below applies.
 With a record, confirm the same stand with `pnpm stand status --id <stand-id> --diagnostics`.
+For an uncertain result, [check the approval conditions](#use-standing-approval-for-your-own-build).
+The following stand commands require their own authority.
 If the same owner exited and left its lease, use `pnpm stand recover --id <stand-id>`.
 With the lease released, use `pnpm stand down --id <stand-id>` only to stop the verified stand.
 After a lost terminal, check whether `.amcore/stands/<stand-id>/lease/owner.json`
@@ -155,12 +168,61 @@ docker buildx history inspect --builder <builder> <build-id>
 Use the result for diagnosis. Missing history and an error or cancellation
 status cannot establish that image publication stopped.
 
-If the outcome remains uncertain, the owner can explicitly accept the risk
-and release the one listed operation. Replace the ID and provide a reason
-of at least 10 characters.
+### Use standing approval for your own build
+
+An owner can delegate the queue decision once across their AMCore checkouts
+and forks. The owner records the scope and accepted risks in the private file
+`~/.amcore/queue-approval.md` outside the repositories. Only the owner can
+grant, narrow or withdraw this permission. Removing the file withdraws it.
+Agents read it. The CLI never treats the file as proof or releases slots on its own.
+
+After your managed stand build fails, check the queue immediately. Only the
+assigned agent who ran the build can use this procedure. A waiting team reports
+the blocker to that agent. It cannot release another team's operation.
+
+1. Check the current owner instruction and the private file. Confirm that the
+   assignment and checkout are covered. Respect any later restriction.
+   The owner must accept residual load, a late local image and admission of
+   any next command under the usual queue rules.
+2. Identify the failure from your original command and logs. Verify the Docker
+   engine, source, generated image names and planned destinations. Allow only your
+   isolated project's local images. Exclude external writes, shared targets,
+   known conflicts, mixed operations and arbitrary `--docker` commands.
+3. Match `pnpm resources` to your project's stand checkout and stand ID.
+   Check only the relevant fields of `.amcore/stands/<stand-id>/manifest.json`
+   there. Never print the file or its secrets. In `pnpm resources inspect <operation-id>`,
+   compare `Stand checkout`, `Stand`, `Stand UUID` and `Stand attempt` with
+   `worktree`, `id`, `uuid` and `attempt` of your original allocation. A saved success
+   follows [normal recovery](#recover-after-an-interruption) within existing
+   authority. For an uncertain result require exactly one `pending` build.
+   Its `operation` must match the queue ID. Match `Build attempt` to that
+   build's `invocation`, not the stand's `attempt`.
+4. Immediately before acting, recheck permission, the same link and
+   `pnpm resources inspect <operation-id>`. Require `recovering`,
+   `Pending Docker attempts: 1`, no active owner and no live groups.
+   Timeouts, missing processes or cancellation alone never justify release.
+5. Record the evidence and both IDs privately. Run the [queue release command](#accept-queue-risk)
+   once with the specific cause and approval basis. No further owner reply is
+   needed. Verify the release message and `pnpm resources`. Record the outcome
+   and notify the owner. If the command fails, check state before any further action.
+
+If any check fails or evidence is missing, keep the protection. Immediately report
+the project, operation ID, cause or missing fact, responsible party and required action.
+Standing approval never covers another build, `recover`, `down`, `purge`,
+`closeout`, `--accept-unresolved-build` or deleting data.
+Never try cleanup to test eligibility. It can remove data before reporting a failure.
+
+### Accept queue risk
+
+The owner can accept an uncertain Docker result for one operation.
+An agent may act only under [verified standing approval](#use-standing-approval-for-your-own-build)
+or explicit approval for that operation. This releases the entire operation.
+The CLI does not verify the build link or require exactly one pending attempt.
+Replace the ID and example reason with the real ID, cause and approval basis.
+Use at least 10 characters. Never put secrets in the reason.
 
 ```sh
-pnpm resources resolve <operation-id> --accept-uncertain-docker "Checked the affected Docker build"
+pnpm resources resolve <operation-id> --accept-uncertain-docker "RUN failed in my isolated local build. Standing owner approval for this checkout."
 ```
 
 This command includes the reason in local history. It checks that the owner
@@ -217,5 +279,9 @@ updated working copy. To check the shared queue, start a heavy command in each
 copy with the default limit. The second appears as waiting.
 
 A fork without the queue code continues to run its commands independently.
+The same owner's [standing approval](#use-standing-approval-for-your-own-build)
+can cover updated forks under that OS account. Preserve the recovery link
+in the fork's agent instructions. Updating code never grants permission to
+a different owner. If the checkout lacks the required checks, keep the slot.
 When a tool reports a newer queue protocol, update that checkout before
 running heavy commands. Keep using the same user directory.

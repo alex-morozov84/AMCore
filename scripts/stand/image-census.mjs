@@ -42,6 +42,23 @@ export function ownedImage(m, image) {
   return image.RepoTags ?? []
 }
 
+// Resolve by tag, not response order. Identical images may have multiple names.
+export async function builtImageIds(m, execute) {
+  const tags = builtServices.map((service) => `${m.project}-${service}:latest`)
+  const images = JSON.parse(await execute(['image', 'inspect', ...tags], { capture: true }))
+  const ids = new Map()
+  if (!Array.isArray(images) || images.length !== tags.length)
+    throw Error('Incomplete built image inspection')
+  for (const image of images) {
+    for (const tag of ownedImage(m, image)) {
+      if (ids.has(tag) && ids.get(tag) !== image.Id) throw Error('Conflicting built image IDs')
+      ids.set(tag, image.Id)
+    }
+  }
+  if (ids.size !== tags.length) throw Error('Missing built image tag')
+  return Object.fromEntries(builtServices.map((s, i) => [s, ids.get(tags[i])]))
+}
+
 // Positive label census of everything this stand built, including dangling and
 // partial generations that `m.images` (the current runtime generation) cannot know.
 export async function imageCensus(m, execute) {

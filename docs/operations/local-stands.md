@@ -70,6 +70,10 @@ If access or mail capture changes, restore compatible settings or use a separate
 When using a separate local HTTPS host, follow the browser trust instructions
 below. For native watch mode, see [API development](../backend/api-build.md#development).
 
+If the selected dataset has an unconfirmed build, `pnpm local` stops before
+switching datasets. Check the [blocked build](local-resources.md#recover-after-an-interruption)
+and the [stand record](#built-images-and-unresolved-builds) separately.
+
 If a local switch is interrupted, run `pnpm local recover`. It releases the
 dispatcher lock after the owning process and its child operations have exited.
 It also clears interrupted startup locks that have no stand record.
@@ -1236,7 +1240,7 @@ them is not adopted: cleanup refuses and preserves it and the images it uses.
 
 ### Built images and unresolved builds
 
-The images a stand builds (`migrate`, `api`, `worker`, `web`) carry the same ownership
+The images a stand builds (`migrate`, `seed`, `api`, `worker`, `web`) carry the same ownership
 labels as its containers, through `build.labels` in the generated override. Purge
 (`down --purge`, `recover --purge`, `down --orphan --purge`, the end of every Docker
 e2e run, and `closeout`) removes only images that pass a physical proof: the stand's
@@ -1255,13 +1259,19 @@ with its last remaining reference, whatever it is, and refuses while a second on
 exists). The ownership proof is repeated before every step, and each name is resolved
 to the proved image ID before it is untagged. Nothing is forced and parent images are
 never pruned. A foreign tag or alias present at the start, or any container in any
-state that uses the image, refuses removal before anything changes. Containers are
+state that uses the image, refuses removal before the first image change. Containers are
 inspected by full ID. If an unrelated container disappears after listing, cleanup
 skips it only after a successful fresh inventory confirms its exact ID is absent.
-Incomplete inspection, permission or transport errors still refuse disposal. A foreign alias
-or a consumer that appears while the removal runs is preserved: it fails the repeated
-proof or makes the engine refuse the final removal, and cleanup reports failure
-(partial: some own names may already be gone). That protection for an alias depends on
+Incomplete inspection, permission or transport errors still refuse disposal.
+For an image mounted as a directory (`type=image`), cleanup checks the original mount source
+at that destination. A tag can move. If Docker cannot establish the exact
+image ID, cleanup reports the container and keeps the images. This can
+prevent image removal for other stands on that engine, including E2E cleanup.
+Ask the container owner to check the mount. Ordinary stop and queue admission
+remain available. Accepting build risk cannot override a removal conflict.
+
+Docker can refuse removal if a new consumer or alias appears during cleanup.
+Some own names may already be gone. An alias check depends on
 the retained anchor: a dangling image has no own name and therefore no anchor, so a
 single foreign alias added to it after the last proof becomes its only reference and is
 deleted together with the image. Docker has no compare-and-delete, so a name rebound,
@@ -1286,8 +1296,9 @@ To stop a foreground stand during its build, press Ctrl-C once. Application
 startup stops and the current build may take minutes to finish. Press Ctrl-C
 again to force interruption. The queue retains the slot if Docker's outcome
 is uncertain. Once Watch is ready, Ctrl-C stops Watch and keeps the stand.
-E2E interruption and configured deadlines can stop the build without waiting
-for its result.
+Local E2E follows the same first-signal rule. CI and configured deadlines
+can interrupt the build immediately. Only a fresh stand with a port conflict
+during container startup retries with a new allocation, up to three starts.
 
 For a detached mobile preview, `pnpm stand down --id <stand-id>` requests the
 same stop. It can wait more than 30 seconds for an active build. Ctrl-C cancels
@@ -1302,7 +1313,11 @@ applies that proof before cleanup. An uncertain error or interruption leaves the
 attempt unresolved. Purge removes what it can prove, reports incomplete cleanup
 and keeps the recovery data. Closeout refuses while an attempt is unresolved.
 A new build is refused while an attempt is unresolved, and a later successful build never hides
-an older one. Resolve it by explicit risk acceptance:
+an older one. [Standing queue approval](local-resources.md#use-standing-approval-for-your-own-build)
+does not authorize cleanup. Never use purge or closeout to probe a failure.
+They can delete volumes before reporting the unresolved attempt. Only with
+separate owner approval to delete the data and accept the late export, use
+one of the commands below.
 
 ```sh
 pnpm stand down --id <stand-id> --purge --accept-unresolved-build "<reason>"
@@ -1319,18 +1334,14 @@ physical absence was verified): acceptance does not prove that no late image exp
 remains. It is a maintainer decision: agents must not pass the flag on their own
 authority. The [queue has a separate recovery decision](local-resources.md#recover-after-an-interruption).
 
-An ordinary removal failure is a different case and is never resolved by accepting
-risk: a foreign tag or alias on a stand image, a foreign container that still uses it,
-or a failed or unverified removal. Purge keeps what it has already removed
-(containers, networks, volumes, proved images), records `cleanup-failed` with the
-reason in the manifest (replacing any earlier state, including `purged`), keeps the
-record and source, and exits non-zero. Remove or resolve the foreign reference (for
-example `docker image rm <alias>` or `docker rm <container>`) and rerun
-`pnpm stand down --id <stand-id> --purge`, or `recover --id <stand-id> --purge` when a
-lease was retained; retries are safe. An unresolved build records `cleanup-incomplete`
-instead, so the two are distinguishable. Every purge entry point (`down`, `recover`,
-orphan purge, the end of an e2e run, the bind-race retry and `closeout`) records its
-latest result the same way.
+A removal failure records `cleanup-failed` and the reason in the manifest.
+It can coexist with a `pending` build. Earlier removals, including volumes,
+are not undone. A failure at the unresolved build check records `cleanup-incomplete`.
+Keep the checkout, source and recovery record. Ask the owner of any foreign
+container or reference to resolve the conflict. Do not remove it yourself.
+Verify the remaining resources and your authority before retrying cleanup.
+Only remove the checkout after successful closeout. Neither a queue release
+nor acceptance of a late export resolves a removal conflict.
 
 A lease covers startup, admission, tests and cleanup. Competing mutation commands
 refuse. Docker E2E runs retain their allocated stand for cleanup when cancellation

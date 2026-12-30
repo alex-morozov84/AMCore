@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -68,13 +69,24 @@ function initialize(db) {
   `)
 }
 
+// An empty IMMEDIATE transaction can still hit BUSY at COMMIT under a reader.
+// Existing queues need only a version check. Recheck under the writer lock on setup.
+function initialized(db) {
+  try {
+    return db.prepare('PRAGMA user_version').get().user_version === 1
+  } catch (error) {
+    if (error.errcode !== 5) throw error
+    return false
+  }
+}
+
 export async function connect() {
   const { DatabaseSync } = await import('node:sqlite')
   let db
   try {
     mkdirSync(directory, { recursive: true, mode: 0o700 })
-    db = new DatabaseSync(join(directory, 'queue.sqlite'), { timeout: 1000 })
-    transaction(db, () => initialize(db))
+    db = new DatabaseSync(join(directory, 'queue.sqlite'), { timeout: 100 })
+    if (!initialized(db)) await transaction(db, () => initialize(db))
     return db
   } catch (error) {
     db?.close()
@@ -84,14 +96,41 @@ export async function connect() {
   }
 }
 
-export function transaction(db, update) {
-  db.exec('BEGIN IMMEDIATE')
+// SQLite leaves a BUSY COMMIT open. Retry that boundary, never the action.
+async function boundary(db, committing, signal, budget) {
+  const sql = committing ? 'COMMIT' : 'BEGIN IMMEDIATE'
+  const start = performance.now()
+  let attempts = 0
+  for (;;) {
+    signal?.throwIfAborted()
+    try {
+      return db.exec(sql)
+    } catch (error) {
+      if (error.errcode !== 5 || db.isTransaction !== committing) throw error
+      if (!attempts++)
+        console.error(
+          `Queue database busy during ${sql}. Waiting for the writer or reader. No command retry.`
+        )
+      if (performance.now() - start > budget)
+        throw new Error(
+          `Queue database still busy during ${sql}. Check the local SQLite users of ${directory}/queue.sqlite and run pnpm resources before retrying.`,
+          { cause: error }
+        )
+      await delay(Math.min(100, attempts * 15), undefined, { signal })
+    }
+  }
+}
+
+export async function transaction(db, update, signal) {
+  await boundary(db, false, signal, signal ? Infinity : 12000)
   try {
+    signal?.throwIfAborted()
     const result = update()
-    db.exec('COMMIT')
+    // A reader can block the waiting client just as easily as the result writer.
+    await boundary(db, true, signal, 8000)
     return result
   } catch (error) {
-    db.exec('ROLLBACK')
+    if (db.isTransaction) db.exec('ROLLBACK')
     throw error
   }
 }
@@ -108,7 +147,7 @@ export function prune(db) {
   for (const row of rows(db)) {
     if (busy(row)) continue
     if (row.docker === 0) discard(db, row.id)
-    else markDockerRecovery(db, row.id)
+    else if (row.state !== 'recovering') markDockerRecovery(db, row.id)
   }
 }
 
@@ -121,7 +160,7 @@ export function active(db, id) {
 export function resolveDocker(db, id, reason) {
   if (typeof id !== 'string' || typeof reason !== 'string' || reason.trim().length < 10)
     throw new Error('Provide an operation ID and a written reason of at least 10 characters')
-  transaction(db, () => {
+  return transaction(db, () => {
     const row = db.prepare("SELECT * FROM operations WHERE id = ? AND state = 'recovering'").get(id)
     if (!row || row.docker < 1 || busy(row))
       throw new Error('Resource operation is not eligible for Docker recovery')

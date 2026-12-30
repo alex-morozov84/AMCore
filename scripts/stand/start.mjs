@@ -6,12 +6,12 @@ import { initializeMarker } from './bootstrap-marker.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { compose, composeArguments, docker, inspect, withDockerEngine } from './docker.mjs'
-import { configuration, builtServices } from './config.mjs'
+import { builtServices, configuration } from './config.mjs'
 import { dataAdmission, cleanup } from './ownership.mjs'
 import { assertBuildsResolved, reconcileBuilds, runBuild } from './build-intent.mjs'
 import { save } from './state.mjs'
 import { pullMigratorBase, pullWithRetry } from './registry-pull.mjs'
-import { ownedImage } from './image-census.mjs'
+import { builtImageIds } from './image-census.mjs'
 import { standCancellationSignal } from './process.mjs'
 
 // The stand purges itself after a failed start, which removes the containers and
@@ -27,11 +27,12 @@ async function reportUnhealthyServices(m, services) {
   }
 }
 
-export async function start(m) {
+export async function start(m, checkLease) {
   const signal = standCancellationSignal()
   const checkLoad = m.watchExpected && m.purpose === 'preview'
   await assertSettings(m)
   await reconcileBuilds(m)
+  assertBuildsResolved(m)
   // A changed source rebuild must not admit previous application image IDs.
   // Preserve only the already-owned volumes, then recreate the local services.
   if (!m.images && m.resources?.container?.length) await cleanup(m, false)
@@ -60,23 +61,21 @@ export async function start(m) {
   m.state = 'infrastructure-ready'
   await save(m)
   if (!m.images) {
-    // Intent is persisted before the build; only a successful return of `compose build`
-    // settles it, and an unresolved earlier attempt blocks starting another.
-    assertBuildsResolved(m)
     if (checkLoad) await waitForResourcePhase('Docker build', signal)
     await withDockerEngine(m, (execute) =>
-      runBuild(m, () =>
-        execute([...composeArguments(m), 'build', ...builtServices], { build: true })
+      runBuild(
+        m,
+        () => execute([...composeArguments(m), 'build', ...builtServices], { build: true }),
+        async (draft) => {
+          // Queue registration may wait for SQLite. Check the lease again before
+          // marking the attempt pending and before recording its result.
+          await checkLease(m, false)
+          await save(draft)
+        }
       )
     )
     signal.throwIfAborted()
-    const images = {}
-    for (const service of builtServices) {
-      const image = await inspect(m, 'image', `${m.project}-${service}`)
-      ownedImage(m, image)
-      images[service] = image.Id
-    }
-    m.images = images
+    m.images = await withDockerEngine(m, (execute) => builtImageIds(m, execute))
     await configuration(m)
     await save(m)
   }

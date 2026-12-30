@@ -148,7 +148,7 @@ test('stand reuse checks the retained policy before waiting and the admitted cop
     const effects = {
       './resources/scope.mjs':"export function registerGroup(){};export const releaseStandStartup=registerGroup; export function withResources(_,run){console.log('queue');globalThis.swap();return run()}",
       './stand/ownership.mjs':"export function cleanup(_,purge){console.log('cleanup',purge)} export function dataAdmission(){globalThis.change()}",
-      './stand/build-intent.mjs':"export function reconcileBuilds(){console.log('reconcile')}",
+      './stand/build-intent.mjs':"export function reconcileBuilds(){console.log('reconcile')} export function assertBuildsResolved(){} export function assertNoPendingBuild(){}",
       './stand/boot.mjs':"export function boot(){throw Error('boot reached')}",
     }
     import {writeFileSync} from 'node:fs'
@@ -214,4 +214,88 @@ test('stand reuse checks the retained policy before waiting and the admitted cop
   await check(/boot reached/, 'queue\ncleanup true')
   m.purpose = 'preview'
   await check(/boot reached/, 'queue\nreconcile')
+})
+
+test('local refuses its own pending build before queuing or stopping a different dataset', () => {
+  const script = `
+    import {registerHooks} from 'node:module'
+    const selected = 'local-'+'a'.repeat(24)
+    const other = 'local-'+'b'.repeat(24)
+    const mocks = {
+      './stand/preview-access.mjs':'export function selection(){} export function confirmSelection(){}',
+      './stand/local-dispatch.mjs':"export const localDispatchId='local-dispatch';export function configuredTarget(){return {id:'"+selected+"', uuid:'same'}} export const isProductStandId=()=>true",
+      './stand/state.mjs':\`
+        export const root=process.cwd(),stateRoot=root
+        export async function lease(){return {token:'test',release(){}}}
+        export async function load(id){
+          const state = process.env.PHASE==='late' && !globalThis.admitted ? 'settled' :
+            process.env.PHASE==='prepared' ? 'prepared' : 'pending'
+          const builds = id==='\${selected}' ? [{state,invocation:'my-build'}] : []
+          return {id, uuid:'same', state:'app-ready',builds}
+        }
+      \`,
+      'node:fs/promises':"export const readdir=async()=>['"+other+"','"+selected+"']",
+      './stand/process.mjs':\`
+        export const children=new Set()
+        export function signalLeader(){}
+        export function setJournal(){}
+        export function run(_,args){console.log(args[1],args[3])}
+      \`,
+      './stand/docker.mjs':"export function engine(){} export function docker(){return ''}",
+      './lib/console-edge.mjs':'export function consoleEdgeFiles(){}',
+      './lib/product-admin-edge.mjs':'export function productAdminEdgeFiles(){}',
+      './resources/scope.mjs':"export function withResources(_,run){console.log('queue');globalThis.admitted=true;return run()}",
+    }
+    registerHooks({ resolve(name,ctx,next) {
+      if(ctx.parentURL?.endsWith('/scripts/local.mjs') && Object.hasOwn(mocks,name))
+        return {url:'data:text/javascript,'+encodeURIComponent(mocks[name]),shortCircuit:true}
+      return next(name,ctx)
+    }})
+    await import('./scripts/local.mjs')
+  `
+  for (const phase of ['early', 'late', 'prepared']) {
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, PHASE: phase },
+    })
+    if (phase === 'prepared') {
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stdout, /down local-b+\nup local-a+/)
+    } else {
+      assert.equal(result.status, 1, result.stderr + result.stdout)
+      assert.match(result.stderr, /my-build.*pnpm resources/)
+      assert.equal(result.stdout.includes('queue'), phase === 'late')
+      assert.doesNotMatch(result.stdout, /(?:down|up) local-/)
+    }
+  }
+})
+
+test('mobile recovery cannot queue its own restart behind an unresolved build', () => {
+  const script = `
+    import { registerHooks } from 'node:module'
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
+    const mocks = {
+      './stand/lease-status.mjs': 'export function recoveryOwner(){} export function missing(){}',
+      './stand/state.mjs': 'export * from "${new URL('./state.mjs', import.meta.url)}";export const load=()=>({mobilePreview:{address:"192.168.1.1"}})',
+      './stand/mobile-preview.mjs': 'export function assertMobileInterface(){} export function startMobilePreview(){}',
+      './stand/preview-access.mjs': 'export const standardFixtures=[];export const selection=async()=>({})',
+      './stand/recovery.mjs': 'export const recover=id=>({id,builds:[{state:"pending",invocation:"still-open"}]})',
+      './resources/scope.mjs': 'export function registerGroup(){} export const releaseStandStartup=registerGroup; export function withResources(){throw Error("restart queued")}',
+    }
+    registerHooks({ resolve(name,ctx,next) {
+      if(ctx.parentURL?.endsWith('/scripts/stand.mjs') && Object.hasOwn(mocks,name))
+        return {url:'data:text/javascript,'+encodeURIComponent(mocks[name]),shortCircuit:true}
+      return next(name,ctx)
+    }})
+    process.argv = [process.execPath, 'stand.mjs', 'recover', '--id', 'mobile']
+    await import('./scripts/stand.mjs')
+  `
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 1, result.stderr)
+  assert.match(result.stderr, /still-open.*pnpm resources/)
+  assert.doesNotMatch(result.stderr, /restart queued/)
 })

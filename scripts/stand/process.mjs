@@ -40,7 +40,7 @@ export const standCancellationSignal = () => cancellation.signal
 export const requestCancellation = () => {
   cancellation.abort(new Error('Stand interrupted'))
 }
-// Monotonic count of signals this process delivered to managed process groups. Unlike the
+// Monotonic count of signal attempts, including denied or partial delivery. Unlike the
 // cancellation flag it is never reset, so a caller can tell whether anything was signalled
 // while it ran (a signalled child that still exits 0 proves nothing about its work).
 let signalCount = 0
@@ -174,6 +174,10 @@ export function run(
       reject(error)
     }
     signal?.addEventListener('abort', cancel, { once: true })
+    let inputError
+    child.stdin?.on('error', (err) => {
+      inputError = err
+    })
     let output = ''
     let error = ''
     child.stdout?.on('data', (chunk) => {
@@ -205,7 +209,8 @@ export function run(
         await cancellation.catch(() => {})
         return
       }
-      if (code === 0) resolve(output)
+      if (code === 0 && inputError) reject(inputError)
+      else if (code === 0) resolve(output)
       else {
         const failure = new Error(
           `${command} failed (${exitSignal ?? code})${capture ? `: ${error.trim()}` : ''}`
@@ -258,8 +263,8 @@ async function stopGroups(targets = children) {
         if (!observeGroup(group) || signalled.get(group) === signal) continue
         // A live member with the recorded birth identity anchors this group.
         try {
-          process.kill(-group.pid, signal)
           signalCount++
+          process.kill(-group.pid, signal)
         } catch (error) {
           if (error.code !== 'ESRCH') throw error
         }
@@ -279,6 +284,6 @@ export function signalLeader(child, signal) {
   if (!leader) return
   if (leader.pgid !== child.pid || leader.started !== child.standLeaderStarted)
     throw new Error('Runner PID identity unproved or reused; cancellation refused')
-  process.kill(child.pid, signal)
   signalCount++
+  process.kill(child.pid, signal)
 }

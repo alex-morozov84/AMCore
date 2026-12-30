@@ -1,5 +1,6 @@
 import { withResources } from './resources/scope.mjs'
 import { isDeepStrictEqual } from 'node:util'
+import { assertNoPendingBuild } from './stand/build-intent.mjs'
 import { selection, confirmSelection } from './stand/preview-access.mjs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -118,6 +119,7 @@ async function main(selected, expected) {
         throw new Error('Local dataset changed while waiting')
       id = target.id
       const current = stands.find((m) => m.id === id)
+      assertNoPendingBuild(current)
       await confirmSelection(request, selected, current)
     }
     if (
@@ -158,7 +160,11 @@ async function launch() {
   if (action !== 'up') return main()
   const selected = await selection(request)
   const target = await dispatch.configuredTarget(selected)
-  if (target.uuid) await confirmSelection(request, selected, await load(target.id))
+  if (target.uuid) {
+    const current = await load(target.id)
+    assertNoPendingBuild(current)
+    await confirmSelection(request, selected, current)
+  }
   return withResources('local-up', () => main(selected, target))
 }
 launch().catch((error) => {

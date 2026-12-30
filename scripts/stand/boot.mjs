@@ -11,23 +11,23 @@ function adoptAllocation(target, source) {
   Object.assign(target, source)
 }
 
-export async function boot(m, fresh, steps = defaults) {
+export async function boot(m, fresh, options) {
+  const steps = { ...defaults, ...options }
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      await steps.start(m)
+      await steps.start(m, steps.checkLease)
       return
     } catch (error) {
       if (
         standCancellationSignal().aborted ||
         unresolvedBuilds(m).length ||
         !fresh ||
-        !/port is already allocated|address already in use|Bind for .* failed/i.test(
-          error.stderr ?? ''
-        ) ||
+        !error.bindingPorts ||
+        !/port is already allocated|address already in use/i.test(error.stderr ?? '') ||
         attempt === 2
       )
         throw error
-      const { sourceHash: hash, watchExpected, mobilePreview } = m
+      const { sourceHash: hash, watchExpected, mobilePreview, login } = m
       const adopt = (allocation) => {
         adoptAllocation(m, allocation)
         m.watchExpected = watchExpected
@@ -40,7 +40,7 @@ export async function boot(m, fresh, steps = defaults) {
       standCancellationSignal().throwIfAborted()
       const { id, purpose, topology, mocked, mobileNames } = m
       const { fixtureProfile, settingsPolicy, productStand } = m
-      const stand = { id, purpose, topology, mocked, mobileNames, onAllocated: adopt }
+      const stand = { id, purpose, topology, mocked, mobileNames, login, onAllocated: adopt }
       const next = await steps.create({ ...stand, fixtureProfile, settingsPolicy, productStand })
       if (hash !== next.sourceHash)
         throw new Error('Source changed during bind recovery; start a fresh review iteration')

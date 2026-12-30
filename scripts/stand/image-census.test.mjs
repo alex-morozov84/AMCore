@@ -1,7 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { labels, builtServices } from './config.mjs'
-import { disposeImages, imageCensus, ownedImage, worktreeImages } from './image-census.mjs'
+import {
+  builtImageIds,
+  disposeImages,
+  imageCensus,
+  ownedImage,
+  worktreeImages,
+} from './image-census.mjs'
 
 const m = {
   uuid: '11111111-1111-4111-8111-111111111111',
@@ -27,6 +33,26 @@ function image(n, service = 'api', patch = {}) {
     ...patch,
   }
 }
+
+test('one inspection proves every built name, including a shared api and worker ID', async () => {
+  const items = builtServices.map((s, i) => image(i, s))
+  const [a, w] = ['api', 'worker'].map((s) => builtServices.indexOf(s))
+  items[a].RepoTags.push(...items[w].RepoTags)
+  const read = () => builtImageIds(m, async () => JSON.stringify(items.toReversed()))
+  await assert.rejects(read, /Conflicting/)
+  items[w] = items[a]
+  const ids = await read()
+  assert.deepEqual(
+    builtServices.map((s) => ids[s]),
+    items.map((item) => item.Id)
+  )
+  items[a].RepoTags.pop()
+  await assert.rejects(read, /Missing/)
+  items[a].RepoTags.push('other:latest')
+  await assert.rejects(read, /Foreign/)
+  items.pop()
+  await assert.rejects(read, /Incomplete/)
+})
 
 const dockerError = (stderr) => Object.assign(new Error(`docker failed: ${stderr}`), { stderr })
 
@@ -361,6 +387,48 @@ test('a foreign alias, a foreign sole tag or any referencing container refuses b
     assert.equal(used.state.images.length, 1)
     assert.ok(!used.state.calls.some((call) => call.startsWith('image rm')))
   }
+})
+
+test('image mounts require a matching target and a provably different ID before any removal', async () => {
+  const id = 'a'.repeat(64)
+  const mount = { Type: 'image', Source: '/engine/path', Destination: '/app', Name: 'old:tag' }
+  const spec = { Type: 'image', Source: 'old:tag', Target: '/app' }
+  const foreign = { ...spec, Source: hex(9) }
+  const source = { ...spec, Source: hex(1) }
+  const inspect = (Mounts, configured) => ({
+    Id: id,
+    Image: hex(7),
+    Mounts,
+    HostConfig: { Mounts: configured },
+  })
+  const other = { ...mount, Destination: '/other' }
+  const otherSpec = { ...foreign, Target: '/other' }
+  for (const container of [
+    inspect([{ ...mount, Name: hex(1) }], [source]),
+    inspect([mount], [foreign]),
+    inspect([mount], [spec]), // the old tag can now name a different image
+    inspect([mount, other], [spec, otherSpec]),
+    inspect([mount], [otherSpec]),
+    inspect([mount], [foreign, foreign]),
+    inspect([mount, mount], [foreign, otherSpec]),
+    inspect([mount], [{ ...foreign, Type: 'bind' }]),
+    inspect([mount], [{ ...spec, Source: 'old@' + hex(9) }]),
+    inspect([{ ...mount, Name: hex(1) }], [foreign]),
+    inspect([mount], []),
+    inspect([], [source]),
+  ]) {
+    const docker = fakeDocker({
+      images: [image(1, 'api', { RepoTags: [] }), image(2, 'web')],
+      containers: [container],
+    })
+    await assert.rejects(() => disposeImages(m, docker.execute, noSave), new RegExp(id))
+    assert.ok(!docker.state.calls.some((call) => call.startsWith('image rm')))
+  }
+  const safe = fakeDocker({
+    images: [image(1)],
+    containers: [inspect([{ ...mount, Name: hex(9) }], [foreign])],
+  })
+  assert.equal((await disposeImages(m, safe.execute, noSave)).length, 1)
 })
 
 test('an engine conflict is a refusal, while an already-gone image is idempotent success', async () => {

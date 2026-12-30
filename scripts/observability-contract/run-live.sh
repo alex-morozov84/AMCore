@@ -28,7 +28,10 @@ trap cleanup EXIT
 echo "run-live.sh: booting project ${COMPOSE_PROJECT_NAME}" >&2
 node scripts/resources.mjs task --docker observability-build -- \
   docker compose -f docker-compose.yml -f docker/testing/observability-live.yml \
-  --profile local-infra --profile monitoring up -d --build \
+  --profile local-infra --profile monitoring build migrate api worker
+node scripts/resources.mjs task observability-start -- \
+  docker compose -f docker-compose.yml -f docker/testing/observability-live.yml \
+  --profile local-infra --profile monitoring up -d --no-build \
   postgres redis migrate api worker prometheus alertmanager grafana
 
 live_checks_failed=0
