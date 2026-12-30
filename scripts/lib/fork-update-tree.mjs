@@ -68,6 +68,12 @@ export function snapshot(ref, role) {
 export function compareAccess([base, product, release, result], report) {
   for (const { access } of [base, product, release, result])
     if (access !== undefined) assert(!accessProblems(access).length, `Invalid ${accessPath}`)
+  if (['access', 'staff'].some((key) => !product[key] && release[key] && result[key])) {
+    report(
+      1,
+      'Compare signup, organizationCreation and staff admission with pre-update product rules. See docs/operations/updating-a-fork.md#check-for-losses-during-an-update'
+    )
+  }
   for (const key of ['signup', 'organizationCreation']) {
     if (product.access?.[key].mode === 'closed' && result.access?.[key].mode === 'configurable')
       report(2, `Lost closed ${key} in ${accessPath}`)

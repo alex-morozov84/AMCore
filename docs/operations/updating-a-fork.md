@@ -221,9 +221,22 @@ confirm Actions enablement and Dependabot state during the first actual run.
 
 In your first assessment, [check the active agent instructions](../amcore.md#when-updating). Even when integration is blocked, offer a missing connection separately and explain which products it would affect. Compare capabilities and verify team choices again after the merge and any regeneration.
 
-1. Start on clean, current product `main`. Verify remotes, CLI default and the target tag/SHA.
-   Read root `CHANGELOG.md` and all intervening upstream release instructions, including mandatory intermediate steps.
-   Record the starting product commit and a rollback/data plan before changing source.
+1. Verify remotes, CLI default and the product PR target (`origin/main` here).
+   Read `CHANGELOG.md` and all intervening release notes. Follow mandatory intermediate steps.
+   Check `git status` and `git status --porcelain --untracked-files=all`. Require no operation in progress and an empty second result.
+   Set `UPDATE_BRANCH` to your assigned integration branch, never `main` (for example `UPDATE_BRANCH=update/amcore-example`).
+   Start on product `main` for a new branch or on the exact branch already assigned to this update.
+   Check `git branch --show-current`. Stop on any other branch or a detached HEAD.
+
+   ```sh
+   git fetch origin main && P=$(git rev-parse --verify FETCH_HEAD) &&
+   test "$(git rev-parse HEAD)" = "$P"
+   ```
+
+   Save `P` before fetching tags. Record it for a new task or require the existing task base to match it.
+   On any mismatch stop and reconcile with the team. Never reset existing work.
+   Record the rollback and data plan before changing source.
+
 2. Fetch upstream tags with the namespaced refspec above. Copy the target tag and full commit SHA from the published release notes. Replace both placeholders below. The example checks the commit SHA before creating the update branch.
 
    ```sh
@@ -233,16 +246,22 @@ In your first assessment, [check the active agent instructions](../amcore.md#whe
    { test "$actual_sha" = "$TARGET_SHA" ||
      { echo 'Target tag does not match the release commit SHA.' >&2; false; }; } &&
    git show "refs/tags/amcore/$TARGET_TAG:CHANGELOG.md" &&
-   P=$(git rev-parse HEAD) && U=$actual_sha &&
+   U=$actual_sha &&
+   git show "$U:docs/operations/updating-a-fork.md" &&
+   git show "$U:.agents/skills/amcore-fork-update/SKILL.md" &&
    git merge-base --all "$P" "$U"
    ```
 
+   Follow the verified release instructions before merging. Read referenced files at the same SHA.
+   Keep the product’s approval rules. Review incoming code before running it.
    Require full history (`git rev-parse --is-shallow-repository` must print `false`) and exactly one common ancestor. If it equals `U`, stop here.
-   Never use `--allow-unrelated-histories`. Use an unused branch name below.
+   Never use `--allow-unrelated-histories`. Only from `main`, create the assigned branch with `git switch -c "$UPDATE_BRANCH" "$P"`. Reuse an existing assigned branch on `P`.
    For releases shipping `scripts/check-fork-update.mjs`, [prepare the comparison](#check-for-losses-during-an-update) before merging.
 
    ```sh
-   git switch -c update/amcore-example &&
+   test -n "$UPDATE_BRANCH" && test "$UPDATE_BRANCH" != main &&
+   test "$(git branch --show-current)" = "$UPDATE_BRANCH" &&
+   test "$(git rev-parse HEAD)" = "$P" &&
    git merge --no-ff --no-commit "$U"
    ```
 
@@ -274,11 +293,12 @@ In your first assessment, [check the active agent instructions](../amcore.md#whe
    Inspect the index and working tree, fix the cause, and repeat this step after the affected checks pass.
    If hooks rewrite files and the commit succeeds, those edits are already in the commit; the staged diff can be empty.
    If the tree differs before or after commit, repeat affected checks and any [local comparison](#check-for-losses-during-an-update) before pushing.
-   Then push the explicit branch and open the PR in the **product**:
+   Recheck the product target against `P` and the current branch against `UPDATE_BRANCH`.
+   Stop if either changed. With approval, push that branch and open the PR in the **product**:
 
    ```sh
-   git push -u origin update/amcore-example
-   gh pr create -R OWNER/PRODUCT --base main --head update/amcore-example
+   git push -u origin "$UPDATE_BRANCH"
+   gh pr create -R OWNER/PRODUCT --base main --head "$UPDATE_BRANCH"
    ```
 
    Check the resulting PR URL and base repository before review. Require checks on the reviewed head.
@@ -333,6 +353,8 @@ Use a private directory outside the checkout with space for two installs. Worktr
 Review scripts, dependencies and settings before execution. Keep lists and logs private. Use a shell without CI variables, live secrets or database access.
 
 1. **Before merging**, save both sets of changes and the original browser list.
+   From P, record who can sign up, create organizations and enter staff administration.
+   Cite the product rules, exceptions and examples of allowed and denied requests, even for custom code.
    Use each copy’s pinned tools. Check the original copy A before and after listing. Require HEAD `P` and empty `git -C "$A" status --porcelain`.
 
    ```sh
@@ -346,7 +368,7 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    ```
 
    If the old collector or settings are incompatible, agree a supported transition with the owner. Never substitute an empty list.
-   Continue with `git switch` and [merge the release](#update-to-a-selected-release). Compare unique conflict paths with both sets, including clean overlaps and new files in customized areas.
+   In G on your assigned branch, [merge the release](#update-to-a-selected-release). Compare unique conflict paths with both sets, including clean overlaps and new files in customized areas.
 
 2. **After resolution**, review the tool against `U` and stage the intended merge. Install normally in `G` with hooks enabled.
    Create C once. Restoring overwrites files. Confirm A and C in the list and check for other work first. Never restore in `G`.
@@ -379,7 +401,13 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    It also compares access with P independently of the merged tests. Losing a closed mode, a required file
    or a customized staff file by restoring the base or release version is a violation (2).
    Other edits to the staff file need review (1). Invalid inputs give 3. The highest code wins.
-   Check the actual grant query, its dependencies and the three expected modes against the owner's rules.
+   If P lacks either access file that U introduces and R retains, expect one extra `Review` (1).
+   It flags missing history even if you accepted all defaults. Once both files exist in P, this reminder ends.
+   Compare all three decisions with your record from P, including the grant query and its dependencies.
+   [Trace session evidence](../product-admin/placement-and-sessions.md#choose-staff-admission) through callers.
+   Test valid requests, exact refusals without side effects and approved exceptions.
+   On a disposable copy, change each restriction in turn. Require the matching test to fail and pass after restoration.
+   Check assertions and helpers even when case IDs match. A retained ID proves neither execution nor equivalent coverage.
    File comparison cannot prove equivalent behavior. Exercise both admission and denial after revocation.
    Exit 3 means the comparison failed. Repair the input or environment. Exit 2 requires correcting a violation.
    Stop on startup errors. Exit 1 with `Review` findings requires review. Accept only justified changes under team rules. Record the decision, owner, reason, behavior check, result and lost coverage in the product PR.
@@ -534,6 +562,11 @@ Until that proof exists, stop and use restore/manual expert reconciliation. No a
   It brings in no source content: an omitted security fix remains omitted. It is never a conflict shortcut.
 - For an urgent cherry-pick/manual port, inspect dependencies and migration prerequisites, record the source SHA, and test the adapted fix.
   This is partial adoption, may add future conflicts, and does not claim the entire release is integrated.
+
+A failed, missing or skipped required check blocks acceptance. Save the first failure.
+Within existing authority, diagnose it, correct your integration and repeat affected checks after the fix.
+Continue independent safe checks. Never retry blindly or waive required CI. Ask the owner about unresolved gaps,
+changed requirements, data risks, migration failures, uncertain outcomes of dangerous actions or missing authority.
 
 Agents stop on unrelated history, moved/unverified tags, wrong PR target, ambiguous security/data conflicts,
 unknown rollback, missing checks or unavailable entitlements. Do not bulk-select a side or invent a repair.

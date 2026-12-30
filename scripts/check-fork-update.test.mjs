@@ -23,7 +23,7 @@ writeFileSync(file, JSON.stringify({
 }), {flag:'wx'})
 `
 
-function setup(t) {
+function setup(t, { introduceAccess = false } = {}) {
   const temp = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'fork-check-')))
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }))
   const [g, a, c] = ['product', 'base', 'candidate'].map((name) => join(temp, name))
@@ -49,7 +49,7 @@ function setup(t) {
   put(`${config}/locales.json`, '{"version":1,"enabled":["en"],"default":"en"}')
   const consolePath = `${config}/admin-console.json`
   const placement = (alias, mode = 'path') => JSON.stringify({ version: 1, alias, mode })
-  put(consolePath, placement('admin'))
+  put(consolePath, placement('admin', introduceAccess ? 'disabled' : 'path'))
   put(`${config}/product-admin.json`, placement('manage'))
   for (const file of ['pnpm-workspace.yaml', 'packages/shared/src/constants/locales.ts'])
     fs.cpSync(file, join(g, file))
@@ -57,6 +57,11 @@ function setup(t) {
   run('branch', 'product')
   const directory = 'apps/web/src/app/[locale]/(product-admin)'
   put(`${directory}/manage/page.tsx`, 'incoming')
+  if (introduceAccess) {
+    const path = `${config}/product-access.json`
+    put(path, fs.readFileSync(path))
+    put('apps/api/src/product/staff-admission.ts', 'export const mode = "authenticated"')
+  }
   put(consolePath, placement('admin', 'disabled'))
   for (const name of [
     'check-fork-update',
@@ -81,7 +86,7 @@ function setup(t) {
   const release = commit()
   run('switch', '--quiet', 'product')
   put('PROJECT_CONTEXT.md', '- **Mode:** `downstream-product`')
-  put(`${config}/product-admin.json`, placement('desk'))
+  if (!introduceAccess) put(`${config}/product-admin.json`, placement('desk'))
   put('package.json', '{"dependencies":{"library":"1"}}')
   put('scripts/product-admin-e2e-plan.mjs', fs.readFileSync('scripts/product-admin-e2e-plan.mjs'))
   const product = commit()
@@ -135,4 +140,15 @@ test('bind fresh collections to a resolved merge and its exact two-parent commit
   put('package.json', '{}')
   commit()
   assert.equal(check(project()).status, 3)
+})
+
+test('review access on a conflict-free first merge even when all release defaults survive', (t) => {
+  const { run, project, check } = setup(t, { introduceAccess: true })
+  assert.equal(run('ls-files', '-u'), '')
+  const tree = run('write-tree')
+  assert.equal(project(), tree)
+  const result = check(tree)
+  assert.equal(result.status, 1, result.stderr)
+  assert.match(result.stderr, /Review .*signup.*organizationCreation.*staff/)
+  assert.equal(result.stderr.match(/Review /g)?.length, 1)
 })
