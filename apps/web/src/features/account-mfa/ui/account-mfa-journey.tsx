@@ -11,6 +11,7 @@ import { PageTitle } from '@/shared/ui/page-title'
 import { Skeleton } from '@/shared/ui/skeleton'
 
 import type { AccountMfaController } from '../model/account-mfa-controller'
+import { loginPublication } from '../model/browser-adapter'
 import { useAccountMfa } from '../model/use-account-mfa'
 
 import { MfaActionButton, MfaActionLink, MfaActions } from './actions'
@@ -61,13 +62,9 @@ export function AccountMfaJourney({
       completion.current()
       return
     }
-    if (!['login', 'initial_setup'].includes(view.purpose)) return
-    if (view.state === 'ready') void controller.command({ action: 'settle_login' })
-    if (
-      view.state === 'completed' &&
-      view.publication === 'confirmed' &&
-      navigated.current !== view.flowBinding
-    ) {
+    const action = loginPublication(view)
+    if (action === 'settle_login') void controller.command({ action })
+    if (action === 'confirmed' && navigated.current !== view.flowBinding) {
       navigated.current = view.flowBinding
       completion.current()
     }

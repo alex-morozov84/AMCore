@@ -3,15 +3,10 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import {
-  frontendAuthPath,
-  type MfaBrowserResult,
-  type MfaBrowserView,
-  productAdminReturnPath,
-} from '@amcore/shared'
+import { frontendAuthPath, type MfaBrowserResult, productAdminReturnPath } from '@amcore/shared'
 import { useQueryClient } from '@tanstack/react-query'
 
-import { AccountMfaController, AccountMfaJourney } from '@/features/account-mfa'
+import { AccountMfaController, AccountMfaJourney, browserMfaAdapter } from '@/features/account-mfa'
 import { captureLogoutSession, useRequestedLogout } from '@/features/auth-logout'
 import { apiClient } from '@/shared/api/http-client'
 import { useRouteProgressRouter } from '@/shared/lib/route-progress/use-route-progress-router'
@@ -75,16 +70,7 @@ function AccountSecurityInstance({
     () =>
       new AccountMfaController({
         recoveryScope: `${placement.apiBase}:flow:${requestedFlow}`,
-        inspect: (operationId, flowBinding) =>
-          apiClient.get<MfaBrowserView>(
-            `${placement.apiBase}${operationId ? `?operationId=${encodeURIComponent(operationId)}` : ''}`,
-            {
-              headers: {
-                'x-amcore-mfa-flow': flowBinding ?? requestedFlow,
-              },
-            }
-          ),
-        command: (command) => apiClient.post<MfaBrowserResult>(placement.apiBase, command),
+        ...browserMfaAdapter(placement.apiBase, requestedFlow),
         resolveStart: (operationId, purpose) =>
           apiClient.post<MfaBrowserResult>(`${placement.apiBase}/settings-start/status`, {
             action: 'status',

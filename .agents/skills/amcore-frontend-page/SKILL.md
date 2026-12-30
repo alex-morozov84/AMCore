@@ -41,6 +41,7 @@ Reuse existing controls and semantic tokens. Keep the route, FSD slice
 and data ownership in place for appearance-only changes. Preserve import
 boundaries and use public entry points when adding imports. A label-only edit
 uses [focused verification](../../../docs/frontend/testing.md), as does an isolated shared primitive. For portal and panel previews, verify the requested role and open the exact screen QR. Follow the [handoff guide](../../../docs/operations/local-stands.md#handoff-a-preview-with-a-phone-qr).
+Keep the [one-time demo link](../../../docs/operations/local-stands.md#open-a-signed-in-preview-on-this-computer) private and separate from the phone QR.
 
 Use [component organization](../../../docs/frontend/architecture-and-conventions.md#component-organization)
 before extracting a component. Justify it by independent behavior, state or

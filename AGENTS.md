@@ -4,6 +4,7 @@ When entering a product, read [this checkout’s AMCore instructions](docs/amcor
 
 [Agent development, owner previews and Playwright](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews.
 [Choose a profile](docs/operations/local-stands.md#choose-a-profile) before preparing accounts. Keep closed product actions closed.
+For an eligible protected demo screen, send a [one-time computer link](docs/operations/local-stands.md#open-a-signed-in-preview-on-this-computer) separately from the phone QR. Use the ordinary URL and manual login for product profiles, MFA simulations and unsupported stands.
 For owner previews, verify the portal and each enabled panel on one managed
 stand. Prepare computer and phone links and QR codes for all enabled screens
 under review. Keep credentials beside the QR and operator codes separate. Open the phone QR in the owner's computer

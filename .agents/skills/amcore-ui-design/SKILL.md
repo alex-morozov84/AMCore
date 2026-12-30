@@ -30,4 +30,5 @@ unresolved product choices in the normal plan agreement.
 Apply the checklist to the running journey and screenshots. Use the
 [preview procedure](../../../docs/contributing/team-workflow.md#prepare-the-owner-preview)
 for scope, independent passes and handoff in the included team process.
+Keep the [one-time demo link](../../../docs/operations/local-stands.md#open-a-signed-in-preview-on-this-computer) private and separate from the phone QR.
 Put findings and evidence of the corrected result in the existing task record.

@@ -811,6 +811,77 @@ Chrome or Safari. Check Wi-Fi, name resolution and the exact address before
 changing certificate trust. If the browser works but the icon fails, capture
 the address and error so the agent can diagnose the installed app.
 
+### Open a signed-in preview on this computer
+
+Use this for trusted demo data on the computer running a managed preview.
+Keep Watch running. Wait for verification, including all enabled panels on
+Wi-Fi. Use the ordinary URL to test sign-in itself, for a public page, or
+for product profiles, mocks and the account MFA simulation.
+
+On desktop, automatic sign-in requires a dedicated local port. An older
+stand created without it keeps its data and manual sign-in across restarts.
+To use the link on a supported setup, create a **new ID** with independent
+demo data. Keep the old ID for reviews that need its existing data.
+Desktop HTTPS supports automatic sign-in only on macOS. On other systems
+keep HTTPS and sign in manually. A new ID cannot change that restriction.
+Desktop HTTP can use a local link. A managed Wi-Fi preview uses its existing
+HTTPS address and only accepts automatic sign-in from the stand computer.
+
+1. Check the target in a clean browser context with the intended demo role.
+   Close that context. In another terminal in the same checkout, issue **one**
+   link for the requested screen. IDs belong to their checkout.
+   For example, on a Russian-enabled stand
+   named `review` with a prepared demo operator, run
+
+   ```bash
+   pnpm stand link --id review --area console --path '/users?sortBy=lastLoginAt&sortOrder=desc' --locale ru
+   ```
+
+   Choose the area and a protected page relative to it. Omit the locale
+   and panel alias from the path. The stand resolves the host and prefix.
+
+   | Area                | Example path         | Required account                              |
+   | ------------------- | -------------------- | --------------------------------------------- |
+   | `product` (default) | `/settings/sessions` | Demo user                                     |
+   | `staff`             | `/organizations`     | Demo user with organization ADMIN access      |
+   | `console`           | `/users`             | Enabled Console with demo SUPER_ADMIN and MFA |
+
+   The locale defaults to the stand's base locale. Use existing protected
+   pages with plain path segments (ASCII letters, digits, underscores or
+   hyphens). Use the page's actual filters. Omit secrets and redirects.
+   New pages in these protected route groups need no separate link registry.
+
+2. Send the complete link and printed expiry privately to the owner.
+   Do not open their copy, record it in logs or put it in a QR.
+   For [phone handoff](#handoff-a-preview-with-a-phone-qr), use the ordinary
+   screen URL and manual login even on the same Wi-Fi.
+3. The owner opens the link in a normal tab on the stand computer.
+   The first local redemption spends it, even on a session conflict.
+   Each new link replaces the previous one for that stand. An unused link
+   lasts up to 24 hours within the same Watch run and stand generation.
+   For overnight review, leave the stand running and its address unchanged.
+4. Check the signed-in account after an interruption. If another account
+   is active, save any drafts and sign out before requesting a fresh link. Tabs on the same
+   site share a session. Use separate stands for simultaneous roles.
+   Ordinary Watch edits keep the session. After logout or session expiry,
+   sign in normally or request a new link. If issuance fails, check Watch,
+   the selected page, profile and role before trying again. After an address
+   change, verify the restarted preview and issue a new link. When finished,
+   stop foreground Watch with Ctrl+C if applicable. Run `pnpm stand down --id review`
+   and verify with `pnpm stand status --id review`.
+
+The temporary page uses normal sign-in. Its scripts can see the demo
+password and, for operator sign-in, a current MFA code. Trust the browser,
+extensions and preview code. The code could also authorize another operation
+while valid, including on another device with the other required proofs.
+Never extract or share the automatic sign-in code, browser data or network
+captures. For an authorized manual operator sign-in, supply a fresh code
+separately when the form asks. A request for debugging data is insufficient.
+The operator gets full SUPER_ADMIN rights. Recent MFA can
+already satisfy a role change for up to ten minutes. Later **prompts** still require manual
+confirmation. Use the [manual operator flow](#operator-sign-in-on-a-preview)
+when checking these prompts.
+
 ### Handoff a preview with a phone QR
 
 When the process calls for an owner preview or the owner requests one, check

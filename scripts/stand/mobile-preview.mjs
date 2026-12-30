@@ -1,3 +1,4 @@
+import { loginHandler } from './login-server.mjs'
 import { createSecureContext } from 'node:tls'
 import { previewOrigins } from './preview-addresses.mjs'
 import { run } from './process.mjs'
@@ -165,7 +166,7 @@ export function mobileAnnouncementArgs(origin, address) {
   return ['-P', origin.hostname, '_https._tcp', 'local', origin.port, origin.hostname, address]
 }
 
-export function createMobileEdge(sites, origin, apiOrigin, target) {
+export function createMobileEdge(sites, origin, apiOrigin, target, grant) {
   const edge = createServer(
     {
       SNICallback(name, done) {
@@ -178,6 +179,7 @@ export function createMobileEdge(sites, origin, apiOrigin, target) {
       const site = sites.get(req.socket.servername)
       if (!site || req.headersDistinct.host?.length !== 1 || req.headersDistinct.origin?.length > 1)
         return res.writeHead(421).end()
+      if (grant && req.url === '/stand-grant') return void grant(req, res)
       const storage = req.url.split('?', 1)[0] === '/api/v1/storage/public'
       if (storage && site.url.origin !== origin.origin) return res.writeHead(404).end()
       relayRequest(site.url, apiOrigin, target, site.allowed, req, res, site.login)
@@ -231,7 +233,13 @@ export async function startMobilePreview(stand, address) {
       login: await consoleLoginForPreview(stand, key),
     })
   }
-  const { edge, sockets } = createMobileEdge(sites, origin, apiOrigin, target)
+  const { edge, sockets } = createMobileEdge(
+    sites,
+    origin,
+    apiOrigin,
+    target,
+    stand.login && loginHandler(stand)
+  )
   const cancellation = new globalThis.AbortController()
   const announcements = []
   const close = async () => {
