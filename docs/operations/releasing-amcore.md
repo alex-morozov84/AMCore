@@ -43,6 +43,9 @@ Write `$D/draft.md` in English. Start with `# AMCore vX.Y.Z · What the develope
 then a blank line and the body. Omit the automated footer. Read the actual diff, CHANGELOG and
 changed guides. Link to `https://github.com/alex-morozov84/AMCore/blob/vX.Y.Z/...` and verify paths
 and headings locally. The first screen should explain value, affected users and urgent actions.
+For every release, including fixes, tell fork owners to read the target guide and save their
+original access decisions and browser list **before merging**. Link to the release tag’s
+`docs/operations/updating-a-fork.md#update-to-a-selected-release`. Check this in the rendered preview.
 
 - For a feature release, show one to three realistic tasks with a result and constraints.
   Include compatibility, steps before merging or building, migrations, verification and rollback limits.
