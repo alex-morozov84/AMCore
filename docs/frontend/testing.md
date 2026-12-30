@@ -207,13 +207,25 @@ Special fixture profiles keep their own expectations.
    cancellation and lost-reply journeys in each served language. When closed,
    use an admitted actor with a valid session binding. Check 403
    `ORGANIZATION_CREATION_DISABLED` and unchanged organizations, operation
-   results and memberships. Use prepared organizations to test selection.
+   results and memberships. Set `closedCreationHasMembership` up front. With
+   false, expect an empty list. With true, prepare one organization, verify its loaded
+   overview and check its link in `?view=list`. Require the disabled message
+   and no create button on the list in both cases. Match the bootstrap actor
+   to the login ID and test email. Before and after the POST, require no rows
+   for the new slug or operation ID and the same exact membership IDs and
+   organization IDs for that actor. Use prepared organizations to test selection.
 3. Set `colleagueCanUseAdmin` in `product-expectations.ts`. It applies to the
    second ADMIN in `product-admin-adoption.spec.ts`. On a restricted host implement
    `prepareStaffAccess` for test accounts. `ensureAdministrationSession` already
    calls it before host login. Do not prepare the same grant twice.
-   Keep the grant independent of the membership under test. Clean up owned data
-   on failure too. Never grant access just to get past a denial.
+   For an already prepared, admitted ADMIN, pass `existing = { userId, organizationId }` to
+   `ensureAdministrationSession(context, email, existing)`.
+   Path mode keeps the site session. On a separate host, the helper passes
+   the pair to `prepareStaffAccess(email, existing)`. Keep calls without a pair
+   working. Verify the email, both IDs and ADMIN grant before writing. Reject
+   mismatches without creating a fallback organization. Reuse an identical
+   active grant without writing. ADMIN alone need not grant staff access.
+   Clean up owned data on failure too. Never grant access just to get past a denial.
    If the second ADMIN lacks panel access, check that this ADMIN's panel login
    returns 403 before removal and leaves no staff session. Issue the key through
    the API as that ADMIN with the `read:Organization` scope. Use the issued
@@ -221,6 +233,15 @@ Special fixture profiles keep their own expectations.
    colleague through the UI. Repeat the same GET with the same key and expect 401.
    Keep UI issuance by an admitted ADMIN creating their own key in
    `own-api-keys.spec.ts`.
+
+In `organization-roles.spec.ts`, count deletion POSTs from before the dialog.
+Require one for the created role after confirmation, with status 200. Only
+accept a list GET started after that response for the same organization and
+page. Expect 200 and an empty custom list. On a list 429, require
+`RATE_LIMIT_EXCEEDED`, a positive `Retry-After`, a read error and no empty
+state. Wait for Retry to become available. One click may recheck the session
+and access, then must fetch the list once with 200 and show the empty state.
+Fail on another 429, a failed access check or any replay of the deletion.
 
 After each successful one-time disclosure, reload and find the created row
 for the expected organization. Check that the secret

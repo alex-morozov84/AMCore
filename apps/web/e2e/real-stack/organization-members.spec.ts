@@ -46,7 +46,10 @@ test('members: real BFF, complete draft, Enter filtering, self-warning, responsi
   const org = prepareAdminOrganization(login.user.id, 'Member roles browser proof')
   const failures: string[] = []
   page.on('pageerror', (error) => failures.push(error.name))
-  await ensureAdministrationSession(context, email)
+  await ensureAdministrationSession(context, email, {
+    userId: login.user.id,
+    organizationId: org.id,
+  })
   for (const locale of SERVED_LOCALES) {
     const t = JSON.parse(
       readFileSync(join(target.snapshot, `apps/web/messages/${locale}.json`), 'utf8')

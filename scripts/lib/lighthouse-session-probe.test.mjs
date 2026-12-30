@@ -352,9 +352,9 @@ test('audit preparation and browser checks honor each page across panel placemen
     export function assertMeasuredPage() {}
     export function watchMeasuredPage() {}
     export const calls=[], TEST_PASSWORD='fixture'
-    export const preparePasswordAccount = email => email.startsWith('audit-other-') ? 'other-subject' : 'fixture-subject'
+    export const preparePasswordAccount = email => calls[0]==='invalid' ? 'bad' : email.startsWith('audit-other-') ? 'other-subject' : 'fixture-subject'
     export function prepareAdminOrganization(id) {calls.push(['member',id]);return {id:'org'}}
-    export const prepareStaffAccess = email => { if(calls[0]==='deny')throw Error('denied');calls.push(['grant',email]) }
+    export const prepareStaffAccess = (email, existing) => { if(calls[0]==='deny')throw Error('denied');calls.push(['grant',email,existing]) }
     export const setSystemRole = (email,role) => calls.push([role,email])
     export const loginViaUi = (_,email,options) => calls.push(['login',email,options])
   `)
@@ -400,8 +400,11 @@ test('audit preparation and browser checks honor each page across panel placemen
       await prepare(login)
       assert.deepEqual(calls, [])
       const staff = productAdminHost ? 'staff' : 'product'
-      const expectedLogin = (email) => [
-        ...(productAdminHost ? [['grant', email]] : []),
+      calls.push('invalid')
+      await assert.rejects(prepare(members), /fixture-subject-unproved/)
+      assert.deepEqual(calls.splice(0), ['invalid'])
+      const expectedLogin = (email, existing) => [
+        ...(productAdminHost ? [['grant', email, existing]] : []),
         origins[staff],
         ['login', email, undefined],
       ]
@@ -413,7 +416,10 @@ test('audit preparation and browser checks honor each page across panel placemen
       const result = await prepare(members)
       const { email, otherSubject } = result.fixture
       assert.equal(otherSubject, 'other-subject')
-      assert.deepEqual(calls.splice(0), [['member', subject], ...expectedLogin(email)])
+      assert.deepEqual(calls.splice(0), [
+        ['member', subject],
+        ...expectedLogin(email, { userId: subject, organizationId: 'org' }),
+      ])
       assert.equal(sessionAudience({ ...members, scope: 'product' }, result.fixture), 'product')
       await checkLogout(restoreAcceptance, dir, members, result, staff)
 

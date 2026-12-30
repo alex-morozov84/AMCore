@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { DEFAULT_LOCALE } from '@amcore/shared'
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, type Request, test } from '@playwright/test'
 
 import { expectNoAxeViolations } from '../shared/axe'
 import { activeTarget } from '../support/managed-target.mjs'
@@ -16,6 +16,20 @@ import {
   uniqueEmail,
 } from './helpers'
 import { organizationUi } from './organization-context.helpers'
+
+// An enabled button can still receive a hover or pointerdown before the click.
+async function clickAndMark(button: Locator, mark: string) {
+  await button.evaluate((element, name) => {
+    element.addEventListener('click', () => performance.mark(name), { capture: true, once: true })
+  }, mark)
+  await button.click()
+}
+
+function startedAfterClick({ url, mark }: { url: string; mark: string }) {
+  const click = performance.getEntriesByName(mark, 'mark')[0]
+  const request = performance.getEntriesByName(url, 'resource').at(-1)
+  return Boolean(click && request && request.startTime >= click.startTime)
+}
 
 // Real BFF, real API, real browser: the ready roles list and role page end to end. Uses only the
 // active managed test stand and an account created by this test.
@@ -42,10 +56,14 @@ test('roles: create, edit, protect an unsaved draft, confirm full control and de
     if (request.headers()['authorization']) authorization.push(request.url())
   })
 
-  await ensureAdministrationSession(context, email)
+  await ensureAdministrationSession(context, email, {
+    userId: login.user.id,
+    organizationId: org.id,
+  })
 
   // List: built-in roles apart, an empty table with its own message.
-  await page.goto(organizationUi(DEFAULT_LOCALE).url(`/${org.id}/roles`))
+  const rolesUrl = organizationUi(DEFAULT_LOCALE).url(`/${org.id}/roles`)
+  await page.goto(rolesUrl)
   await expect(page.getByRole('region', { name: t.builtinTitle })).toBeVisible()
   await expect(page.getByText(t.customEmpty)).toBeVisible()
   await expectNoAxeViolations(page)
@@ -53,12 +71,17 @@ test('roles: create, edit, protect an unsaved draft, confirm full control and de
   // Create -> 201 -> the role page opens.
   await page.getByRole('button', { name: t.create }).click()
   await page.getByLabel(t.nameLabel).fill('Browser role')
+  const collection =
+    new URL(rolesUrl).origin + `/api/product-access/organizations/${org.id}/role-definitions`
   const created = page.waitForResponse(
-    (r) => r.request().method() === 'POST' && r.url().endsWith('/role-definitions')
+    (r) => r.request().method() === 'POST' && r.url() === collection
   )
   await page.getByRole('button', { name: t.createSubmit }).click()
-  expect((await created).status()).toBe(201)
-  await expect(page).toHaveURL(/\/roles\/[A-Za-z0-9_-]+$/)
+  const creation = await created
+  expect(creation.status()).toBe(201)
+  const roleId: string = (await creation.json()).data.role.id
+  expect(roleId).toBeTruthy()
+  await expect(page).toHaveURL(rolesUrl + '/' + roleId)
   await expect(page.getByRole('heading', { name: t.capabilitiesTitle })).toBeVisible()
   const group = (name: RegExp) => page.getByRole('group', { name })
   const level = (name: RegExp, label: string) => group(name).getByRole('checkbox', { name: label })
@@ -101,15 +124,72 @@ test('roles: create, edit, protect an unsaved draft, confirm full control and de
   await expect(page.getByText(t.saved)).toBeVisible()
 
   // Delete the empty role through the real transport; then the list is empty again.
+  const deletion = `${collection}/${roleId}/deletion`
+  const roleWrites: Request[] = []
+  const reads: Request[] = []
+  let committed = false
+  page.on('response', (r) => {
+    if (r.request().method() === 'POST' && r.url() === deletion && r.status() === 200)
+      committed = true
+  })
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url())
+    if (request.method() !== 'GET' && pathname.includes('/role-definitions'))
+      roleWrites.push(request)
+    if (committed && request.method() === 'GET' && pathname.endsWith('/role-definitions'))
+      reads.push(request)
+  })
+  const readList = async (index: number) => {
+    await expect.poll(() => reads.length).toBe(index + 1)
+    const request = reads[index]!
+    const url = new URL(request.url())
+    expect(url.origin + url.pathname).toBe(collection)
+    const query = url.searchParams
+    expect(query.get('limit')).toBe('20')
+    expect(query.get('page')).toBe('1')
+    expect(query.get('search')).toBe('')
+    const response = await request.response()
+    if (!response) throw new Error('Role list request failed')
+    return response
+  }
   await page.getByRole('button', { name: t.delete }).click()
   const dialog = page.getByRole('dialog', { name: t.deleteTitle })
+  await expect(dialog).toBeVisible()
+  expect(roleWrites.length).toBe(0)
   const deleted = page.waitForResponse(
-    (r) => r.request().method() === 'POST' && r.url().endsWith('/deletion')
+    (r) => r.request().method() === 'POST' && r.url() === deletion
   )
-  await dialog.getByRole('button', { name: t.deleteConfirm }).click()
-  expect((await deleted).status()).toBe(200)
-  await expect(page).toHaveURL(/\/roles$/)
-  await expect(page.getByText(t.customEmpty)).toBeVisible()
+  await clickAndMark(dialog.getByRole('button', { name: t.deleteConfirm }), 'confirm-role-deletion')
+  const removed = await deleted
+  expect(removed.status()).toBe(200)
+  expect(removed.request() === roleWrites[0]).toBe(true)
+  await expect(page).toHaveURL(rolesUrl)
+  const empty = page.getByText(t.customEmpty)
+  let list = await readList(0)
+  const limited = list.status() === 429
+  if (limited) {
+    expect((await list.json()).errorCode).toBe('RATE_LIMIT_EXCEEDED')
+    expect(list.headers()['retry-after']).toMatch(/^[1-9]\d*$/)
+    await expect(page.getByText(t.readUnavailable, { exact: true })).toBeVisible()
+    await expect(empty).toHaveCount(0)
+    const retry = page.getByRole('button', { name: t.retry, exact: true })
+    await expect(retry).toBeEnabled()
+    expect(reads.length).toBe(1)
+    await clickAndMark(retry, 'retry-role-list')
+    list = await readList(1)
+  }
+  expect(list.status()).toBe(200)
+  await expect(page.getByRole('region', { name: t.builtinTitle })).toBeVisible()
+  await expect(empty).toBeVisible()
+  expect(
+    await page.evaluate(startedAfterClick, { url: deletion, mark: 'confirm-role-deletion' })
+  ).toBe(true)
+  if (limited)
+    expect(
+      await page.evaluate(startedAfterClick, { url: list.url(), mark: 'retry-role-list' })
+    ).toBe(true)
+  expect(reads.length).toBe(limited ? 2 : 1)
+  expect(roleWrites.length).toBe(1)
 
   expect(failures).toEqual([])
   expect(authorization).toEqual([])
