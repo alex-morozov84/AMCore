@@ -14,6 +14,8 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- Agents can send a [one-time sign-in link](docs/operations/local-stands.md#open-a-signed-in-preview-on-this-computer) for a protected demo screen on the preview computer. Phone sign-in stays manual.
+
 - AMCore maintainers can [prepare and verify source releases](docs/operations/releasing-amcore.md) with a local helper.
 
 - Deployment owners can [assign the first platform administrator](docs/auth/rbac.md#assign-the-first-platform-administrator) locally or in Docker with one audited command.
