@@ -12,6 +12,7 @@ import {
   uniqueEmail,
 } from '../real-stack/helpers'
 import { guardedExec, guardedSql } from '../support/managed-target.mjs'
+import { ordinaryAccount } from '../support/product-expectations'
 
 import { ageSessionLastAuthAt, setSystemRole } from './helpers'
 
@@ -29,10 +30,10 @@ test('host session helper preserves current UA on actual vault rotation; Session
     ignoreHTTPSErrors: true,
   })
   const productPage = await product.newPage()
-  await signInPreparedAccount(productPage, email)
+  await signInPreparedAccount(productPage, email, ordinaryAccount)
   await expect(productPage).toHaveURL(isProductHome)
   await product.clearCookies()
-  await signInPreparedAccount(productPage, target)
+  await signInPreparedAccount(productPage, target, ordinaryAccount)
   await expect(productPage).toHaveURL(isProductHome)
   setSystemRole(email, 'SUPER_ADMIN')
   const admin = await browser.newContext({

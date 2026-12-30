@@ -28,9 +28,10 @@ export async function signInPreparedAccount(
     'name' | 'emailVerified'
   > = {}
 ) {
-  await preparePasswordAccount(email, TEST_PASSWORD, options)
-  await loginViaUi(page, email)
+  const userId = await preparePasswordAccount(email, TEST_PASSWORD, options)
+  expect(await loginViaUi(page, email)).toBe(200)
   await page.waitForURL(isProductHome)
+  return userId
 }
 
 /**
@@ -79,7 +80,7 @@ export async function loginViaUi(
     pageLocale?: CatalogueLocale
     surface?: 'console'
   } = {}
-): Promise<void> {
+): Promise<number> {
   const path = productPath('/login', options.pageLocale)
   const labels = messagesForLocale(options.pageLocale ?? DEFAULT_LOCALE)
   await page.goto(options.origin ? new URL(path, options.origin).href : path)
@@ -107,6 +108,7 @@ export async function loginViaUi(
   const status = (await response).status()
   if (options.mfa === 'required') expect(status).toBe(202)
   if (status === 202 && options.mfa !== 'manual') await completeMfaSignIn(page, email)
+  return status
 }
 
 /** The source mode selects the admitted origin; missing staff transport is never a site fallback. */

@@ -4,6 +4,7 @@ import { loginViaUi, signInPreparedAccount, uniqueEmail } from '../real-stack/he
 import { isProductHome, productPath } from '../shared/product-settings'
 import { storageSettingJourney } from '../shared/storage-setting-journey'
 import { activeTarget } from '../support/managed-target.mjs'
+import { ordinaryAccount } from '../support/product-expectations'
 
 import { setSystemRole } from './helpers'
 
@@ -20,7 +21,7 @@ test('Overview Edit/Cancel/Save and operator reset in HTTPS host topology', asyn
   })
   try {
     const page = await product.newPage()
-    await signInPreparedAccount(page, email)
+    await signInPreparedAccount(page, email, ordinaryAccount)
     await expect(page).toHaveURL(isProductHome)
     setSystemRole(email, 'SUPER_ADMIN')
     const operator = await console.newPage()
