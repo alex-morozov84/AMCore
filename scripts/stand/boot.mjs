@@ -29,7 +29,7 @@ export async function boot(m, fresh, options) {
         attempt === 2
       )
         throw error
-      const { sourceHash: hash, watchExpected, mobilePreview } = m
+      const { sourceHash: hash, watchExpected, mobilePreview, login } = m
       const adopt = (allocation) => {
         adoptAllocation(m, allocation)
         m.watchExpected = watchExpected
@@ -42,7 +42,7 @@ export async function boot(m, fresh, options) {
       standCancellationSignal().throwIfAborted()
       const { id, purpose, topology, mocked, mobileNames } = m
       const { fixtureProfile, settingsPolicy, productStand } = m
-      const stand = { id, purpose, topology, mocked, mobileNames, onAllocated: adopt }
+      const stand = { id, purpose, topology, mocked, mobileNames, login, onAllocated: adopt }
       const next = await steps.create({ ...stand, fixtureProfile, settingsPolicy, productStand })
       if (hash !== next.sourceHash)
         throw new Error('Source changed during bind recovery; start a fresh review iteration')

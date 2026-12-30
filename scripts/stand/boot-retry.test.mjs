@@ -72,6 +72,24 @@ test('late bind failure after the build purges the old identity and rebuilds, tr
   assert.equal(m.builds, undefined, 'old build history stays with the purged identity')
 })
 
+test('bind retry keeps the login choice without reusing the old port', async () => {
+  for (const login of [true, false]) {
+    const m = { ...stand(), purpose: 'preview', login, ports: { login: 31001 } }
+    await boot(m, true, {
+      start: async (current) => {
+        if (current.uuid === 'old-uuid') throw bindFailure()
+        assert.equal(current.login, login)
+        assert.equal(current.ports, undefined)
+      },
+      cleanup: async () => {},
+      create: async (request) => {
+        assert.equal(request.login, login)
+        return { uuid: 'new-uuid', sourceHash: 'same-hash', login: request.login }
+      },
+    })
+  }
+})
+
 test('mobile bind retry keeps the active owner on the replacement allocation', async () => {
   const mobilePreview = { token: 'current-owner', address: '192.168.1.59', ready: false }
   const options = {
@@ -97,6 +115,7 @@ test('mobile bind retry keeps the active owner on the replacement allocation', a
         purpose: 'preview',
         topology: 'path',
         mocked: undefined,
+        login: undefined,
         ...options,
       })
       const replacement = { ...stand(), ...options, uuid: 'new-uuid', purpose: 'preview' }
