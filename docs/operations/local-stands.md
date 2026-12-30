@@ -626,7 +626,9 @@ From `apps/api`, return to the repository root with `cd ../..`. Use the first
 reported cause before retrying.
 
 - Missing API dependencies or a missing or mismatched installed lock file:
-  run `pnpm install --frozen-lockfile`. Check again before rebuilding.
+  run `pnpm install --frozen-lockfile` for missing dependencies. Then check with
+  `node scripts/api-e2e-ci.mjs --check-install`. If a frozen install left a mismatch,
+  [review the lockfile](fork-update-checks.md) before another install.
 - Missing or changed generated files, changed preparation inputs (including
   schema changes), or a missing, invalid or incomplete preparation receipt:
   run only `node scripts/api-e2e-ci.mjs --prepare`. Keep the receipt intact.

@@ -1,10 +1,10 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+const args = process.argv.slice(2).filter((arg) => arg !== '--')
 async function execute() {
   const { root } = await import('./api-e2e/paths.mjs')
   const { prepare, preflight } = await import('./api-e2e/prepare.mjs')
-  const args = process.argv.slice(2).filter((arg) => arg !== '--')
   if (!args.length) args.push('--all')
   if (args[0] === '--prepare' && args.length === 1) prepare()
   else {
@@ -45,13 +45,12 @@ async function execute() {
   }
 }
 try {
-  if (process.argv.slice(2).some((arg) => /^--plan=[1-3]$/.test(arg))) await execute()
-  else if (
-    process.argv
-      .slice(2)
-      .filter((arg) => arg !== '--')
-      .join() === '--prepare'
-  ) {
+  if (args.includes('--check-install')) {
+    if (args.length !== 1) throw new Error('Use --check-install alone')
+    const { checkInstall } = await import('./api-e2e/prepare.mjs')
+    checkInstall()
+  } else if (args.some((arg) => /^--plan=[1-3]$/.test(arg))) await execute()
+  else if (args.length === 1 && args[0] === '--prepare') {
     const { runEntry } = await import('./resources/command.mjs')
     await runEntry('api-e2e-prepare', execute)
   } else {

@@ -274,6 +274,7 @@ In your first assessment, [check the active agent instructions](../amcore.md#whe
    A path taken whole from one parent is not selected, so a merge can select nothing.
    Combined edits, automatic or manual, can be selected and rewritten. A passing hook does not replace full validation.
 4. Install dependencies from the merged lockfile before running checks or committing.
+   [Check the installation](fork-update-checks.md) immediately. Bind each focused API result to the tested tree.
    If you prepared a comparison, [check the resolved merge](#check-for-losses-during-an-update) before building.
    Run the target release's checks plus product tests and affected deployment/data checks.
    If the update adds queue support, [verify the shared queue](local-resources.md#update-a-fork).
@@ -370,7 +371,7 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    If the old collector or settings are incompatible, agree a supported transition with the owner. Never substitute an empty list.
    In G on your assigned branch, [merge the release](#update-to-a-selected-release). Compare unique conflict paths with both sets, including clean overlaps and new files in customized areas.
 
-2. **After resolution**, review the tool against `U` and stage the intended merge. Install normally in `G` with hooks enabled.
+2. **After resolution**, review the tool against `U` and stage the intended merge. In `G` keep hooks enabled. Run `pnpm install --frozen-lockfile` and then `node scripts/api-e2e-ci.mjs --check-install`.
    Create C once. Restoring overwrites files. Confirm A and C in the list and check for other work first. Never restore in `G`.
 
    ```sh
@@ -381,7 +382,7 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
      git -C "$C" restore --source="$R" --staged --worktree -- .
    test "$A" != "$G" && test "$(git -C "$A" rev-parse --show-toplevel)" = "$A" &&
      git -C "$A" restore --source="$R" --staged --worktree -- packages/shared/src/config/locales.json packages/shared/src/config/admin-console.json packages/shared/src/config/product-admin.json
-   (cd "$C" && pnpm install --frozen-lockfile --ignore-scripts && pnpm --filter @amcore/shared build)
+   (cd "$C" && pnpm install --frozen-lockfile --ignore-scripts && node scripts/api-e2e-ci.mjs --check-install && pnpm --filter @amcore/shared build)
    ```
 
    Only if settings changed in A, rebuild shared there and run `node "$C/scripts/collect-browser-cases.mjs" "$D/projected.json" --pr-base` in A with a fresh output name.
@@ -531,6 +532,7 @@ A PR checkout must have both merge parents. A missing baseline on an existing br
 When CI credits a verified PR, the [main summary links to that PR's result](ci-security.md#ci-after-delivery).
 It does not detect two newly added migrations creating the same object or prove that SQL is safe.
 
+Use [the two-history example](fork-update-checks.md#rehearse-both-histories) for a worked upgrade.
 Before rollout, use owned disposable databases and a verified backup/restore procedure:
 
 1. Upgrade a seeded database representing the old product, including its product migrations.

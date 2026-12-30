@@ -53,6 +53,7 @@ Source or build-config changes can invalidate preparation; prepare again when ne
 Use separate absolute `API_E2E_OUTPUT` directories when retaining multiple focused
 reports. `pnpm --filter api` runs from `apps/api`, so relative output paths start
 there rather than at the repository root.
+During a merge, [bind the report to the staged tree](fork-update-checks.md#keep-a-focused-api-result).
 See [local isolation](local-stands.md) and [CI gates](ci-security.md#current-gates).
 
 ## Frontend
