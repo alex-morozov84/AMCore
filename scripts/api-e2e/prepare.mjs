@@ -21,7 +21,7 @@ export function prepare() {
   mkdirSync(resolve(root, '.amcore'), { recursive: true })
   writeFileSync(receipt, JSON.stringify({ hash: inputHash(), outputs: outputHash() }))
 }
-export function preflight() {
+export function checkInstall() {
   if (process.versions.node.split('.')[0] !== '24')
     throw new Error('API E2E supervision requires verified Node24')
   if (/max-old-space|forceExit|require|import/.test(process.env.NODE_OPTIONS || '')) {
@@ -37,6 +37,9 @@ export function preflight() {
   if (wanted !== installed && !wanted.endsWith(`\n---\n${installed}`))
     installationRequired('Installed dependencies do not match pnpm-lock.yaml')
   resolveDependency('express')
+}
+export function preflight() {
+  checkInstall()
   for (const file of ['apps/api/src/generated/prisma/client.ts', 'packages/shared/dist/index.js']) {
     if (!statSync(resolve(root, file), { throwIfNoEntry: false })?.isFile())
       stale(`Missing generated file ${file}`)
