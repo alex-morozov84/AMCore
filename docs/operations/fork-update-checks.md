@@ -16,7 +16,14 @@ Keep the [comparison directories and Git IDs](updating-a-fork.md#check-for-losse
 
 ## Keep a focused API result
 
-During a pending merge HEAD still names P. The API input hash excludes some tracked files.
+Keep the original P and U. During a pending merge HEAD still names P.
+If a hook fails, fix the cause and refresh the staged tree R before retrying.
+After a successful commit require a clean checkout and exactly `P U` from `git show -s --format=%P HEAD`.
+Compare `git rev-parse 'HEAD^{tree}'` with the saved R. If equal, keep the evidence for that tree.
+If different, save the old result, review `git diff "$R" HEAD` and set `R=$(git rev-parse 'HEAD^{tree}')`.
+[Refresh the comparison copies](updating-a-fork.md#check-for-losses-during-an-update) and repeat the comparison and affected checks.
+For each affected API suite use the same block below with the new R and a fresh directory.
+The API input hash alone excludes some tracked files.
 After the comparison, from G run `node scripts/api-e2e-ci.mjs --prepare` with Docker available for the test.
 In the same shell use this block once per suite. Replace the example path relative to apps/api.
 Use a private absolute D outside the checkout. Stop if the shell block fails. Work alone in this copy. The boundary checks cannot detect a change reverted during execution.
@@ -30,7 +37,7 @@ printf '%s\n' "$out"
 node --input-type=module - "$P" "$U" "$R" test/schema-drift.e2e-spec.ts <<'JS'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { hash } from 'node:crypto'
 import { preflight } from './scripts/api-e2e/prepare.mjs'
 import { executionHash } from './scripts/api-e2e/paths.mjs'
@@ -43,8 +50,14 @@ const save = (file,value) => writeFileSync(dir+'/'+file,JSON.stringify(value),{f
 const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim()
 const cmd = ['scripts/api-e2e-ci.mjs','--runTestsByPath','apps/api/'+path]
 function snapshot() {
-  assert.equal(git('rev-parse','HEAD'),P)
-  assert.equal(readFileSync(git('rev-parse','--git-path','MERGE_HEAD'),'utf8').trim(),U)
+  const head = git('rev-parse','HEAD')
+  const marker = git('rev-parse','--git-path','MERGE_HEAD')
+  if (existsSync(marker)) {
+    assert.equal(head,P)
+    assert.equal(readFileSync(marker,'utf8').trim(),U)
+  } else {
+    assert.equal(git('show','-s','--format=%P %T',head),[P,U,R].join(' '))
+  }
   assert.equal(git('write-tree'),R)
   git('diff','--quiet')
   assert.equal(git('ls-files','--others','-z','--exclude-standard'),'')
@@ -52,7 +65,7 @@ function snapshot() {
     '--exclude=/apps/api/src/generated/prisma/','--exclude=/packages/shared/dist/',
     '--','scripts','apps/api/src','apps/api/test','apps/api/prisma','packages/shared'),'')
   preflight()
-  return {P,U,R,cmd,inputs:executionHash(),receipt:readFileSync('.amcore/api-e2e-prepared.json','utf8')}
+  return {P,U,R,head,cmd,inputs:executionHash(),receipt:readFileSync('.amcore/api-e2e-prepared.json','utf8')}
 }
 const before = snapshot()
 save('before',before)
@@ -65,7 +78,7 @@ assert.equal(status,0)
 const plan = JSON.parse(read('plan.json'))
 const raw = read('focused/report.json'), report = JSON.parse(raw)
 for (const x of [plan,report])
-  assert.deepEqual([x.sha,x.inputs,x.run,x.runAttempt],[P,before.inputs,'local','1'])
+  assert.deepEqual([x.sha,x.inputs,x.run,x.runAttempt],[before.head,before.inputs,'local','1'])
 assert.deepEqual(plan.shards,[{id:'focused',paths:[path]}])
 assert.deepEqual([report.shard,report.paths,report.success,report.attempts.length],['focused',[path],true,1])
 const [a] = report.attempts
@@ -84,8 +97,9 @@ Require exit 0 and a new `verified` file. Keep the whole directory private, incl
 Check the recorded exit first. Missing evidence, a failed cleanup or a changed input invalidates the run.
 Compare the SHA-256 of `focused/report.json` with digest and the attempt’s run and id with the saved record.
 Keep that record separately with the reviewed R. Local plan run numbers alone cannot distinguish attempts.
-Never borrow an earlier result. After commit require parents P then U and tree R.
-For hook edits or later commits, record the new SHA and tree and repeat affected checks. Keep full CI.
+Never borrow an earlier result. The plan and report must name the HEAD tested, including the merge commit on a rerun.
+The block rejects later descendants. For those, record the new SHA and tree separately and
+[run affected suites](adding-tests.md#backend-e2e) with fresh output. Keep full CI.
 
 ## Rehearse both histories
 
