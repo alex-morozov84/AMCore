@@ -53,6 +53,8 @@ After merging and regenerating instructions, verify team choices and report chan
 1. Prepare the clone as above. Then follow
    [Update to a selected release](../../../docs/operations/updating-a-fork.md#update-to-a-selected-release)
    step by step. Read every intervening release note first.
+   Before merging, read the guide and this skill at the verified target commit.
+   Keep the product’s team rules. Verify the assigned branch and record the three access decisions from the original product.
    Start the [local comparison](../../../docs/operations/updating-a-fork.md#check-for-losses-during-an-update) before merging when the release provides it. Check clean paths too.
    Verify [product access](../../../docs/product-admin/placement-and-sessions.md#set-product-access) against the original requirements even if the implementation and expected modes agree.
    [Compare product registrations](../../../docs/operations/updating-a-fork.md#preserve-product-registrations) with the pre-update commit even after a clean merge.
@@ -69,6 +71,11 @@ After merging and regenerating instructions, verify team choices and report chan
 For a failed step, a partial security fix or an accidental squash, use
 [Abort, recover, or take a partial fix](../../../docs/operations/updating-a-fork.md#abort-recover-or-take-a-partial-fix).
 
+A failed required check blocks acceptance. Keep the first failure and follow the
+[recovery rules](../../../docs/operations/updating-a-fork.md#abort-recover-or-take-a-partial-fix).
+Within your authority, fix an established integration error, repeat affected checks
+and continue safe independent work. Respect stricter team escalation rules.
+
 ## Stop and ask the owner
 
 Stop, keep the current state and report when any of these happens:
@@ -77,7 +84,8 @@ Stop, keep the current state and report when any of these happens:
 - a remote, the CLI default repository or the PR base points to the wrong repository;
 - a conflict touches security, permissions, identity or data and the right side is unclear;
 - a migration fails, Prisma reports drift, or a tool proposes a reset;
-- a required check is missing, skipped or red, or a GitHub feature is unavailable;
+- a required check is missing, skipped or remains unresolved, or a GitHub feature is unavailable;
+- requirements must change, authority is missing or a dangerous action has an unknown outcome;
 - the rollback plan or the data backup is unknown.
 
 Do not use squash, rebase, `--allow-unrelated-histories`, a forced tag update,

@@ -13,13 +13,21 @@ test('access restrictions survive an update even if the product tests were also 
   const base = { staff: 'old', access: { signup: open, organizationCreation: open } }
   const upstream = { ...base, staff: 'new' }
   const product = { staff: 'own', access: { signup: closed, organizationCreation: closed } }
-  function levels(result, previous = product) {
+  function levels(result, previous = product, ancestor = base, release = upstream) {
     const reports = []
-    compareAccess([base, previous, upstream, result], (level) => reports.push(level))
+    compareAccess([ancestor, previous, release, result], (level) => reports.push(level))
     return reports
   }
   assert.deepEqual(levels(product), [])
-  assert.deepEqual(levels(upstream, {}), [])
+  assert.deepEqual(levels(upstream, {}), [1])
+  assert.deepEqual(levels(upstream, {}, {}), [1])
+  assert.deepEqual(levels(product, {}, {}), [1])
+  assert.deepEqual(levels({}, {}, {}, {}), [])
+  assert.deepEqual(levels({}, {}, {}), [2, 2])
+  assert.deepEqual(levels(product, { staff: product.staff }), [1])
+  assert.deepEqual(levels(product, { access: product.access }), [1])
+  assert.deepEqual(levels(product, { staff: 'custom' }), [1, 1])
+  assert.deepEqual(levels(upstream, { access: product.access }).sort(), [1, 2, 2])
   assert.deepEqual(levels(upstream, base), [1])
   assert.deepEqual(levels({ ...product, staff: 'adapted' }), [1])
   for (const { staff } of [base, upstream]) assert.deepEqual(levels({ ...product, staff }), [2])
