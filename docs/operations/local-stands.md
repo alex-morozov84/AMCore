@@ -70,6 +70,10 @@ If access or mail capture changes, restore compatible settings or use a separate
 When using a separate local HTTPS host, follow the browser trust instructions
 below. For native watch mode, see [API development](../backend/api-build.md#development).
 
+If the selected dataset has an unconfirmed build, `pnpm local` stops before
+switching datasets. Check the [blocked build](local-resources.md#recover-after-an-interruption)
+and the [stand record](#built-images-and-unresolved-builds) separately.
+
 If a local switch is interrupted, run `pnpm local recover`. It releases the
 dispatcher lock after the owning process and its child operations have exited.
 It also clears interrupted startup locks that have no stand record.

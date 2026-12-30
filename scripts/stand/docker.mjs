@@ -58,19 +58,24 @@ export function compose(m, args, options = {}) {
   const seed = action === 'run' && rest.at(-1) === 'seed'
   const prefix = [...composeArguments(m), ...(seed ? ['-f', '-'] : [])]
   if (seed && !m.images?.seed) throw new Error('Seed requires a verified local image')
+  const command = [...prefix, action, ...(action === 'up' ? ['--no-build'] : []), ...rest]
+  if (action === 'up' && rest.includes('-d'))
+    return withDockerEngine(m, (execute) =>
+      execute(command, options).catch((error) => {
+        error.bindingPorts = true
+        throw error
+      })
+    )
   return docker(
     m,
-    [...prefix, action, ...(action === 'up' ? ['--no-build'] : []), ...rest],
+    command,
     seed
       ? {
           ...options,
           input: 'services:\n  seed:\n    build: !reset null\n    pull_policy: never\n',
         }
       : options
-  ).catch((error) => {
-    if (action === 'up' && rest.includes('-d')) error.bindingPorts = true
-    throw error
-  })
+  )
 }
 export async function inspect(m, kind, id) {
   return JSON.parse(await docker(m, [kind, 'inspect', id], { capture: true }))[0]

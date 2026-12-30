@@ -84,10 +84,13 @@ async function reportWait(db, tx, label, state, reason, first) {
     })
 }
 
-async function waitForSlot(db, id, label) {
+async function waitForSlot(db, id, label, signal) {
   const gate = createPressureGate()
   const cancellation = new globalThis.AbortController()
-  const tx = (update) => transaction(db, update, cancellation.signal)
+  const abort = signal
+    ? globalThis.AbortSignal.any([signal, cancellation.signal])
+    : cancellation.signal
+  const tx = (update) => transaction(db, update, abort)
   let interrupted,
     lastReason,
     nextNotice = 0
@@ -102,7 +105,7 @@ async function waitForSlot(db, id, label) {
       if (!state.enabled) return false
       let reason = state.position === 1 ? 'waiting for a slot' : 'queued'
       if (canCheck(state)) {
-        const pressure = await gate.check(cancellation.signal)
+        const pressure = await gate.check(abort)
         if (interrupted) break
         const checkedAt = performance.now()
         const result = await tx(() => tryGrant(db, id, pressure, checkedAt))
@@ -141,7 +144,8 @@ async function waitForSlot(db, id, label) {
   throw error
 }
 
-export async function withResources(label, execute) {
+export async function withResources(label, execute, signal) {
+  signal?.throwIfAborted()
   if (bypass()) return execute()
   const inherited = process.env[contextKey]
   if (!inherited && !settings().enabled) return execute()
@@ -149,6 +153,7 @@ export async function withResources(label, execute) {
   try {
     if (inherited) {
       await transaction(db, () => active(db, inherited))
+      signal?.throwIfAborted()
       return await execute()
     }
     const id = randomUUID()
@@ -160,8 +165,11 @@ export async function withResources(label, execute) {
     })
     let failed = false
     try {
-      if (!(await waitForSlot(db, id, label))) {
+      // A stand handles interrupts itself, including while its INSERT waits for SQLite.
+      signal?.throwIfAborted()
+      if (!(await waitForSlot(db, id, label, signal))) {
         await transaction(db, () => discard(db, id))
+        signal?.throwIfAborted()
         return await execute()
       }
       process.env[contextKey] = id

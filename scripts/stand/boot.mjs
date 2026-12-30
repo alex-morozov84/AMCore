@@ -23,9 +23,7 @@ export async function boot(m, fresh, options) {
         unresolvedBuilds(m).length ||
         !fresh ||
         !error.bindingPorts ||
-        !/port is already allocated|address already in use|Bind for .* failed/i.test(
-          error.stderr ?? ''
-        ) ||
+        !/port is already allocated|address already in use/i.test(error.stderr ?? '') ||
         attempt === 2
       )
         throw error

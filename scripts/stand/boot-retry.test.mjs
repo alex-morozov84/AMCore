@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { registerHooks } from 'node:module'
 import assert from 'node:assert/strict'
 import { requestCancellation, allowCleanup } from './process.mjs'
 import { boot } from './boot.mjs'
@@ -6,7 +7,7 @@ import { boot } from './boot.mjs'
 const bindFailure = () =>
   Object.assign(new Error('compose up failed'), {
     bindingPorts: true,
-    stderr: 'Bind for 127.0.0.1:30001 failed',
+    stderr: 'Bind for 127.0.0.1:30001 failed: port is already allocated',
   })
 
 function stand() {
@@ -40,6 +41,51 @@ test('a preparation failure mentioning a busy port cannot trigger cleanup or ret
     (received) => received === error
   )
   assert.equal(starts, 1)
+})
+
+test('a permission error during binding must not cause another allocation', async () => {
+  const error = Object.assign(bindFailure(), {
+    stderr: 'Bind for 127.0.0.1:30001 failed: permission denied',
+  })
+  await assert.rejects(
+    boot(stand(), true, {
+      start: async () => {
+        throw error
+      },
+      cleanup: () => assert.fail('unexpected cleanup'),
+    }),
+    (received) => received === error
+  )
+})
+
+test('only the actual detached Compose startup can report a bind conflict', async (t) => {
+  const hooks = registerHooks({
+    resolve(name, context, next) {
+      if (name !== './docker-session.mjs' || !context.parentURL?.endsWith('/docker.mjs?port'))
+        return next(name, context)
+      const mock = `
+        export async function withPinnedEngine(valid, action) {
+          const fail = async () => {
+            throw Object.assign(Error('failed'), { stderr: 'port is already allocated' })
+          }
+          return valid ? action(fail) : fail()
+        }
+      `
+      return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(mock) }
+    },
+  })
+  t.after(() => hooks.deregister())
+  const { compose } = await import('./docker.mjs?port')
+  for (const [engine, args, marked] of [
+    [false, ['up', '-d'], false],
+    [true, ['up', '--exit-code-from', 'migrate'], false],
+    [true, ['up', '-d'], true],
+  ])
+    await assert.rejects(
+      () => compose({ engine }, args),
+      (error) =>
+        error.stderr === 'port is already allocated' && Boolean(error.bindingPorts) === marked
+    )
 })
 
 test('late bind failure after the build purges the old identity and rebuilds, transferring nothing', async () => {

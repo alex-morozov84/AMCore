@@ -133,6 +133,12 @@ export async function acceptBuildRisk(m, reason, persist = save) {
   m.builds = builds
 }
 
+// A prepared attempt can still be reconciled under the stand lease.
+export function assertNoPendingBuild(m) {
+  const pending = m?.builds?.filter((entry) => entry.state === 'pending')
+  if (pending?.length) throw unresolved(m, pending)
+}
+
 // Used both before starting another build (never overwrite an unresolved attempt) and
 // before declaring a purge or closeout complete.
 export function assertBuildsResolved(m) {

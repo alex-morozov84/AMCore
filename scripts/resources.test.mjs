@@ -357,6 +357,46 @@ test(
   }
 )
 
+test(
+  'one interrupt during stand registration cannot get lost behind a recovering build',
+  { skip },
+  async (t) => {
+    const { home, start, status, eventually } = await fixture(t)
+    const { DatabaseSync } = await import('node:sqlite')
+    await status()
+    const db = new DatabaseSync(join(home, '.amcore/resources/queue.sqlite'), { timeout: 1000 })
+    t.after(() => db.close())
+    db.prepare(
+      `INSERT INTO operations (id, label, project, cwd, pid, time, state, docker)
+     VALUES ('other', 'build', 'other', ?, -1, ?, 'recovering', 1)`
+    ).run(home, Date.now())
+    const rows = () => db.prepare('SELECT * FROM operations ORDER BY rowid').all()
+    const before = rows()
+    db.exec('BEGIN IMMEDIATE')
+    const script = join(home, 'cancel.mjs')
+    await writeFile(
+      script,
+      `import { standCancellationSignal } from '${new URL('./stand/process.mjs', import.meta.url)}'
+      standCancellationSignal().addEventListener('abort', () => console.error('abort observed'))
+      await import('${new URL('./stand.mjs', import.meta.url)}')`
+    )
+    const attempt = start(['e2e', '--id', randomUUID()], { script })
+    try {
+      await eventually(() => attempt.errors().includes('busy during BEGIN IMMEDIATE'))
+      attempt.child.kill('SIGINT')
+      await eventually(() => attempt.errors().includes('abort observed'))
+    } finally {
+      db.exec('ROLLBACK')
+    }
+    await eventually(
+      () => attempt.child.exitCode !== null || attempt.errors().includes('waiting for resources')
+    )
+    assert.doesNotMatch(attempt.errors(), /waiting for resources/)
+    assert.equal((await attempt.result).code, 130)
+    assert.deepEqual(rows(), before)
+  }
+)
+
 test('FIFO spans working directories and removes an interrupted waiter', { skip }, async (t) => {
   const { home, block, status, waitFor, eventually, unblock } = await fixture(t)
   const first = block('first')
