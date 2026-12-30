@@ -235,6 +235,28 @@ Prepare a test account on the owned E2E stand when account creation is outside
 the scenario. Sign in through the product form. Keep separate browser scenarios
 for any registration and invitation paths the product supports.
 
+For an ordinary site login, use `signInPreparedAccount` from
+`e2e/real-stack/helpers.ts`. It creates a fresh account, submits the form,
+checks the initial login POST returned 200 and waits for the home page.
+It returns the ID from setup. Compare it with an independent lookup such as
+`getUserId(email)` in `console-real-stack/api-keys.spec.ts`. To prove who
+signed in, check 200 and `user.id` from that session's `/api/auth/me`.
+For an existing account use `loginViaUi`. Required Console MFA expects 202
+before completing the challenge. Never accept 202 as ordinary login success.
+
+Set email verification independently of signup and staff policy in
+`e2e/support/product-expectations.ts`. Use `ordinaryAccount` where the
+scenario selects that fixture, e.g.
+`signInPreparedAccount(page, email, { ...ordinaryAccount, name })`.
+Use `threeHostAccount` in `product-admin-host.spec.ts`. Each sets
+`emailVerified` to true or false. Omitted values still default to true.
+Pin the value explicitly when testing verification itself. Check the stored
+value for the test email. On the three hosts prepare staff access once for
+the member after creation, before staff login. Keep the buyer and Console
+operator outside that grant. During a vault stall check the exact localized
+`messages.dashboard.unavailable` or `messages.common.temporarilyUnavailable`
+on the Console origin, alongside the service refusal and recovery.
+
 Keep membership and permissions next to the scenario that requires them.
 For example, the personal key inventory uses two organizations for filtering.
 The account must be able to create a key in Alpha and read its keys in Beta.
