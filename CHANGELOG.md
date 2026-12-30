@@ -20,6 +20,8 @@ versions they name. For current source-update instructions, see
 
 ### Fixed
 
+- [Local build queues](docs/operations/local-resources.md) handle temporary SQLite contention without repeating commands. Waiting teams see the blocking operation and recovery steps. Owners can give agents [standing approval](docs/operations/local-resources.md#use-standing-approval-for-your-own-build) across updated forks.
+- [Managed stands](docs/operations/local-stands.md#built-images-and-unresolved-builds) wait for an active build on the first local E2E stop and keep images when a container mount cannot be identified.
 - [Web registration](docs/auth/email-auth.md#registration) keeps the form language for the account and both emails when the browser uses another language. The form also prevents early submissions from putting credentials in the URL.
 - [API E2E](docs/operations/local-stands.md#api-testcontainers) reports failed assertions separately from process and cleanup failures and points to the report.
 

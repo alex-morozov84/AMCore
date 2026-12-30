@@ -11,16 +11,18 @@ function adoptAllocation(target, source) {
   Object.assign(target, source)
 }
 
-export async function boot(m, fresh, steps = defaults) {
+export async function boot(m, fresh, options) {
+  const steps = { ...defaults, ...options }
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      await steps.start(m)
+      await steps.start(m, steps.checkLease)
       return
     } catch (error) {
       if (
         standCancellationSignal().aborted ||
         unresolvedBuilds(m).length ||
         !fresh ||
+        !error.bindingPorts ||
         !/port is already allocated|address already in use|Bind for .* failed/i.test(
           error.stderr ?? ''
         ) ||

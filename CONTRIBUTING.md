@@ -30,6 +30,7 @@ inline exceptions and paired presets. Run `pnpm lint:fix` for supported autofixe
 
 Use `pnpm resources` to inspect the [shared local build and test queue](docs/operations/local-resources.md).
 If Docker holds a slot after a stop, follow the [queue recovery steps](docs/operations/local-resources.md#recover-after-an-interruption).
+Agents should check [standing approval](docs/operations/local-resources.md#use-standing-approval-for-your-own-build) for their own failed build, including in forks.
 
 | Command                                                           | Description                                                                                                                                                                                                                                          |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { describeInspection } from './description.mjs'
 import { discard, markDockerRecovery, processPresence, transaction } from './store.mjs'
 
 const usage =
@@ -59,15 +60,17 @@ function apply(db, id, snapshot, confirmation, reason, groups) {
   })
 }
 
-export function recoverOperation(db, action, [id, ...args]) {
+export async function recoverOperation(db, action, [id, ...args]) {
   if (action === 'recover') {
     const [snapshot, confirmation, reason, ...groups] = args
-    const result = apply(db, id, snapshot, confirmation, reason, groups)
+    const result = await apply(db, id, snapshot, confirmation, reason, groups)
     console.log(`${id}: ${result} Reason: ${reason.trim()}`)
     return
   }
-  const { row, owner, observed, selected, snapshot } = inspect(db, id, args)
-  console.log(`${row.id} | ${row.project} | ${row.cwd} | ${row.label} | ${row.state}`)
+  const { row, owner, observed, selected, snapshot } = await transaction(db, () =>
+    inspect(db, id, args)
+  )
+  console.log(describeInspection(row))
   console.log(`Owner ${row.pid}: ${owner} | Pending Docker attempts: ${row.docker}`)
   for (const { pid, presence } of observed)
     console.log(`Group ${pid}: ${presence}${selected.includes(pid) ? ' (selected)' : ''}`)

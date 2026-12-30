@@ -4,7 +4,10 @@ import { requestCancellation, allowCleanup } from './process.mjs'
 import { boot } from './boot.mjs'
 
 const bindFailure = () =>
-  Object.assign(new Error('compose up failed'), { stderr: 'Bind for 127.0.0.1:30001 failed' })
+  Object.assign(new Error('compose up failed'), {
+    bindingPorts: true,
+    stderr: 'Bind for 127.0.0.1:30001 failed',
+  })
 
 function stand() {
   return {
@@ -17,6 +20,27 @@ function stand() {
     builds: [{ invocation: 'old', state: 'settled', outcome: 'succeeded' }],
   }
 }
+
+test('a preparation failure mentioning a busy port cannot trigger cleanup or retry', async () => {
+  const m = stand()
+  m.builds = []
+  const error = Object.assign(new Error('build failed'), {
+    stderr: 'Bind for port is already allocated',
+  })
+  let starts = 0
+  await assert.rejects(
+    () =>
+      boot(m, true, {
+        start: async () => {
+          starts++
+          throw error
+        },
+        cleanup: () => assert.fail('unexpected cleanup'),
+      }),
+    (received) => received === error
+  )
+  assert.equal(starts, 1)
+})
 
 test('late bind failure after the build purges the old identity and rebuilds, transferring nothing', async () => {
   const m = stand()
@@ -137,10 +161,12 @@ test('source change during recovery, non-bind errors and a final attempt still f
     /unrelated failure/
   )
   let starts = 0
+  let cleanups = 0
   await assert.rejects(
     () =>
       boot(stand(), true, {
         ...base,
+        cleanup: async () => cleanups++,
         start: async () => {
           starts++
           throw bindFailure()
@@ -150,6 +176,7 @@ test('source change during recovery, non-bind errors and a final attempt still f
     /compose up failed/
   )
   assert.equal(starts, 3)
+  assert.equal(cleanups, 2)
 })
 
 test('interrupted replacement preparation retains the new allocation for outer cleanup', async () => {

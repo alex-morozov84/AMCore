@@ -23,7 +23,7 @@ import { randomUUID } from 'node:crypto'
 import { create } from './stand/create.mjs'
 import { root, directory, validId, load, lease, save } from './stand/state.mjs'
 import { boot } from './stand/boot.mjs'
-import { reconcileBuilds } from './stand/build-intent.mjs'
+import { assertBuildsResolved, reconcileBuilds } from './stand/build-intent.mjs'
 import { cleanup, dataAdmission } from './stand/ownership.mjs'
 import { test } from './stand/playwright.mjs'
 import {
@@ -168,7 +168,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
         first &&
         epoch === undefined &&
         process.env.GITHUB_ACTIONS !== 'true' &&
-        ['up', 'preview'].includes(action) &&
+        ['up', 'preview', 'e2e'].includes(action) &&
         drainActiveBuild()
       ) {
         draining = true
@@ -265,7 +265,7 @@ async function execute() {
       }
       if (process.platform !== 'darwin') throw new Error('Managed Wi-Fi access requires macOS')
     }
-    await recover(id, purge, { ...cleanupOptions, expected: m, owner })
+    const recovered = await recover(id, purge, { ...cleanupOptions, expected: m, owner })
     if (stopOnly) {
       console.log(
         'Stand stopped with data retained. Check settings, build and operator MFA. Use a fresh preview ID.'
@@ -273,6 +273,7 @@ async function execute() {
       return
     }
     if (!purge && address) {
+      assertBuildsResolved(recovered)
       selected ??= await access.selection(request, m)
       await withResources('stand-preview', () => phone(address))
     }
@@ -355,6 +356,8 @@ async function execute() {
       if (existing.settingsPolicy && existing.settingsPolicy !== settingsPolicy)
         throw new Error('Cannot switch the settings policy of an existing stand')
       if (action === 'preview') fullPreview(existing)
+      if (existing.builds?.some((entry) => entry.state === 'pending'))
+        assertBuildsResolved(existing)
       const expected = existing.mocked
         ? undefined
         : (selected?.access ?? (await access.checkedAccess(existing)))
@@ -394,7 +397,7 @@ async function execute() {
       }
     if (!m.mocked) m.watchExpected = watch
     if (request) await access.confirmSelection(request, selected, m)
-    if (lane !== 'mocked') await boot(m, !existing)
+    if (lane !== 'mocked') await boot(m, !existing, { checkLease: held.check })
     booted = true
     if (request) await access.confirmSelection(request, selected, m)
     if (interrupted) throw new Error('Interrupted startup')
@@ -519,6 +522,8 @@ async function launch() {
   if (!lanes.includes(lane)) throw new Error('Unknown lane')
   if (action !== 'e2e' && lane === 'mocked') throw new Error('Mocked lane is e2e-only')
   original = await existingStand()
+  // Re-entering the queue behind our own unfinished build cannot resolve it.
+  if (original?.builds?.some((entry) => entry.state === 'pending')) assertBuildsResolved(original)
   if (action === 'preview' || productFixture || token) {
     if (original && productFixture) throw new Error('Product tests require a fresh stand ID')
     const profile = fixture ?? value('--profile', original?.fixtureProfile ?? 'default')

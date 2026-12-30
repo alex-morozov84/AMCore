@@ -63,6 +63,8 @@ test('intent is persisted before the build runs and settles only after a success
 test('every non-success outcome stays pending: no exit code, signal or error settles it', async () => {
   const failures = [
     Object.assign(new Error('docker failed (1)'), { stderr: 'canceled' }),
+    Object.assign(new Error('RUN exited 42'), { stderr: 'address already in use' }),
+    Object.assign(new Error('network refused'), { code: 'ECONNREFUSED' }),
     new Error('docker failed (SIGTERM)'),
     new Error('spawn docker ENOENT'),
     new Error('progress stream read error'),

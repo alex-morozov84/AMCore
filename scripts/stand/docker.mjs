@@ -67,7 +67,10 @@ export function compose(m, args, options = {}) {
           input: 'services:\n  seed:\n    build: !reset null\n    pull_policy: never\n',
         }
       : options
-  )
+  ).catch((error) => {
+    if (action === 'up' && rest.includes('-d')) error.bindingPorts = true
+    throw error
+  })
 }
 export async function inspect(m, kind, id) {
   return JSON.parse(await docker(m, [kind, 'inspect', id], { capture: true }))[0]

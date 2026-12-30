@@ -66,6 +66,11 @@ separately (see [`docs/operations/ci-security.md` → What a fork inherits](docs
 
 ## Before running checks
 
+If your own managed build fails, follow [queue recovery for agents](docs/operations/local-resources.md#use-standing-approval-for-your-own-build)
+immediately. Check the owner's standing approval in `~/.amcore/queue-approval.md`,
+including in updated forks. Apply it only to your verified operation, without
+asking again. Report a blocker immediately. This never authorizes stand cleanup.
+
 If a local build, test or stand waits, check [pnpm resources](docs/operations/local-resources.md)
 before retrying. Waiting commands resume automatically. For a stalled preview or API test,
 use [stand diagnostics](docs/operations/local-stands.md#diagnose-a-slow-or-unavailable-stand) or [API preparation recovery](docs/operations/local-stands.md#resolve-api-e2e-preparation-errors).

@@ -12,11 +12,11 @@ export const unresolvedBuilds = (m) =>
 
 function unresolved(m, entries) {
   const error = new Error(
-    `Build attempt ${entries.map((b) => (b.operation ? `${b.invocation} (queue ${b.operation})` : b.invocation)).join(', ')} has no proof that Docker ` +
-      `finished exporting its images; stand record and source are kept and closeout is ` +
-      `incomplete. Resolve it with: pnpm stand down --id ${m.id} --purge ` +
-      `--accept-unresolved-build "<reason>" (or recover --id ${m.id} --purge for a retained ` +
-      `lease). That records an explicit risk acceptance, not proof.`
+    `Build attempt ${entries.map((b) => (b.operation ? `${b.invocation} (queue ${b.operation})` : b.invocation)).join(', ')} has no verified Docker result. ` +
+      `Check pnpm resources and pnpm stand status --id ${m.id} --diagnostics. Keep the stand record and source. ` +
+      `Only the owner may separately authorize deleting stand data and accepting a possible late export with ` +
+      `pnpm stand down --id ${m.id} --purge --accept-unresolved-build "<reason>" ` +
+      `(use recover instead of down for a retained lease). This does not release the queue.`
   )
   error.code = 'BUILD_UNRESOLVED'
   return error
@@ -82,7 +82,10 @@ export async function runBuild(m, build, persist = save, signals = signalsSent) 
     await dispatchBuild(m, entry, build, persist, signals)
   } catch (error) {
     if (!error.beforeBuildSpawn) {
-      if (entry.state === 'pending')
+      // A refused pending write (including a lost lease after registration)
+      // cannot have launched Docker. Do not write to the stand through a lost lease.
+      if (entry.state === 'prepared') await updateStandBuild(entry.operation, identity)
+      else
         console.error(
           `Stand ${m.id}: Docker outcome unconfirmed for build ${entry.invocation}${entry.operation ? ` (queue ${entry.operation})` : ''}. Check stand and queue recovery separately.`
         )

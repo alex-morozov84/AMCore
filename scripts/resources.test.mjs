@@ -64,7 +64,7 @@ async function fixture(t) {
     const exited = once(child, 'exit')
     const result = once(child, 'close').then(([code, signal]) => ({ code, signal, stdout, stderr }))
     t.after(() => child.kill('SIGKILL'))
-    return { child, result, exited }
+    return { child, result, exited, errors: () => stderr }
   }
   async function eventually(check, attempts = 90) {
     for (let attempt = 0; attempt < attempts; attempt++) {
@@ -111,6 +111,251 @@ async function fixture(t) {
   const unblock = (name) => writeFile(join(home, name + '.stop'), '')
   return { home, start, eventually, waitFor, status, block, unblock, pressure, checked }
 }
+
+test(
+  'five waiting commands survive writer contention with the same IDs and FIFO order',
+  { skip },
+  async (t) => {
+    const { home, block, unblock, waitFor, status, eventually } = await fixture(t)
+    const owner = block('writer-holder')
+    await waitFor('writer-holder')
+    const { DatabaseSync } = await import('node:sqlite')
+    const db = new DatabaseSync(join(home, '.amcore/resources/queue.sqlite'), { timeout: 1000 })
+    t.after(() => db.close())
+    const pending = []
+    for (let i = 1; i <= 5; i++) {
+      pending.push(block('reader-' + i))
+      await eventually(async () => (await status()).includes('waiting #' + i + ' |'))
+    }
+    const ids = () =>
+      db.prepare("SELECT id FROM operations WHERE state='waiting' ORDER BY rowid").all()
+    const before = ids()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      await eventually(() => pending.every((p) => p.errors().includes('Queue database busy')))
+      assert.deepEqual(ids(), before)
+    } finally {
+      db.exec('ROLLBACK')
+    }
+    await unblock('writer-holder')
+    assert.equal((await owner.result).code, 0)
+    for (const [i, p] of pending.entries()) {
+      await waitFor('reader-' + (i + 1))
+      assert.deepEqual(ids(), before.slice(i + 1))
+      await unblock('reader-' + (i + 1))
+      assert.equal((await p.result).code, 0)
+    }
+    assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
+  }
+)
+
+test(
+  'SQLite repeats only a BUSY boundary, including COMMIT under a reader',
+  { skip },
+  async (t) => {
+    const { home } = await fixture(t)
+    const { transaction } = await import('./resources/store.mjs')
+    const { DatabaseSync } = await import('node:sqlite')
+    const file = join(home, 'local.sqlite')
+    const reader = new DatabaseSync(file)
+    const db = new DatabaseSync(file)
+    t.after(() => {
+      db.close()
+      reader.close()
+    })
+    db.exec('CREATE TABLE n(value INTEGER); INSERT INTO n VALUES (0)')
+    reader.exec('BEGIN; SELECT * FROM n')
+    let commits = 0,
+      calls = 0
+    const exec = db.exec.bind(db)
+    db.exec = (sql) => {
+      if (sql === 'COMMIT' && ++commits === 1)
+        globalThis.setImmediate(() => reader.exec('ROLLBACK'))
+      return exec(sql)
+    }
+    await transaction(db, () => {
+      calls++
+      db.exec('UPDATE n SET value=value+1')
+    })
+    assert.equal(calls, 1)
+    assert.ok(commits >= 2)
+    assert.equal(db.prepare('SELECT value FROM n').get().value, 1)
+    reader.exec('BEGIN IMMEDIATE')
+    const controller = new globalThis.AbortController()
+    const pending = transaction(db, () => assert.fail('cancelled payload'), controller.signal)
+    controller.abort()
+    await assert.rejects(pending, { name: 'AbortError' })
+    reader.exec('ROLLBACK')
+    const cancelCommit = new globalThis.AbortController()
+    reader.exec('BEGIN; SELECT * FROM n')
+    db.exec = (sql) => {
+      if (sql === 'COMMIT') globalThis.setImmediate(() => cancelCommit.abort())
+      return exec(sql)
+    }
+    await assert.rejects(
+      transaction(db, () => db.exec('UPDATE n SET value=value+1'), cancelCommit.signal),
+      { name: 'AbortError' }
+    )
+    reader.exec('ROLLBACK')
+    assert.equal(db.isTransaction, false)
+    assert.equal(db.prepare('SELECT value FROM n').get().value, 1)
+    const failure = Object.assign(new Error('busy in body'), { errcode: 5 })
+    await assert.rejects(
+      transaction(db, () => {
+        calls++
+        throw failure
+      }),
+      (e) => e === failure
+    )
+    assert.equal(calls, 2)
+    assert.equal(db.isTransaction, false)
+  }
+)
+
+test(
+  'successful external command keeps its acknowledgement through SQLite contention',
+  { skip },
+  async (t) => {
+    const { home, start, eventually, status, waitFor } = await fixture(t)
+    const { DatabaseSync } = await import('node:sqlite')
+    const done = join(home, 'return')
+    const child = start([
+      'run',
+      '--docker',
+      '--',
+      cli,
+      '-e',
+      `
+    const fs=require('node:fs')
+    fs.writeFileSync('executed','once',{flag:'wx'})
+    const interval=setInterval(()=>{if(fs.existsSync('return'))clearInterval(interval)},10)
+  `,
+    ])
+    await waitFor('executed')
+    const db = new DatabaseSync(join(home, '.amcore/resources/queue.sqlite'), { timeout: 1000 })
+    t.after(() => db.close())
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      await writeFile(done, '')
+      await eventually(() => child.errors().includes('Queue database busy'))
+      assert.equal(db.prepare('SELECT docker FROM operations').get().docker, 1)
+    } finally {
+      db.exec('ROLLBACK')
+    }
+    const result = await child.result
+    assert.equal(result.code, 0, result.stderr)
+    assert.doesNotMatch(await status(), /recovering|running/)
+  }
+)
+
+test(
+  'SQLite retries only COMMIT for a waiter and for the final Docker result, preserving debt on expiry',
+  { skip },
+  async (t) => {
+    const { home, start, status } = await fixture(t)
+    const script = join(home, 'reader.mjs')
+    await writeFile(
+      script,
+      `
+      import assert from 'node:assert/strict'
+      import { DatabaseSync } from 'node:sqlite'
+      import { performance } from 'node:perf_hooks'
+      import { withResources, withDockerAttempt, standBuildOperation, updateStandBuild }
+        from ${JSON.stringify(new URL('./resources/scope.mjs', import.meta.url).href)}
+      const reader = new DatabaseSync('.amcore/resources/queue.sqlite')
+      const clock = performance.now.bind(performance)
+      const exec = DatabaseSync.prototype.exec
+      let calls = 0, busy = 0, waitingId
+      const waiter = process.argv[2] === 'waiter'
+      DatabaseSync.prototype.exec = function(sql) {
+        if (waiter && sql === 'COMMIT' && !busy) {
+          const row = this.prepare("SELECT id FROM operations WHERE state='waiting'").get()
+          if (waitingId) {
+            assert.equal(row.id, waitingId)
+            reader.exec('BEGIN; SELECT * FROM operations')
+          } else waitingId = row.id
+        }
+        try {
+          return exec.call(this, sql)
+        } catch (error) {
+          if (sql === 'COMMIT' && error.errcode === 5 && reader.isTransaction) {
+            busy++
+            // Release the real reader and advance only this process's elapsed time.
+            reader.exec('ROLLBACK')
+            Object.defineProperty(performance,'now',{value:()=>clock()+Number(process.argv[3])})
+          }
+          throw error
+        }
+      }
+      const result = () => {
+        calls++
+        reader.exec('BEGIN; SELECT * FROM operations')
+      }
+      const task = withResources('command', async () => {
+        if (waiter) {
+          assert.equal(standBuildOperation(), waitingId)
+          calls++
+          return
+        }
+        if (process.argv[2] === 'opaque') return withDockerAttempt(result)
+        const id = standBuildOperation()
+        await updateStandBuild(id, 'isolated', true)
+        result()
+        await updateStandBuild(id, 'isolated')
+      })
+      if (process.argv[3] === '8100')
+        await assert.rejects(task, /SQLite could not record the Docker result.*COMMIT/)
+      else await task
+      assert.equal(calls, 1)
+      assert.equal(busy, 1)
+      assert.equal(reader.prepare('PRAGMA integrity_check').get().integrity_check,'ok')
+      reader.close()
+    `
+    )
+    await status()
+    for (const kind of ['opaque', 'stand', 'waiter']) {
+      const completed = await start([kind, '5700'], { script }).result
+      assert.equal(completed.code, 0, completed.stderr)
+      assert.doesNotMatch(await status(), /recovering|running/)
+    }
+    const expired = await start(['opaque', '8100'], { script }).result
+    assert.equal(expired.code, 0, expired.stderr)
+    assert.doesNotMatch(expired.stderr, /failed. Check the original builder/)
+    assert.match(await status(), /recovering.*Docker outcome unconfirmed/)
+  }
+)
+
+test(
+  'a grant that went stale during COMMIT needs a new sample before launch',
+  { skip },
+  async (t) => {
+    const { home, start } = await fixture(t)
+    const script = join(home, 'stale.mjs')
+    await writeFile(
+      script,
+      `
+    import {DatabaseSync} from 'node:sqlite'
+    import {performance} from 'node:perf_hooks'
+    import assert from 'node:assert/strict'
+    import {withResources} from ${JSON.stringify(new URL('./resources/scope.mjs', import.meta.url).href)}
+    const exec=DatabaseSync.prototype.exec
+    let grants=0
+    const clock=performance.now.bind(performance)
+    DatabaseSync.prototype.exec=function(sql) {
+      const result=exec.call(this,sql)
+      if(sql==='COMMIT' && this.prepare("SELECT id FROM operations WHERE state='running'").get()) {
+        if(++grants===1)Object.defineProperty(performance,'now',{value:()=>clock()+2000})
+      }
+      return result
+    }
+    await withResources('sample',()=>assert.equal(grants,2))
+    assert.equal(grants,2)
+  `
+    )
+    const result = await start([], { script }).result
+    assert.equal(result.code, 0, result.stderr)
+  }
+)
 
 test('FIFO spans working directories and removes an interrupted waiter', { skip }, async (t) => {
   const { home, block, status, waitFor, eventually, unblock } = await fixture(t)
@@ -183,6 +428,10 @@ test(
     const second = block('after-docker')
     await eventually(async () => /waiting #1 .*after-docker/.test(await status()))
     assert.match(await status(), /recovering/)
+    await eventually(() =>
+      second.errors().includes(`pnpm resources resolve ${id} --accept-uncertain-docker`)
+    )
+    assert.match(second.errors(), /No verified Docker result/)
     const results = await Promise.all([resolve().result, resolve().result])
     assert.deepEqual(results.map(({ code }) => code).sort(), [0, 1])
     await waitFor('after-docker')
@@ -678,6 +927,13 @@ test(
         await assert.rejects(() => withDockerAttempt(() => { throw Error('opaque') }), /opaque/)
         db.prepare("UPDATE operations SET decision = ? WHERE id = ?").run('{"registration":"fixture","phase":"Docker build"}', id)
         const m = { id:'preview', uuid:'allocation', attempt:'generation', worktree:process.cwd() }
+        const refused = { ...m }
+        await assert.rejects(() => runBuild(refused, () => assert.fail('lost lease dispatched'), async (draft) => {
+          if (draft.builds.at(-1).state === 'pending') throw Error('Stand lease changed')
+        }), /Stand lease changed/)
+        assert.equal(refused.builds[0].state, 'prepared')
+        assert.equal(row().docker, 1)
+        assert.equal(JSON.parse(row().decision).standBuild, undefined)
         let saved, saves = 0
         await assert.rejects(() => runBuild(m, async () => assert.equal(row().docker, 2), async (draft) => {
           saved = structuredClone(draft)
@@ -700,8 +956,32 @@ test(
   }
 )
 
+test('a remaining group cannot publish after its queue owner retires', { skip }, async (t) => {
+  const { home, start } = await fixture(t)
+  const script = join(home, 'retired-owner.mjs')
+  await writeFile(
+    script,
+    `
+      import assert from 'node:assert/strict'
+      import { updateStandBuild } from ${JSON.stringify(new URL('./resources/scope.mjs', import.meta.url).href)}
+      import { active, connect } from ${JSON.stringify(new URL('./resources/store.mjs', import.meta.url).href)}
+      const db = await connect()
+      try {
+        db.prepare(\`INSERT INTO operations (id, label, project, cwd, pid, time, state, groups)
+          VALUES ('op','stand-up','test',?,-1,1,'running',?)\`).run(process.cwd(),JSON.stringify([process.pid]))
+        assert.equal(active(db, 'op').docker, 0)
+        await assert.rejects(updateStandBuild('op','new-build',true), /owner exited/)
+        assert.equal(active(db, 'op').docker, 0)
+        assert.equal(active(db, 'op').decision, null)
+      } finally { db.close() }
+    `
+  )
+  const result = await start([], { script, detached: true }).result
+  assert.equal(result.code, 0, result.stderr)
+})
+
 test('queue status identifies only well-formed linked stand builds', { skip }, async (t) => {
-  const { home, status } = await fixture(t)
+  const { home, status, start } = await fixture(t)
   await status()
   const { DatabaseSync } = await import('node:sqlite')
   const db = new DatabaseSync(join(home, '.amcore/resources/queue.sqlite'))
@@ -715,9 +995,11 @@ test('queue status identifies only well-formed linked stand builds', { skip }, a
   await mkdir(checkoutB)
   const first = randomUUID()
   const second = randomUUID()
+  const allocation = randomUUID()
+  const generation = randomUUID()
   const linked = (worktree, invocation, stand = 'preview') =>
     JSON.stringify({
-      standBuild: JSON.stringify([worktree, stand, randomUUID(), randomUUID(), invocation]),
+      standBuild: JSON.stringify([worktree, stand, allocation, generation, invocation]),
     })
   insert.run('first', checkoutA, linked(checkoutA, first))
   insert.run('second', checkoutA, linked(checkoutB, second))
@@ -726,6 +1008,19 @@ test('queue status identifies only well-formed linked stand builds', { skip }, a
   insert.run('unsafe-path', home, linked(checkoutB + '\x1b[2J\n', second))
   insert.run('relative-path', home, linked('checkout-b', second))
   insert.run('unlinked', home, null)
+  const detail = await start(['inspect', 'second']).result
+  assert.equal(detail.code, 0, detail.stderr)
+  assert.ok(detail.stdout.includes(`Stand checkout: ${JSON.stringify(checkoutB)}`))
+  assert.ok(
+    detail.stdout.includes(
+      `Stand UUID: ${allocation} | Stand attempt: ${generation} | Build attempt: ${second}`
+    )
+  )
+  assert.match(detail.stdout, /Pending Docker attempts: 1/)
+  const unsafe = await start(['inspect', 'unsafe-path']).result
+  assert.equal(unsafe.code, 0, unsafe.stderr)
+  assert.doesNotMatch(unsafe.stdout, /Stand UUID/)
+  assert.ok(!unsafe.stdout.includes('\x1b'))
   const output = (await status()).split('\n')
   for (const [id, invocation, location] of [
     ['first', first, ''],
