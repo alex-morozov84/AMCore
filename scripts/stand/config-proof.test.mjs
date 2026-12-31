@@ -571,7 +571,7 @@ test('preview Watch uses checkout inputs and preserves MFA replacements', async 
         spec.environment?.AMCORE_STAND_UUID,
         ['api', 'worker'].includes(service) ? stand.uuid : undefined
       )
-      if (service === 'worker') assert.match(spec.tmpfs[0], /^\/run\/amcore-openai:/)
+      if (service === 'worker') assert.match(spec.tmpfs[0], /^\/run\/amcore-ai:/)
       else assert.equal(spec.tmpfs, undefined)
     }
     for (const name of ['web', 'api', 'worker']) {

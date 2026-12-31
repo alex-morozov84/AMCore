@@ -14,7 +14,7 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
-- [Use OpenAI on one local preview](docs/operations/stand-openai.md). Forks opt in per product action. Other stands keep their existing settings.
+- [Use an AI provider on one local preview](docs/operations/stand-ai.md). Forks opt in per product action. Other stands keep their existing settings.
 
 - [Check installed dependencies](docs/operations/fork-update-checks.md) before preparing API tests during a fork update. The guide includes examples for focused results and database upgrades.
 

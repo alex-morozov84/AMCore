@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { openaiTmpfs } from './config.mjs'
+import { aiTmpfs } from './config.mjs'
 import { docker } from './docker.mjs'
 import { localSql } from './local-sql.mjs'
 import { dataAdmission } from './ownership.mjs'
 import { directory, load } from './state.mjs'
 import { targetProof } from './target-proof.mjs'
-import { readKey, setupKey } from './openai-key.mjs'
+import { serviceName, validName, readKey, setupKey } from './ai-key.mjs'
 import { localWatchStatus } from './local-watch-status.mjs'
 
-const mount = '/run/amcore-openai'
+const mount = '/run/amcore-ai'
 // Fixed program. Never return stdin, the file contents, or a child error.
 const program = `
 const fs = require('node:fs')
@@ -31,7 +31,7 @@ async function workerFile(m, worker, op, id = '', input) {
     const args = ['exec', ...(op === 'put' ? ['-i'] : []), worker, 'node', '-e', program]
     return await docker(m, [...args, mount, op, id], { capture: true, input })
   } catch {
-    throw new Error('Cannot confirm OpenAI worker file. Disable access or stop this stand.')
+    throw new Error('Cannot confirm AI worker file. Disable access or stop this stand.')
   }
 }
 
@@ -56,7 +56,7 @@ async function target(m, enabling = false) {
         (c) => c.Config.Labels['com.docker.compose.service'] === service
       )
       if (!current?.State.Running || current.State.Health?.Status !== 'healthy')
-        throw new Error('OpenAI requires a healthy preview. Check stand diagnostics.')
+        throw new Error('AI requires a healthy preview. Check stand diagnostics.')
     }
   }
   const workers = containers.filter(
@@ -65,20 +65,20 @@ async function target(m, enabling = false) {
   if (
     workers.length !== 1 ||
     !workers[0].State.Running ||
-    workers[0].HostConfig.Tmpfs?.[mount] !== openaiTmpfs
+    workers[0].HostConfig.Tmpfs?.[mount] !== aiTmpfs
   )
-    throw new Error('No unique live OpenAI worker with private tmpfs')
+    throw new Error('No unique live AI worker with private tmpfs')
   return workers[0].Id
 }
 
 const readId = async (m) =>
   (
-    await localSql(m, "SELECT openai_id FROM stand_meta.identity WHERE uuid=:'uuid'", {
+    await localSql(m, "SELECT ai_access FROM stand_meta.identity WHERE uuid=:'uuid'", {
       uuid: m.uuid,
     })
   ).trim()
 
-export async function openaiStatus(m) {
+export async function aiStatus(m) {
   if (!m.model?.services?.worker?.environment?.AMCORE_STAND_UUID) return undefined
   if (['purged', 'stopped'].includes(m.state)) return 'off'
   try {
@@ -86,28 +86,30 @@ export async function openaiStatus(m) {
     const id = await readId(m)
     const file = await workerFile(m, worker, 'check', id)
     if (!id && !file) return 'off'
-    if (id && file === 'match') return 'enabled (paid calls possible)'
+    const provider = id.split(':')[0]
+    if (validName(provider) && file === 'match') return provider + ' enabled (paid calls possible)'
   } catch {
     return 'unknown — verify worker or stop stand'
   }
   return 'incomplete — disable before enabling again'
 }
 
-export async function manageOpenai(op, id, keyReader = readKey) {
-  if (op === 'setup') return setupKey()
+export async function manageAi(op, id, input) {
+  const provider = op === 'disable' ? undefined : serviceName(input)
+  if (op === 'setup') return setupKey(provider)
   const m = await load(id)
-  return withOpenaiLock(directory(id), () => changeAccess(m, op, keyReader))
+  return withAiLock(directory(id), () => changeAccess(m, op, provider))
 }
 
-export async function withOpenaiLock(dir, action) {
+export async function withAiLock(dir, action) {
   // Separate from the long-lived Watch lease. Process exit releases the lock.
   const { DatabaseSync } = await import('node:sqlite')
-  const lock = new DatabaseSync(dir + '/openai-lock.sqlite')
+  const lock = new DatabaseSync(dir + '/ai-lock.sqlite')
   try {
     try {
       lock.exec('BEGIN IMMEDIATE')
     } catch {
-      throw new Error('Cannot lock OpenAI access. Check stand status and retry.')
+      throw new Error('Cannot lock AI access. Check stand status and retry.')
     }
     return await action()
   } finally {
@@ -115,16 +117,15 @@ export async function withOpenaiLock(dir, action) {
   }
 }
 
-async function changeAccess(m, op, keyReader) {
+async function changeAccess(m, op, provider) {
   const worker = await target(m, op === 'enable')
   if (op === 'disable') {
-    await localSql(m, "UPDATE stand_meta.identity SET openai_id=NULL WHERE uuid=:'uuid'", {
+    await localSql(m, "UPDATE stand_meta.identity SET ai_access=NULL WHERE uuid=:'uuid'", {
       uuid: m.uuid,
     })
     await workerFile(m, worker, 'clear')
-    if ((await openaiStatus(m)) !== 'off')
-      throw new Error('OpenAI shutdown unconfirmed. Stop stand.')
-    console.log('OpenAI off. In-flight requests can still complete.')
+    if ((await aiStatus(m)) !== 'off') throw new Error('AI shutdown unconfirmed. Stop stand.')
+    console.log('AI off. In-flight requests can still complete.')
     return
   }
   if (
@@ -135,11 +136,11 @@ async function changeAccess(m, op, keyReader) {
     (m.mobileNames && !m.mobilePreview?.ready) ||
     (m.fixtureProfile && m.state !== 'preview-verified')
   )
-    throw new Error('OpenAI requires a ready interactive local preview with Watch')
-  if (await readId(m)) throw new Error('Disable OpenAI before enabling again')
-  const activation = randomUUID()
-  const key = await keyReader().catch(() => {
-    throw new Error('Check pnpm stand openai setup and private file permissions')
+    throw new Error('AI requires a ready interactive local preview with Watch')
+  if (await readId(m)) throw new Error('Disable AI before enabling again')
+  const activation = provider + ':' + randomUUID()
+  const key = await readKey(provider).catch(() => {
+    throw new Error('Check pnpm stand ai setup and private file permissions')
   })
   await workerFile(m, worker, 'put', activation, key)
   try {
@@ -147,7 +148,7 @@ async function changeAccess(m, op, keyReader) {
     // Conditional UPDATE serializes competing activations. No shared fixture lock upgrade.
     await localSql(
       m,
-      "UPDATE stand_meta.identity SET openai_id=:'activation' WHERE uuid=:'uuid' AND openai_id IS NULL",
+      "UPDATE stand_meta.identity SET ai_access=:'activation' WHERE uuid=:'uuid' AND ai_access IS NULL",
       { activation, uuid: m.uuid }
     )
     if (
@@ -158,13 +159,14 @@ async function changeAccess(m, op, keyReader) {
   } catch {
     await localSql(
       m,
-      "UPDATE stand_meta.identity SET openai_id=NULL WHERE uuid=:'uuid' AND openai_id=:'activation'",
+      "UPDATE stand_meta.identity SET ai_access=NULL WHERE uuid=:'uuid' AND ai_access=:'activation'",
       { activation, uuid: m.uuid }
     )
-    throw new Error('OpenAI activation unconfirmed. Disable or stop this stand.')
+    throw new Error('AI activation unconfirmed. Disable or stop this stand.')
   }
   console.log(
-    'OpenAI enabled for ' +
+    provider +
+      ' enabled for ' +
       m.id +
       '. Paid calls possible. Stopping Watch alone leaves access enabled.'
   )

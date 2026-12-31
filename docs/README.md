@@ -2,7 +2,7 @@
 
 [Connect your agent instructions or explore an existing product](amcore.md). See the [frontend guide index](frontend/README.md) for web tasks.
 
-[Use OpenAI on one local preview](operations/stand-openai.md).
+[Use an AI provider on one local preview](operations/stand-ai.md).
 
 [Run a configured product locally](operations/local-stands.md#develop-a-configured-product). See also [managed development, previews and browser tests](operations/local-stands.md). Agents use managed commands for local DB writes and previews.
 

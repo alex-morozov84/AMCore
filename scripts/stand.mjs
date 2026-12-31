@@ -41,7 +41,7 @@ import {
 } from './stand/process.mjs'
 
 const [action = 'help', ...inputArgs] = process.argv.slice(2)
-const argv = action === 'openai' ? inputArgs.slice(1) : inputArgs
+const argv = action === 'ai' ? inputArgs.slice(inputArgs[0] === 'disable' ? 1 : 2) : inputArgs
 const args = argv.slice(0, argv.includes('--') ? argv.indexOf('--') : argv.length)
 const value = (flag, fallback) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : fallback)
 const diagnostics = args.some((arg) => arg === '--diagnostics' || arg.startsWith('--diagnostics='))
@@ -189,24 +189,24 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
     }
   })
 async function execute() {
-  if (action === 'openai') {
+  if (action === 'ai') {
     const operation = inputArgs[0]
+    const provider = operation === 'disable' ? undefined : inputArgs[1]
     if (
-      !(operation === 'setup' && !argv.length) &&
-      !(
-        ['enable', 'disable'].includes(operation) &&
-        argv.length === 2 &&
-        argv[0] === '--id' &&
-        validId(id)
-      )
+      operation === 'setup'
+        ? !provider || argv.length !== 0
+        : !['enable', 'disable'].includes(operation) ||
+          argv.length !== 2 ||
+          argv[0] !== '--id' ||
+          !validId(id)
     )
-      throw new Error('Use openai setup or openai enable|disable --id ID')
-    const { manageOpenai } = await import('./stand/openai.mjs')
-    return manageOpenai(operation, id)
+      throw new Error('Use ai setup PROVIDER, ai enable PROVIDER --id ID or ai disable --id ID')
+    const { manageAi } = await import('./stand/ai.mjs')
+    return manageAi(operation, id, provider)
   }
   if (action === 'help') {
     console.log(
-      `pnpm stand up|preview|link|e2e|status|list|down|recover|closeout [--id ID] [--purge] [--accept-unresolved-build "<reason>"]\nlink --id ID [--area product|staff|console] [--path /page] [--locale LOCALE]\nopenai setup | openai enable|disable --id ID\nstatus --id ID --diagnostics\npreview --mobile-ip <Mac Wi-Fi IPv4>\ne2e --lane ${lanes.join('|')}\nManaged local stands; never owner .env. Manual host package commands are outside these guards.`
+      `pnpm stand up|preview|link|e2e|status|list|down|recover|closeout [--id ID] [--purge] [--accept-unresolved-build "<reason>"]\nlink --id ID [--area product|staff|console] [--path /page] [--locale LOCALE]\nai setup PROVIDER | ai enable PROVIDER --id ID | ai disable --id ID\nstatus --id ID --diagnostics\npreview --mobile-ip <Mac Wi-Fi IPv4>\ne2e --lane ${lanes.join('|')}\nManaged local stands; never owner .env. Manual host package commands are outside these guards.`
     )
     return
   }
@@ -230,7 +230,7 @@ async function execute() {
           id,
           state: m.state,
           watch: localWatchStatus(m),
-          openai: await (await import('./stand/openai.mjs')).openaiStatus(m),
+          ai: await (await import('./stand/ai.mjs')).aiStatus(m),
           ...(m.mobileNames && { mobile: await mobileHealth(m, true) }),
           origins: m.mobileNames
             ? Object.fromEntries(
@@ -392,8 +392,8 @@ async function execute() {
         existing.model?.services?.worker?.environment?.AMCORE_STAND_UUID &&
         ['app-ready', 'preview-verified'].includes(existing.state)
       ) {
-        const { openaiStatus, manageOpenai } = await import('./stand/openai.mjs')
-        if ((await openaiStatus(existing)) !== 'off') await manageOpenai('disable', id)
+        const { aiStatus, manageAi } = await import('./stand/ai.mjs')
+        if ((await aiStatus(existing)) !== 'off') await manageAi('disable', id)
       }
       if (reuseAudit) {
         const { refreshAuditTools } = await import('./lighthouse/reuse.mjs')

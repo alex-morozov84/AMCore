@@ -7,7 +7,7 @@ secret in the database.
 Configure providers and models through seed data or explicit Prisma/data
 migrations. The assistant registry manages assistant versions.
 
-[Use OpenAI on one local preview](../operations/stand-openai.md). The worker can use a separate local key without changing the catalog default.
+[Use an AI provider on one local preview](../operations/stand-ai.md). The worker can use a separate local key without changing the catalog default.
 
 ## Seeded Catalog
 
@@ -42,7 +42,7 @@ When adding a model row:
 - set only true capabilities (`text`, `tools`, `structured_output`, `vision`,
   `pdf`, etc.);
 - enable the provider and model only with matching deployment configuration.
-  In an isolated [OpenAI preview](../operations/stand-openai.md), use a local
+  In an isolated [AI preview](../operations/stand-ai.md), use a local
   catalog fixture and worker permission instead of an environment key. Keep
   that fixture out of production seeds;
 - mark at most one usable model as `isDefault` for the intended default path.
@@ -130,9 +130,9 @@ Before every call the gateway reads enabled model/provider identity from primary
 Postgres. The worker then checks the lease, conversation ownership, stop causes
 and current assistant binding/enabled state under its final admission guard.
 These are admission checks, not a guarantee that an operator mutation can recall
-an already-admitted request. For ordinary runs the adapter resolves the current
+an already-admitted request. For ordinary runs the gateway resolves the current
 secret only after admission. You can rotate a secret in the same allowed slot.
-For a [managed OpenAI preview](../operations/stand-openai.md), the gateway
+For a [managed AI preview](../operations/stand-ai.md), the gateway
 checks the worker file before product admission and checks it again with the
 same permission ID before dispatch.
 

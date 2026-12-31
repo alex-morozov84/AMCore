@@ -71,7 +71,7 @@ Identify the requested result, stable business identity and actual side effect.
   retry and accounting policy. Test concurrent send admission, unknown
   outcomes and atomic usage recording. A new key cannot authorize replay.
   For an owner preview with real AI, follow
-  [OpenAI on one stand](../../../docs/operations/stand-openai.md).
+  [AI providers on one stand](../../../docs/operations/stand-ai.md).
   AI runs/tools: [runs](../../../docs/ai/runs.md). Preserve their own request,
   certainty and retry contracts; do not generalize ordinary-job guarantees.
 - Registering external-service status/probes:

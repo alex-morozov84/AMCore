@@ -7,7 +7,7 @@ start with [Create and update a product](updating-a-fork.md).
 
 [Local development, previews and browser tests](local-stands.md). Agents use managed commands for local DB writes and previews.
 
-[Use OpenAI on one local preview](stand-openai.md).
+[Use an AI provider on one local preview](stand-ai.md).
 
 [Release AMCore source](releasing-amcore.md) (upstream maintainers).
 

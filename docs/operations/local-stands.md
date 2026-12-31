@@ -14,7 +14,7 @@ Ordinary API deployments keep their environment override; managed CI uses this
 fixed setting to check disk headroom before dependency installation. See
 [runner disk cleanup](ci-security.md#docker-e2e-disk-preparation).
 
-[Use OpenAI on one local preview](stand-openai.md).
+[Use an AI provider on one local preview](stand-ai.md).
 
 ## Develop a configured product
 

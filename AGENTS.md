@@ -3,7 +3,7 @@
 When entering a product, read [this checkout’s AMCore instructions](docs/amcore.md). Recheck local rules when switching products.
 
 [Agent development, owner previews and Playwright](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews.
-For real AI, [enable OpenAI on one local preview](docs/operations/stand-openai.md). Require explicit owner approval for that stand. Never ask for a key in chat.
+For real AI, [enable a provider on one local preview](docs/operations/stand-ai.md). Require explicit owner approval for that stand. Never ask for a key in chat.
 
 [Choose a profile](docs/operations/local-stands.md#choose-a-profile) before preparing accounts. Keep closed product actions closed.
 For an eligible protected demo screen, send a [one-time computer link](docs/operations/local-stands.md#open-a-signed-in-preview-on-this-computer) separately from the phone QR. Use the ordinary URL and manual login for product profiles, MFA simulations and unsupported stands.

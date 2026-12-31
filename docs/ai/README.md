@@ -37,7 +37,7 @@ For one structured result from existing private images, follow
   configs (prompt, model, modalities, tool allowlist). See [Assistants](./assistants.md).
 - **Providers & models** — a seeded, capability-gated DB catalog.
   [Providers](./providers.md) normally use environment credentials. A selected
-  [OpenAI preview](../operations/stand-openai.md) uses a worker-only file.
+  [AI preview](../operations/stand-ai.md) uses a worker-only file.
 - **Tools & approvals** — code-owned worker-side tools; `SAFE` auto-runs,
   `SENSITIVE`/`DESTRUCTIVE` park with a localized immutable preview and hash-bound
   owner decision. Disclosure, approval and execution each check current domain

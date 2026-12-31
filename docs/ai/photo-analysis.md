@@ -36,9 +36,8 @@ agree on the provider, data handling, sample, cost ceiling and acceptance criter
 Compare one and two views of the same labeled objects. Measure invalid structure,
 wrong guesses, unknowns, invented values on hidden fields, latency and cost separately.
 
-For an [OpenAI preview](../operations/stand-openai.md#connect-a-product-action),
-adapt the example's Anthropic policy in the fork. Check the selected OpenAI
-model and current preview permission in the API. Save the permission ID with
+For an [AI preview](../operations/stand-ai.md#connect-a-product-action),
+check the selected provider, model and current preview permission in the API. Save the permission ID with
 the confirmed action and pass it to the worker gateway alongside the existing
 `beforeDispatch` check. Keep the action key separate for deduplication.
 

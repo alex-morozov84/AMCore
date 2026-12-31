@@ -11,7 +11,11 @@ import {
   type AiMetricsProvider,
   MetricsService,
 } from '../../observability/index.js'
-import { endpointBinding, freezeAiModel } from '../registry/ai-execution-descriptor.js'
+import {
+  endpointBinding,
+  freezeAiModel,
+  standService,
+} from '../registry/ai-execution-descriptor.js'
 import { AiModelRegistry } from '../registry/ai-model-registry.service.js'
 import type { ResolvedAiModel } from '../registry/ai-registry.types.js'
 import { AiUsageLedgerService } from '../usage/ai-usage-ledger.service.js'
@@ -162,7 +166,7 @@ export class ModelGateway {
   private async prepare(
     request: AiGenerateRequest
   ): Promise<{ model: ResolvedAiModel; adapter: AiProviderAdapter; stand?: string }> {
-    const stand = request.standOpenAiId
+    const stand = request.standAiId
     const resolved = request.execution
       ? null
       : await this.resolveModel(request.modelSlug, request.abortSignal)
@@ -216,11 +220,7 @@ export class ModelGateway {
     const permitted =
       stand === undefined
         ? this.registry.hasCredential(model)
-        : !!stand &&
-          !!request.beforeDispatch &&
-          model.provider.type === 'OPENAI' &&
-          model.provider.credentialSlot === 'default' &&
-          this.env.get('PROCESS_ROLE') === 'worker'
+        : !!stand && !!request.beforeDispatch && this.env.get('PROCESS_ROLE') === 'worker'
     if (!permitted || adapter === undefined) {
       throw AiGatewayException.modelNotConfigured(model.slug)
     }
@@ -236,11 +236,18 @@ export class ModelGateway {
   }
 
   private async standKey(model: ResolvedAiModel, id: string): Promise<string> {
-    if ((await this.registry.standOpenAiId()) !== id)
+    const { type, credentialSlot } = model.provider
+    const service = standService(model)
+    if (
+      !service ||
+      !this.credentials.resolveEnvKey(type, credentialSlot) ||
+      (await this.registry.standAiId(model)) !== id
+    )
       throw AiGatewayException.modelNotConfigured(model.slug)
-    const value = await readFile('/run/amcore-openai/key', 'utf8').catch(() => '')
+    const value = await readFile('/run/amcore-ai/key', 'utf8').catch(() => '')
     const [fileId, key] = value.split('\n')
-    if (!key || fileId !== id) throw AiGatewayException.modelNotConfigured(model.slug)
+    if (!key || fileId !== service + ':' + id)
+      throw AiGatewayException.modelNotConfigured(model.slug)
     return key
   }
 

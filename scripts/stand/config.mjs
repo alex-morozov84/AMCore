@@ -26,7 +26,7 @@ import {
   usesOAuthFixture,
 } from './apple-oauth-fixture.mjs'
 
-export const openaiTmpfs = 'rw,noexec,nosuid,nodev,size=64k,uid=1001,mode=0700'
+export const aiTmpfs = 'rw,noexec,nosuid,nodev,size=64k,uid=1001,mode=0700'
 export const label = 'org.amcore.stand'
 // Services whose images the stand builds itself. Only these carry ownership labels on
 // the built image (`build.labels`); pulled images (postgres, redis, caddy) never do.
@@ -248,8 +248,7 @@ export async function configuration(m) {
       yaml += '      target: development\n'
       yaml += stringify(watchDefinition(m, service)).trimEnd().replace(/^/gm, '    ') + '\n'
     }
-    if (interactive && service === 'worker')
-      yaml += `    tmpfs: ["/run/amcore-openai:${openaiTmpfs}"]\n`
+    if (interactive && service === 'worker') yaml += `    tmpfs: ["/run/amcore-ai:${aiTmpfs}"]\n`
     if (service === 'seed')
       yaml +=
         `      context: ${JSON.stringify(m.snapshot)}\n      dockerfile: apps/api/Dockerfile\n      target: build\n` +
