@@ -12,6 +12,8 @@ versions they name. For current source-update instructions, see
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-31
+
 ### Added
 
 - The [fork update comparison](docs/operations/updating-a-fork.md#check-for-losses-during-an-update) provides a numbered checklist for tracking every Review finding against the resolved tree.
@@ -3256,7 +3258,8 @@ production-readiness work and the platform foundation built so far.
 
 ---
 
-[Unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/alex-morozov84/AMCore/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/alex-morozov84/AMCore/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/alex-morozov84/AMCore/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/alex-morozov84/AMCore/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/alex-morozov84/AMCore/compare/v0.13.4...v0.14.0
