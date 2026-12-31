@@ -162,12 +162,14 @@ test('Audit event and name journeys keep filters useful', async ({ page }) => {
     await page.keyboard.press('Escape')
   }
   await chooseZone(1)
+  // DayPicker ends at December. Cross a month boundary with tomorrow still in view.
+  const today = new Date('2024-01-31T12:00:00Z')
+  await page.clock.setFixedTime(today)
   await page.getByRole('button', { name: messages.console.audit.recentDay }).click()
   await expect(page.getByText(messages.console.audit.rangePending, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: messages.console.audit.chooseDates }).click()
   await expect(page.getByLabel(messages.console.audit.startTime)).not.toHaveValue('')
   await expect(page.getByLabel(messages.console.audit.endTime)).not.toHaveValue('')
-  const today = new Date()
   const isoDay = (offset: number) =>
     new Date(today.getTime() + offset * 86_400_000).toISOString().slice(0, 10)
   const calendarDay = (offset: number) =>

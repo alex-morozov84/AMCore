@@ -2,6 +2,8 @@
 
 [Managed local stands and browser tests](docs/operations/local-stands.md). Agents use managed commands for local DB writes and previews. For reviewer access, see [HTTPS and phone previews](docs/operations/local-stands.md#open-an-https-preview-on-the-mac). For panel links from `pnpm local`, see [local panel hostnames](docs/operations/local-stands.md#local-panel-hostnames).
 
+[Use an AI provider on one local preview](docs/operations/stand-ai.md).
+
 For a closed product, [choose or connect a stand profile](docs/operations/local-stands.md#choose-a-profile) before preparing a review.
 
 Thanks for your interest in contributing. This document explains how to set up the project and submit changes.
@@ -351,9 +353,13 @@ For product additions, check [process roles](docs/backend/architecture-and-conve
 
 ## Before Submitting a PR
 
-1. Run `pnpm lint` and `pnpm typecheck` — must pass.
-2. Run `pnpm test` — all tests must pass.
-3. Run `pnpm format:check` — or `pnpm format` to fix.
+Plan [which checks CI covers](docs/contributing/team-workflow.md#verify-the-result-and-the-instructions)
+before running commands. Checks assigned to PR CI can be pending when the PR opens.
+Verify each applicable result on the reviewed revision before merge.
+
+1. Require passing `pnpm lint` and `pnpm typecheck`.
+2. Require all tests in `pnpm test` to pass.
+3. Require passing `pnpm format:check`. Use `pnpm format` to fix formatting.
 4. Check docs impact. Follow the [documentation writing guide](docs/documentation-guide.md).
    Update affected `README.md`, `AGENTS.md`, and `docs/`
    pages when behavior, API contracts, extension points, security invariants,
@@ -381,7 +387,7 @@ For product additions, check [process roles](docs/backend/architecture-and-conve
    `next dev` target can't prove "zero violations" (Turbopack's own HMR
    tooling noise). See
    [`docs/frontend/browser-security-and-csp.md`](docs/frontend/browser-security-and-csp.md).
-8. **Web bundle growth:** after `pnpm build`, run `pnpm check:route-budgets`. If a
+8. **Web bundle growth:** when the web build applies, verify `pnpm check:route-budgets` after `pnpm build`. If a
    page is over its limit, reduce the cost or raise the limit in the same PR and
    explain why; see [route bundle budgets](docs/frontend/bundle-budget.md).
 9. Fill in the [PR template](.github/PULL_REQUEST_TEMPLATE.md) and ensure the checklist is satisfied.

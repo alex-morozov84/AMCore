@@ -61,6 +61,19 @@ export function endpointBinding(model: ResolvedAiModel): AiExecutionDescriptor['
     : { kind: 'built_in' }
 }
 
+export function standService(model: ResolvedAiModel): string | null {
+  const { type, credentialSlot, baseUrl } = model.provider
+  if (credentialSlot !== 'default' || type === AiProviderType.MOCK) return null
+  if (type !== AiProviderType.OPENAI_COMPATIBLE) return type.toLowerCase()
+  if (!baseUrl?.toLowerCase().startsWith('https://')) return null
+  try {
+    const endpoint = endpointBinding(model)
+    return endpoint.kind === 'compatible' ? 'compatible-' + endpoint.sha256 : null
+  } catch {
+    return null
+  }
+}
+
 export function freezeAiModel(model: ResolvedAiModel): AiExecutionDescriptor {
   return aiExecutionDescriptorSchema.parse({
     version: 1,

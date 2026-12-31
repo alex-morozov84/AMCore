@@ -12,7 +12,7 @@ import { AiCredentialResolver } from '../gateway/credential-resolver.js'
 
 import { AiCatalogCache } from './ai-catalog-cache.js'
 import { AiCatalogLoad } from './ai-catalog-load.js'
-import type { AiExecutionDescriptor } from './ai-execution-descriptor.js'
+import { type AiExecutionDescriptor, standService } from './ai-execution-descriptor.js'
 import {
   type AiCatalogAvailability,
   type AiCatalogSnapshot,
@@ -109,7 +109,9 @@ export class AiModelRegistry {
       providers.set(model.provider.id, entry)
     }
     const keyed = [...providers.values()].filter((entry) => entry.requiresKey && entry.hasKey)
-    const credentialedDefault = snapshot.some((model) => model.isDefault && this.hasCredential(model))
+    const credentialedDefault = snapshot.some(
+      (model) => model.isDefault && this.hasCredential(model)
+    )
     const hasMock = snapshot.some((model) => model.provider.type === AiProviderType.MOCK)
     return {
       providersWithModels: providers.size,
@@ -117,6 +119,19 @@ export class AiModelRegistry {
       effectiveDefault: credentialedDefault ? 'credentialed' : hasMock ? 'mock' : 'none',
       cacheSeconds: this.env.get('AI_CATALOG_CACHE_TTL_SECONDS'),
     }
+  }
+
+  /** Opaque version for a product confirmation. Never implies provider readiness. */
+  async standAiId(model: ResolvedAiModel): Promise<string | null> {
+    const uuid = this.env.get('AMCORE_STAND_UUID')
+    if (!uuid || this.env.get('NODE_ENV') !== 'development') return null
+    const service = standService(model)
+    if (!service) return null
+    const [stand] = await this.prisma.$queryRaw<{ activation: string | null }[]>`
+      SELECT ai_access AS activation FROM stand_meta.identity WHERE uuid = ${uuid}
+    `
+    const [provider, id] = stand?.activation?.split(':') ?? []
+    return provider === service && id ? id : null
   }
 
   /** Primary-PG permission read. Cached enabled state is never execution authority. */

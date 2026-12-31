@@ -65,7 +65,9 @@ After merging and regenerating instructions, verify team choices and report chan
    [Preserve database history](../../../docs/operations/updating-a-fork.md#preserve-database-history-and-rehearse-data-changes)
    on disposable databases before rollout.
 4. [Check the installation and keep focused API evidence](../../../docs/operations/fork-update-checks.md) for the exact tree.
-   Check the resolved tree before building. Keep hooks enabled. Repeat affected checks if the committed tree differs.
+   Check the resolved tree before building. Keep hooks enabled. Follow the
+   [verification plan in steps 4 and 5](../../../docs/operations/updating-a-fork.md#update-to-a-selected-release).
+   Repeat affected local checks if the committed tree differs.
 5. Deliver through a product PR with a **merge commit**, then prove ancestry.
    Deployment is a separate operation.
 

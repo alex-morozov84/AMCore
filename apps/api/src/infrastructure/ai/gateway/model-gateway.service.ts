@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+
 import { HttpStatus } from '@nestjs/common'
 import { Inject, Injectable } from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
@@ -9,7 +11,11 @@ import {
   type AiMetricsProvider,
   MetricsService,
 } from '../../observability/index.js'
-import { endpointBinding, freezeAiModel } from '../registry/ai-execution-descriptor.js'
+import {
+  endpointBinding,
+  freezeAiModel,
+  standService,
+} from '../registry/ai-execution-descriptor.js'
 import { AiModelRegistry } from '../registry/ai-model-registry.service.js'
 import type { ResolvedAiModel } from '../registry/ai-registry.types.js'
 import { AiUsageLedgerService } from '../usage/ai-usage-ledger.service.js'
@@ -68,9 +74,10 @@ export class ModelGateway {
   }
 
   async generateText(request: AiGenerateRequest): Promise<AiTextResult> {
-    const { model, adapter } = await this.prepare(request)
+    const { model, adapter, stand } = await this.prepare(request)
     await request.beforeDispatch?.()
-    const call = this.adapterCall(model, request)
+    const key = stand === undefined ? undefined : await this.standKey(model, stand)
+    const call = this.adapterCall(model, request, key)
     // Preparation itself yields: the caller may abort before this continuation dispatches.
     if (request.abortSignal?.aborted === true) throw AiGatewayException.aborted(model.provider.type)
     try {
@@ -87,13 +94,14 @@ export class ModelGateway {
     request: AiGenerateRequest,
     schema: ZodType<T>
   ): Promise<AiObjectResult<Exclude<T, null | undefined>>> {
-    const { model, adapter } = await this.prepare(request)
+    const { model, adapter, stand } = await this.prepare(request)
     if (request.abortSignal?.aborted === true) throw AiGatewayException.aborted(model.provider.type)
     if (model.capabilities.structured_output !== true || adapter.generateObject === undefined) {
       throw AiGatewayException.capabilityUnsupported(model.slug, 'structured_output')
     }
     await request.beforeDispatch?.()
-    const call = this.adapterCall(model, request)
+    const key = stand === undefined ? undefined : await this.standKey(model, stand)
+    const call = this.adapterCall(model, request, key)
     try {
       const result = await adapter.generateObject(call, schema)
       if (result.object === null || result.object === undefined) {
@@ -157,7 +165,8 @@ export class ModelGateway {
 
   private async prepare(
     request: AiGenerateRequest
-  ): Promise<{ model: ResolvedAiModel; adapter: AiProviderAdapter }> {
+  ): Promise<{ model: ResolvedAiModel; adapter: AiProviderAdapter; stand?: string }> {
+    const stand = request.standAiId
     const resolved = request.execution
       ? null
       : await this.resolveModel(request.modelSlug, request.abortSignal)
@@ -208,7 +217,11 @@ export class ModelGateway {
     }
     // Central gate (B.2 follow-up): a key-less model or a type with no adapter is not configured.
     const adapter = this.adapters.get(model.provider.type)
-    if (!this.registry.hasCredential(model) || adapter === undefined) {
+    const permitted =
+      stand === undefined
+        ? this.registry.hasCredential(model)
+        : !!stand && !!request.beforeDispatch && this.env.get('PROCESS_ROLE') === 'worker'
+    if (!permitted || adapter === undefined) {
       throw AiGatewayException.modelNotConfigured(model.slug)
     }
     // Central multimodal capability gate (Arc G): the correctness boundary for any caller,
@@ -217,17 +230,38 @@ export class ModelGateway {
     if (unsupported !== null) {
       throw AiGatewayException.capabilityUnsupported(model.slug, unsupported)
     }
-    return { model, adapter }
+    // A worker restart loses tmpfs. Refuse before the product marks its attempt sent.
+    if (stand !== undefined) await this.standKey(model, stand)
+    return { model, adapter, stand }
   }
 
-  private adapterCall(model: ResolvedAiModel, request: AiGenerateRequest): AiAdapterCall {
+  private async standKey(model: ResolvedAiModel, id: string): Promise<string> {
+    const { type, credentialSlot } = model.provider
+    const service = standService(model)
+    if (
+      !service ||
+      !this.credentials.resolveEnvKey(type, credentialSlot) ||
+      (await this.registry.standAiId(model)) !== id
+    )
+      throw AiGatewayException.modelNotConfigured(model.slug)
+    const value = await readFile('/run/amcore-ai/key', 'utf8').catch(() => '')
+    const [fileId, key] = value.split('\n')
+    if (!key || fileId !== service + ':' + id)
+      throw AiGatewayException.modelNotConfigured(model.slug)
+    return key
+  }
+
+  private adapterCall(
+    model: ResolvedAiModel,
+    request: AiGenerateRequest,
+    standKey?: string
+  ): AiAdapterCall {
     if (request.abortSignal?.aborted === true) throw AiGatewayException.aborted(model.provider.type)
     return {
       model,
-      credential: this.credentials.getCredential(
-        model.provider.type,
-        model.provider.credentialSlot
-      ),
+      credential:
+        standKey ??
+        this.credentials.getCredential(model.provider.type, model.provider.credentialSlot),
       system: request.system,
       messages: request.messages,
       tools: request.tools,

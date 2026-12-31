@@ -276,11 +276,15 @@ In your first assessment, [check the active agent instructions](../amcore.md#whe
 4. Install dependencies from the merged lockfile before running checks or committing.
    [Check the installation](fork-update-checks.md) immediately. Bind each focused API result to the tested tree.
    If you prepared a comparison, [check the resolved merge](#check-for-losses-during-an-update) before building.
-   Run the target release's checks plus product tests and affected deployment/data checks.
+   Plan the [contributor checks](../../CONTRIBUTING.md#before-submitting-a-pr),
+   target release checks, product tests and affected deployment/data checks.
+   [Assign checks to CI or local verification](../contributing/team-workflow.md#verify-the-result-and-the-instructions).
+   Complete local prerequisites and uncovered checks here. Verify product CI results in step 5.
+   If a rehearsal ends before publication, report planned CI checks as pending.
+   A rehearsal cannot certify delivery. If the product has no CI, follow the same coverage rule.
    If the update adds queue support, [verify the shared queue](local-resources.md#update-a-fork).
    Move custom stand preparation to [product profiles](local-stands.md#connect-a-product-profile).
    Preserve every required use and refusal. Check the original ID and data before retiring old commands.
-   At minimum follow [contributor checks](../../CONTRIBUTING.md#before-submitting-a-pr).
    Verify product permissions, translations, dependencies and chosen locale/Console/admin placement.
    A successful textual merge does not prove the result works. Rehearse database changes as described below.
 5. Save the reviewed index tree, then commit and compare the committed tree with that saved tree:
@@ -293,7 +297,7 @@ In your first assessment, [check the active agent instructions](../amcore.md#whe
    If a hook fails, stop here: the merge and your conflict resolution remain in progress.
    Inspect the index and working tree, fix the cause, and repeat this step after the affected checks pass.
    If hooks rewrite files and the commit succeeds, those edits are already in the commit; the staged diff can be empty.
-   If the tree differs before or after commit, repeat affected checks and any [local comparison](#check-for-losses-during-an-update) before pushing.
+   If the tree differs before or after commit, repeat affected local checks and any [local comparison](#check-for-losses-during-an-update) before pushing.
    Recheck the product target against `P` and the current branch against `UPDATE_BRANCH`.
    Stop if either changed. With approval, push that branch and open the PR in the **product**:
 

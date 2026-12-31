@@ -7,6 +7,8 @@ secret in the database.
 Configure providers and models through seed data or explicit Prisma/data
 migrations. The assistant registry manages assistant versions.
 
+[Use an AI provider on one local preview](../operations/stand-ai.md). The worker can use a separate local key without changing the catalog default.
+
 ## Seeded Catalog
 
 `pnpm --filter api db:seed` seeds:
@@ -39,8 +41,10 @@ When adding a model row:
 - store the provider's real model identifier in `providerModelName`;
 - set only true capabilities (`text`, `tools`, `structured_output`, `vision`,
   `pdf`, etc.);
-- enable the provider and model only when the matching env credential/config
-  exists;
+- enable the provider and model only with matching deployment configuration.
+  In an isolated [AI preview](../operations/stand-ai.md), use a local
+  catalog fixture and worker permission instead of an environment key. Keep
+  that fixture out of production seeds;
 - mark at most one usable model as `isDefault` for the intended default path.
 
 Models are selected by slug. A bound assistant's `modelSelection` is
@@ -126,8 +130,11 @@ Before every call the gateway reads enabled model/provider identity from primary
 Postgres. The worker then checks the lease, conversation ownership, stop causes
 and current assistant binding/enabled state under its final admission guard.
 These are admission checks, not a guarantee that an operator mutation can recall
-an already-admitted request. The adapter resolves the current secret only after
-admission: rotating a secret in the same allowed slot is supported.
+an already-admitted request. For ordinary runs the gateway resolves the current
+secret only after admission. You can rotate a secret in the same allowed slot.
+For a [managed AI preview](../operations/stand-ai.md), the gateway
+checks the worker file before product admission and checks it again with the
+same permission ID before dispatch.
 
 Built-in families ignore DB `baseUrl`. Custom compatible endpoints require HTTPS,
 or HTTP at the literal loopback hosts `localhost`, `127.0.0.1`, `[::1]` for local

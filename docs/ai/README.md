@@ -35,8 +35,9 @@ For one structured result from existing private images, follow
   content streaming; clients refetch durable state over HTTP.
 - **Assistants** — a SUPER_ADMIN registry of versioned, **immutable** assistant
   configs (prompt, model, modalities, tool allowlist). See [Assistants](./assistants.md).
-- **Providers & models** — a seeded, capability-gated DB catalog; secrets stay in
-  env vars. See [Providers](./providers.md).
+- **Providers & models** — a seeded, capability-gated DB catalog.
+  [Providers](./providers.md) normally use environment credentials. A selected
+  [AI preview](../operations/stand-ai.md) uses a worker-only file.
 - **Tools & approvals** — code-owned worker-side tools; `SAFE` auto-runs,
   `SENSITIVE`/`DESTRUCTIVE` park with a localized immutable preview and hash-bound
   owner decision. Disclosure, approval and execution each check current domain
