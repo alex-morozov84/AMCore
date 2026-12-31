@@ -54,7 +54,7 @@ export function checkOwners(trees, root, base, report, args = []) {
   const changed = changes(p.files, r.files, 'Product changes')
   const links = adaptations(args, trees, incoming)
   const adapted = incoming.filter((f) => r.files.has(f) && r.files.get(f) !== u.files.get(f))
-  if (adapted.length) report(1, `Check release cases in ${adapted.join('\n')}`)
+  for (const file of adapted) report(1, `Check release cases in ${file}`)
   const head = git('.', 'rev-parse', 'HEAD')
   const source = { base, head, checkout: head }
   const additions = changed.filter((file) => !p.files.has(file))

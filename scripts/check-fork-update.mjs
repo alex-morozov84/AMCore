@@ -12,7 +12,10 @@ const root = process.cwd()
 const candidate = resolve(import.meta.dirname, '..')
 const settings = ['locales', 'admin-console', 'product-admin'].map((key) => `${config}/${key}.json`)
 
+const reviews = []
+
 function report(level, detail) {
+  if (level === 1) reviews.push(detail)
   console.error(['', 'Review', 'Violation', 'Cannot compare'][level], detail)
   process.exitCode = Math.max(process.exitCode ?? 0, level)
 }
@@ -113,4 +116,12 @@ try {
     console.log('No discrepancies found. Review behavior and run product checks.')
 } catch (error) {
   report(3, error instanceof SyntaxError ? 'Invalid JSON input' : error.message)
+} finally {
+  if (process.exitCode !== 3) {
+    console.log(`\nReview checklist — P=${product} U=${release} R=${result}`)
+    console.log(`Reviewed: 0/${reviews.length}`)
+    for (const [index, detail] of reviews.entries()) {
+      console.log(`- [ ] ${index + 1}. ${detail.replaceAll('\n', '\n  ')}`)
+    }
+  } else console.log('Review checklist unavailable: comparison incomplete.')
 }

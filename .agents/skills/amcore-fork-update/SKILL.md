@@ -67,6 +67,8 @@ After merging and regenerating instructions, verify team choices and report chan
 4. [Check the installation and keep focused API evidence](../../../docs/operations/fork-update-checks.md) for the exact tree.
    Check the resolved tree before building. Keep hooks enabled. Follow the
    [verification plan in steps 4 and 5](../../../docs/operations/updating-a-fork.md#update-to-a-selected-release).
+   Complete the [Review checklist](../../../docs/operations/updating-a-fork.md#check-for-losses-during-an-update)
+   for the exact tree. Report the reviewed count, open items and test execution results.
    Repeat affected local checks if the committed tree differs.
 5. Deliver through a product PR with a **merge commit**, then prove ancestry.
    Deployment is a separate operation.
