@@ -14,6 +14,8 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- [Use OpenAI on one local preview](docs/operations/stand-openai.md). Forks opt in per product action. Other stands keep their existing settings.
+
 - [Check installed dependencies](docs/operations/fork-update-checks.md) before preparing API tests during a fork update. The guide includes examples for focused results and database upgrades.
 
 - **Before merging**, [follow the target release guide](docs/operations/updating-a-fork.md#update-to-a-selected-release) and save your product’s access rules and browser list. The local comparison now flags the first transfer of access rules for review.

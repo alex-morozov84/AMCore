@@ -9,6 +9,7 @@ import { optionalEnvString } from './helpers.js'
 // An enabled provider with no key is gated out at runtime (the gateway falls back
 // to the key-less `mock` provider), so these stay optional with no refinement force.
 export const aiEnv = z.object({
+  AMCORE_STAND_UUID: z.uuid().optional(),
   ANTHROPIC_API_KEY: optionalEnvString(),
   OPENAI_API_KEY: optionalEnvString(),
   OPENROUTER_API_KEY: optionalEnvString(),

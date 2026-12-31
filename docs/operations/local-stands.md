@@ -14,6 +14,8 @@ Ordinary API deployments keep their environment override; managed CI uses this
 fixed setting to check disk headroom before dependency installation. See
 [runner disk cleanup](ci-security.md#docker-e2e-disk-preparation).
 
+[Use OpenAI on one local preview](stand-openai.md).
+
 ## Develop a configured product
 
 Start Docker with Compose 5.5.0 or newer. Run `pnpm local` from the product

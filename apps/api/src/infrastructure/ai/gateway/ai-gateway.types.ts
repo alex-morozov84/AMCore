@@ -83,9 +83,11 @@ export interface AiUsageContext {
 
 /** What a caller asks the gateway to generate. `modelSlug` omitted → the gated default model. */
 export interface AiGenerateRequest {
+  /** Persist the version confirmed at submission. Never replace it on delivery. */
+  standOpenAiId?: string
   modelSlug?: string
   execution?: AiExecutionDescriptor
-  /** Caller-owned final admission after preparation, before resolving the secret. */
+  /** Caller-owned final admission after preparation, before passing credentials to the adapter. */
   beforeDispatch?: () => Promise<void>
   system?: string
   messages: AiGenerateMessage[]

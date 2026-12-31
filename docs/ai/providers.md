@@ -7,6 +7,8 @@ secret in the database.
 Configure providers and models through seed data or explicit Prisma/data
 migrations. The assistant registry manages assistant versions.
 
+[Use OpenAI on one local preview](../operations/stand-openai.md). The worker can use a separate local key without changing the catalog default.
+
 ## Seeded Catalog
 
 `pnpm --filter api db:seed` seeds:
@@ -39,8 +41,10 @@ When adding a model row:
 - store the provider's real model identifier in `providerModelName`;
 - set only true capabilities (`text`, `tools`, `structured_output`, `vision`,
   `pdf`, etc.);
-- enable the provider and model only when the matching env credential/config
-  exists;
+- enable the provider and model only with matching deployment configuration.
+  In an isolated [OpenAI preview](../operations/stand-openai.md), use a local
+  catalog fixture and worker permission instead of an environment key. Keep
+  that fixture out of production seeds;
 - mark at most one usable model as `isDefault` for the intended default path.
 
 Models are selected by slug. A bound assistant's `modelSelection` is

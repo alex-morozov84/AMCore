@@ -23,4 +23,11 @@ export async function initializeMarker(m) {
     )
   }
   await dataAdmission(m)
+  if (m.purpose === 'preview' && m.watchExpected) {
+    await localSql(
+      m,
+      "ALTER TABLE stand_meta.identity ADD COLUMN IF NOT EXISTS openai_id uuid; UPDATE stand_meta.identity SET openai_id=NULL WHERE uuid=:'uuid'",
+      { uuid: m.uuid }
+    )
+  }
 }

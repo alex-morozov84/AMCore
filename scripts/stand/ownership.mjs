@@ -154,6 +154,7 @@ export async function dataAdmission(m, bootstrap = false, verify) {
     // An admitted fixture must still match its target. It has no reason to rewrite the manifest.
     if (verify) await verify()
     else await save(m)
+    return items.container
   })
 }
 // Every entry point (down, recover, the e2e finally, the bind-race retry and closeout)

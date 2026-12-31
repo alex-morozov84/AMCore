@@ -26,6 +26,7 @@ import {
   usesOAuthFixture,
 } from './apple-oauth-fixture.mjs'
 
+export const openaiTmpfs = 'rw,noexec,nosuid,nodev,size=64k,uid=1001,mode=0700'
 export const label = 'org.amcore.stand'
 // Services whose images the stand builds itself. Only these carry ownership labels on
 // the built image (`build.labels`); pulled images (postgres, redis, caddy) never do.
@@ -84,7 +85,9 @@ export async function configuration(m) {
   // The site origin must be https and trusted, so it is added to the trusted origins below.
   const siteOrigin = process.env.AMCORE_STAND_WEB_SITE_ORIGIN ?? ''
   const seoIndexing = process.env.AMCORE_STAND_WEB_SEO_INDEXING ?? ''
+  const interactive = m.purpose === 'preview' && m.watchExpected
   const app = {
+    ...(interactive && { AMCORE_STAND_UUID: m.uuid }),
     NODE_ENV: 'development',
     HEALTH_DISK_THRESHOLD_PERCENT: managedReadiness.threshold,
     ...mfaE2EEnvironment(m),
@@ -245,6 +248,8 @@ export async function configuration(m) {
       yaml += '      target: development\n'
       yaml += stringify(watchDefinition(m, service)).trimEnd().replace(/^/gm, '    ') + '\n'
     }
+    if (interactive && service === 'worker')
+      yaml += `    tmpfs: ["/run/amcore-openai:${openaiTmpfs}"]\n`
     if (service === 'seed')
       yaml +=
         `      context: ${JSON.stringify(m.snapshot)}\n      dockerfile: apps/api/Dockerfile\n      target: build\n` +

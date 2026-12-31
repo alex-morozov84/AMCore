@@ -565,6 +565,15 @@ test('preview Watch uses checkout inputs and preserves MFA replacements', async 
     stand.watchExpected = true
     await configuration(stand)
     assertRenderedPlacement(stand, stand.model.services, settings, placement)
+    for (const [service, spec] of Object.entries(stand.model.services)) {
+      assert.equal(spec.environment?.OPENAI_API_KEY, undefined)
+      assert.equal(
+        spec.environment?.AMCORE_STAND_UUID,
+        ['api', 'worker'].includes(service) ? stand.uuid : undefined
+      )
+      if (service === 'worker') assert.match(spec.tmpfs[0], /^\/run\/amcore-openai:/)
+      else assert.equal(spec.tmpfs, undefined)
+    }
     for (const name of ['web', 'api', 'worker']) {
       const service = stand.model.services[name]
       assert.equal(service.build.target, 'development')
