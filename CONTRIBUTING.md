@@ -354,8 +354,8 @@ For product additions, check [process roles](docs/backend/architecture-and-conve
 ## Before Submitting a PR
 
 Plan [which checks CI covers](docs/contributing/team-workflow.md#verify-the-result-and-the-instructions)
-before running commands. For each applicable check below, verify the result
-before merge. Use CI evidence where available.
+before running commands. Checks assigned to PR CI can be pending when the PR opens.
+Verify each applicable result on the reviewed revision before merge.
 
 1. Require passing `pnpm lint` and `pnpm typecheck`.
 2. Require all tests in `pnpm test` to pass.
