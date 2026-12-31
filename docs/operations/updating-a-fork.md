@@ -415,9 +415,10 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    Check assertions and helpers even when case IDs match. A retained ID proves neither execution nor equivalent coverage.
    File comparison cannot prove equivalent behavior. Exercise both admission and denial after revocation.
    Exit 3 means the comparison failed. Repair the input or environment. Exit 2 requires correcting a violation.
-   Stop on startup errors. Save the full report and copy its numbered Review checklist into the product review record.
+   Stop on startup errors. Keep the full report and raw checklist private. Exit 1 requires review of every listed item.
    The checklist names P, U and R. A comparison that exits 3 cannot provide a complete checklist.
-   For each item, record the decision, owner, reason, behavior check, result and any lost coverage.
+   For each item, record the decision, owner, reason, behavior check, result and any lost coverage in the product PR.
+   Use the checklist numbers to match decisions to the private report and redact sensitive details before sharing.
    Compare applicable expectations from both parents with R, including setup, actions, positive and negative assertions,
    side effects and helpers. For a replacement, name the test that preserves each guarantee and record its execution separately.
    Mark each item only after you have evidence or a justified change accepted under team rules.
