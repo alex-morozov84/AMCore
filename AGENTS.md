@@ -78,6 +78,7 @@ If a local build, test or stand waits, check [pnpm resources](docs/operations/lo
 before retrying. Waiting commands resume automatically. For a stalled preview or API test,
 use [stand diagnostics](docs/operations/local-stands.md#diagnose-a-slow-or-unavailable-stand) or [API preparation recovery](docs/operations/local-stands.md#resolve-api-e2e-preparation-errors).
 
+Before scheduling checks, [check CI coverage](docs/contributing/team-workflow.md#verify-the-result-and-the-instructions).
 Use the smallest check that exercises the change. Report setup failures and the
 behavior they blocked. Follow the [verification plan](docs/frontend/testing.md#verification-plan-not-retries)
 and [live terminal guidance](docs/frontend/testing.md#observable-long-running-checks).
@@ -232,11 +233,7 @@ before rollout. Do not change API/worker role defaults to satisfy image checks.
   link the ADR/public doc once one exists; never a private planning-thread
   section. `.husky/pre-push` runs the static (non-`:live`) half of
   `pnpm test:observability-contract` automatically on every push (see
-  `docs/operations/ci-security.md`), so this is enforced mechanically, not
-  only by remembering the rule — but a fast local check is still worth
-  running proactively (`pnpm test:observability-contract`) whenever a change
-  touches a git-tracked file outside `ai/` itself, rather than discovering a
-  violation only at push time.
+  `docs/operations/ci-security.md`).
 - First-time setup of `strict` repo protections (they do not travel with a
   fork): `bash scripts/setup-repo-security.sh` — see
   `docs/operations/ci-security.md` → _Strict security setup after forking_. The

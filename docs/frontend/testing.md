@@ -1089,13 +1089,14 @@ with an application failure.
 
 ### Verification plan, not retries
 
-Before running a suite, write down which changed risk it proves and choose the
+Before running a suite, [check CI coverage](../contributing/team-workflow.md#verify-the-result-and-the-instructions).
+Write down which changed risk it proves and choose the
 smallest appropriate layer from [Which layer should I add a test at?](#which-layer-should-i-add-a-test-at).
-Run cheap static and unit checks first. If the stand is still getting ready, use
-a focused component test for an interim result on a form change. Before accepting
+For local gaps, run cheap static and unit checks first. While the stand starts,
+a focused component test can cover a missing form check. Before accepting
 the change, verify the affected interaction in a running app. Use the Watch
-stand if it already serves the changed version. Run a
-Docker-backed or full-browser check once per unchanged review iteration, after
+stand if it already serves the changed version. For gaps that require Docker
+or a full browser, run the check once per unchanged review iteration, after
 the changes it covers are settled. A passing result remains valid until that
 behavior changes. Run required final delivery and CI checks at their usual stage.
 

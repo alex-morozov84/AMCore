@@ -239,7 +239,18 @@ and limits to the owner, then stop writing after the transfer. See the
 
 ## Verify the result and the instructions
 
-Start with the [smallest test that proves the risk](../operations/adding-tests.md).
+Before scheduling checks, compare the changed risks with the project's
+[CI selection](../operations/ci-security.md#selection-modes). Authors and reviewers
+must not manually run a check locally when CI covers the same behavior under
+equivalent conditions. Keep required Git hooks, pre-publication safeguards and
+owner previews. Run the [smallest local check](../operations/adding-tests.md)
+for gaps, including product scenarios, settings or devices CI cannot exercise.
+
+Verify that each required case ran and passed on the reviewed revision.
+An inapplicable job needs no local run.
+If CI is absent or misses a required case,
+cover the gap locally where permitted or report it as unresolved. Keep all
+required CI gates. To diagnose a failure, reproduce only the affected case.
 Retain the first failure and distinguish an environment problem from a product
 defect. When replacing a test, record the retained witness, the controlled
 fault it detects and any lost coverage. A mock browser lane does not prove
@@ -270,7 +281,7 @@ Keep the product task in its own queue.
 Install and [verify Git hooks in the authoring checkout](../operations/ci-security.md#local-commit-hooks-scope-and-limits).
 Use an isolated checkout to confirm that Git calls the message hook and rejects
 an invalid message. The inherited commit hook also restricts attribution
-trailers. Choose checks by risk and compare CI evidence with the exact revision.
+trailers. Use the [verification results](#verify-the-result-and-the-instructions) for the exact revision.
 When the base changes, revisit affected interactions and recheck them.
 Apply the declared Git delivery mode and verify live protections separately.
 
