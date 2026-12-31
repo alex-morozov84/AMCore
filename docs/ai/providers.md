@@ -130,8 +130,11 @@ Before every call the gateway reads enabled model/provider identity from primary
 Postgres. The worker then checks the lease, conversation ownership, stop causes
 and current assistant binding/enabled state under its final admission guard.
 These are admission checks, not a guarantee that an operator mutation can recall
-an already-admitted request. The adapter resolves the current secret only after
-admission: rotating a secret in the same allowed slot is supported.
+an already-admitted request. For ordinary runs the adapter resolves the current
+secret only after admission. You can rotate a secret in the same allowed slot.
+For a [managed OpenAI preview](../operations/stand-openai.md), the gateway
+checks the worker file before product admission and checks it again with the
+same permission ID before dispatch.
 
 Built-in families ignore DB `baseUrl`. Custom compatible endpoints require HTTPS,
 or HTTP at the literal loopback hosts `localhost`, `127.0.0.1`, `[::1]` for local

@@ -13,6 +13,7 @@ has no photo recognition screen. The default preview has no OpenAI access.
    for readiness. Use the fork's test profile and test data. For a phone,
    [prepare Wi-Fi access](local-stands.md#review-a-preview-from-a-phone-on-the-same-wi-fi)
    and [share the QR](local-stands.md#handoff-a-preview-with-a-phone-qr). Keep Watch running.
+   Profiles with `snapshotOnly: true` cannot enable OpenAI.
    In another terminal in that checkout, check `pnpm stand status --id alpha`.
    Replace `alpha` throughout with the chosen stand ID.
 3. **Agent, only with the owner's explicit approval for OpenAI on this stand.**
