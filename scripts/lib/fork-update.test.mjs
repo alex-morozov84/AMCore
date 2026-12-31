@@ -155,6 +155,21 @@ test('incoming specs need an executor and review of divergent content and moves'
     run(copy, product, spec(moved, '100644 incoming'))
     assert.deepEqual(reports.pop(), [1, `Check release cases in ${moved}`])
   }
+  const second = `${real}/b.spec.ts`
+  write(second, '')
+  reports.length = 0
+  run({ ...copy, files: new Map([...copy.files, [second, '100644 edited']]) }, empty, {
+    ...copy,
+    files: new Map([
+      [moved, '100644 incoming'],
+      [second, '100644 incoming'],
+    ]),
+  })
+  assert.deepEqual(reports, [
+    [1, 'heavy-off has no runtime proof. Run browser checks.'],
+    [1, `Check release cases in ${moved}`],
+    [1, `Check release cases in ${second}`],
+  ])
   mkdirSync(join(root, 'apps/web/e2e/unknown'))
   write(file, '')
   run(spec(file))

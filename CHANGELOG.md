@@ -14,6 +14,8 @@ versions they name. For current source-update instructions, see
 
 ### Added
 
+- The [fork update comparison](docs/operations/updating-a-fork.md#check-for-losses-during-an-update) provides a numbered checklist for tracking every Review finding against the resolved tree.
+
 - [Use an AI provider on one local preview](docs/operations/stand-ai.md). Forks opt in per product action. Other stands keep their existing settings.
 
 - [Check installed dependencies](docs/operations/fork-update-checks.md) before preparing API tests during a fork update. The guide includes examples for focused results and database upgrades.

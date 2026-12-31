@@ -115,7 +115,10 @@ function setup(t, { introduceAccess = false } = {}) {
 test('bind fresh collections to a resolved merge and its exact two-parent commit', (t) => {
   const { a, c, g, put, project, check, consolePath, directory, commit } = setup(t)
   const initial = project()
-  assert.equal(check(initial).status, 3)
+  const incomplete = check(initial)
+  assert.equal(incomplete.status, 3)
+  assert.match(incomplete.stdout, /comparison incomplete/)
+  assert.doesNotMatch(incomplete.stdout, /Reviewed:/)
   git(a, 'restore', '--source=' + initial, '--staged', '--worktree', '--', consolePath)
   const loss = check(initial)
   assert.equal(loss.status, 2, loss.stderr)
@@ -124,6 +127,7 @@ test('bind fresh collections to a resolved merge and its exact two-parent commit
   const tree = project()
   const valid = check(tree)
   assert.equal(valid.status, 0, valid.stderr)
+  assert.match(valid.stdout, /Reviewed: 0\/0/)
   assert.equal(check(tree, '', c).status, 3)
   const extra = join(a, 'scripts', 'stray.ignored')
   fs.writeFileSync(extra, '')
@@ -151,4 +155,11 @@ test('review access on a conflict-free first merge even when all release default
   assert.equal(result.status, 1, result.stderr)
   assert.match(result.stderr, /Review .*signup.*organizationCreation.*staff/)
   assert.equal(result.stderr.match(/Review /g)?.length, 1)
+  assert.ok(
+    result.stdout.includes(
+      `P=${run('rev-parse', 'HEAD')} U=${run('rev-parse', 'MERGE_HEAD')} R=${tree}`
+    )
+  )
+  assert.match(result.stdout, /Reviewed: 0\/1/)
+  assert.match(result.stdout, /^- \[ \] 1\. .*signup.*organizationCreation.*staff/m)
 })

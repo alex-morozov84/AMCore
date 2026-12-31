@@ -415,8 +415,18 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
    Check assertions and helpers even when case IDs match. A retained ID proves neither execution nor equivalent coverage.
    File comparison cannot prove equivalent behavior. Exercise both admission and denial after revocation.
    Exit 3 means the comparison failed. Repair the input or environment. Exit 2 requires correcting a violation.
-   Stop on startup errors. Exit 1 with `Review` findings requires review. Accept only justified changes under team rules. Record the decision, owner, reason, behavior check, result and lost coverage in the product PR.
-   Keep the nonzero report. Escalate access or data risks to the owner. Never waive mandatory checks. Even exit 0 needs this review.
+   Stop on startup errors. Save the full report and copy its numbered Review checklist into the product review record.
+   The checklist names P, U and R. A comparison that exits 3 cannot provide a complete checklist.
+   For each item, record the decision, owner, reason, behavior check, result and any lost coverage.
+   Compare applicable expectations from both parents with R, including setup, actions, positive and negative assertions,
+   side effects and helpers. For a replacement, name the test that preserves each guarantee and record its execution separately.
+   Mark each item only after you have evidence or a justified change accepted under team rules.
+   Report the reviewed count and open items. Before declaring readiness, match every item against the latest full checklist.
+   For example, if the checklist names two specs and you verify only the first, report 1/2 and name the open spec.
+   If the second test keeps its ID but drops a check that a refused request leaves data intact, keep the item open.
+   Restore the assertion or justify the change under team rules and record the affected test result.
+   Escalate access or data risks to the owner. Never waive mandatory checks.
+   Even exit 0 requires the behavior review below, including helpers, all three access decisions and each adaptation.
 
    - Verify access and routes beyond the compared product-admin paths. Even current edge files can omit a lost page.
      Save stale-map failures before [regenerating in the product](../product-admin/placement-and-sessions.md#configure-or-move-the-administration-area).
@@ -441,6 +451,7 @@ Review scripts, dependencies and settings before execution. Keep lists and logs 
 
 4. **After edits**, refresh `R` and repeat from the two restore commands. Reinstall for changed dependencies and rebuild affected shared output.
    After a hook changes the tree, require a clean checkout and exactly `P U` from `git show -s --format=%P HEAD`. Use `R=$(git rev-parse 'HEAD^{tree}')`.
+   Reconcile the checklist with the new report. Reuse decisions only where the finding and its evidence still apply.
    After verification, inspect both copies including ignored files. Save evidence elsewhere. Remove only your disposable copies with `git worktree remove "$A"` and `git worktree remove "$C"`.
    Use `--force` only after confirming every remaining change in that copy can be discarded. Keep the product branch and follow [recovery](#abort-recover-or-take-a-partial-fix) on failure.
 
